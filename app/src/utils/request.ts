@@ -71,6 +71,7 @@ export async function request<T>(options: RequestOptions): Promise<T> {
     if (options.showErrToast !== false) {
       uni.showToast({ title: body.msg || '请先登录', icon: 'none' })
     }
+    uni.reLaunch({ url: '/pages/auth/login' })
     throw new Error(body.msg || '请先登录')
   }
   if (options.showErrToast !== false) {

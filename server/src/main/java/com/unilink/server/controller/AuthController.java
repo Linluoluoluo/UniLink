@@ -1,0 +1,61 @@
+package com.unilink.server.controller;
+
+import com.unilink.server.common.R;
+import com.unilink.server.common.UserContext;
+import com.unilink.server.dto.EmailVerifyReq;
+import com.unilink.server.dto.LoginReq;
+import com.unilink.server.dto.LoginVO;
+import com.unilink.server.dto.ManualVerifyReq;
+import com.unilink.server.dto.RegisterReq;
+import com.unilink.server.dto.SendCodeReq;
+import com.unilink.server.dto.UserVO;
+import com.unilink.server.service.AuthService;
+import jakarta.validation.Valid;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/code")
+    public R<Map<String, String>> sendCode(@Valid @RequestBody SendCodeReq req) {
+        String devCode = authService.sendCode(req.getEmail(), req.getScene());
+        return devCode == null ? R.ok() : R.ok(Map.of("devCode", devCode));
+    }
+
+    @PostMapping("/register")
+    public R<LoginVO> register(@Valid @RequestBody RegisterReq req) {
+        return R.ok(authService.register(req));
+    }
+
+    @PostMapping("/login")
+    public R<LoginVO> login(@Valid @RequestBody LoginReq req) {
+        return R.ok(authService.login(req));
+    }
+
+    @PostMapping("/email-verify")
+    public R<UserVO> emailVerify(@Valid @RequestBody EmailVerifyReq req) {
+        return R.ok(authService.emailVerify(UserContext.requireUserId(), req));
+    }
+
+    @PostMapping("/manual-verify")
+    public R<UserVO> manualVerify(@Valid @RequestBody ManualVerifyReq req) {
+        return R.ok(authService.manualVerify(UserContext.requireUserId(), req));
+    }
+
+    @GetMapping("/me")
+    public R<UserVO> me() {
+        return R.ok(authService.me(UserContext.requireUserId()));
+    }
+}

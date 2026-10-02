@@ -14,6 +14,16 @@ public class BizException extends RuntimeException {
         this.code = errorCode.getCode();
     }
 
+    public BizException(BizError error) {
+        super(error.getMsg());
+        this.code = error.getCode();
+    }
+
+    public BizException(BizError error, String msg) {
+        super(msg);
+        this.code = error.getCode();
+    }
+
     public BizException(int code, String msg) {
         super(msg);
         this.code = code;

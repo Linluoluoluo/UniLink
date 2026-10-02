@@ -24,3 +24,9 @@ mybatis-plus:
     banner: false
     db-config:
       id-type: assign_id
+
+auth:
+  token-secret: ${AUTH_TOKEN_SECRET:unilink-dev-secret-change-in-production-0123456789abcdef}
+  code-ttl-seconds: 300
+  code-retry-seconds: 60
+  dev-return-code: ${AUTH_DEV_RETURN_CODE:true}

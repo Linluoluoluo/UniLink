@@ -5,6 +5,36 @@
 			"style": {
 				"navigationBarTitleText": "首页"
 			}
+		},
+		{
+			"path": "pages/auth/login",
+			"style": {
+				"navigationBarTitleText": "登录"
+			}
+		},
+		{
+			"path": "pages/auth/register",
+			"style": {
+				"navigationBarTitleText": "注册"
+			}
+		},
+		{
+			"path": "pages/auth/guide",
+			"style": {
+				"navigationBarTitleText": "身份认证"
+			}
+		},
+		{
+			"path": "pages/auth/email-verify",
+			"style": {
+				"navigationBarTitleText": "校园邮箱认证"
+			}
+		},
+		{
+			"path": "pages/auth/manual-verify",
+			"style": {
+				"navigationBarTitleText": "学生证人工认证"
+			}
 		}
 	],
 	"globalStyle": {

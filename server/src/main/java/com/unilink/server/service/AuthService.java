@@ -1,0 +1,205 @@
+package com.unilink.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.unilink.server.common.AuthErrorCode;
+import com.unilink.server.common.BizException;
+import com.unilink.server.common.TimeZones;
+import com.unilink.server.common.TokenUtil;
+import com.unilink.server.dto.EmailVerifyReq;
+import com.unilink.server.dto.LoginReq;
+import com.unilink.server.dto.LoginVO;
+import com.unilink.server.dto.ManualVerifyReq;
+import com.unilink.server.dto.RegisterReq;
+import com.unilink.server.dto.UserVO;
+import com.unilink.server.entity.School;
+import com.unilink.server.entity.User;
+import com.unilink.server.entity.VerificationCode;
+import com.unilink.server.entity.VerificationRecord;
+import com.unilink.server.mapper.SchoolMapper;
+import com.unilink.server.mapper.UserMapper;
+import com.unilink.server.mapper.VerificationCodeMapper;
+import com.unilink.server.mapper.VerificationRecordMapper;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AuthService {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final UserMapper userMapper;
+    private final SchoolMapper schoolMapper;
+    private final VerificationCodeMapper verificationCodeMapper;
+    private final VerificationRecordMapper verificationRecordMapper;
+    private final UserService userService;
+
+    @Value("${auth.token-secret}")
+    private String tokenSecret;
+
+    @Value("${auth.code-ttl-seconds:300}")
+    private long codeTtlSeconds;
+
+    @Value("${auth.code-retry-seconds:60}")
+    private long codeRetrySeconds;
+
+    @Value("${auth.dev-return-code:true}")
+    private boolean devReturnCode;
+
+    public AuthService(UserMapper userMapper, SchoolMapper schoolMapper,
+            VerificationCodeMapper verificationCodeMapper,
+            VerificationRecordMapper verificationRecordMapper,
+            UserService userService) {
+        this.userMapper = userMapper;
+        this.schoolMapper = schoolMapper;
+        this.verificationCodeMapper = verificationCodeMapper;
+        this.verificationRecordMapper = verificationRecordMapper;
+        this.userService = userService;
+    }
+
+    public String sendCode(String email, String scene) {
+        switch (scene) {
+            case "register" -> {
+                if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getEmail, email)) > 0) {
+                    throw new BizException(AuthErrorCode.EMAIL_TAKEN);
+                }
+            }
+            case "login" -> {
+                if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getEmail, email)) == 0) {
+                    throw new BizException(AuthErrorCode.EMAIL_UNREGISTERED);
+                }
+            }
+            case "verify" -> {
+                if (findSchoolByEmail(email) == null) {
+                    throw new BizException(AuthErrorCode.DOMAIN_NOT_ALLOWED);
+                }
+            }
+            default -> throw new BizException(AuthErrorCode.CODE_INVALID);
+        }
+        VerificationCode latest = latestCode(email, scene);
+        if (latest != null
+                && Duration.between(latest.getCreatedAt(), LocalDateTime.now(TimeZones.SHANGHAI)).toSeconds()
+                        < codeRetrySeconds) {
+            throw new BizException(AuthErrorCode.CODE_TOO_FREQUENT);
+        }
+        String code = String.format("%06d", RANDOM.nextInt(1_000_000));
+        VerificationCode entity = new VerificationCode();
+        entity.setEmail(email);
+        entity.setScene(scene);
+        entity.setCode(code);
+        entity.setUsed(0);
+        entity.setExpiresAt(LocalDateTime.now(TimeZones.SHANGHAI).plusSeconds(codeTtlSeconds));
+        verificationCodeMapper.insert(entity);
+        return devReturnCode ? code : null;
+    }
+
+    public LoginVO register(RegisterReq req) {
+        verifyCode(req.getEmail(), "register", req.getCode());
+        if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail())) > 0) {
+            throw new BizException(AuthErrorCode.EMAIL_TAKEN);
+        }
+        User user = new User();
+        user.setEmail(req.getEmail());
+        user.setNickname(req.getNickname());
+        user.setRealName(req.getRealName());
+        user.setIdentity("student");
+        user.setAuthStatus("none");
+        user.setRole("user");
+        userMapper.insert(user);
+        return buildLoginVO(user);
+    }
+
+    public LoginVO login(LoginReq req) {
+        verifyCode(req.getEmail(), "login", req.getCode());
+        User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail()));
+        if (user == null) {
+            throw new BizException(AuthErrorCode.EMAIL_UNREGISTERED);
+        }
+        return buildLoginVO(user);
+    }
+
+    public UserVO emailVerify(Long userId, EmailVerifyReq req) {
+        User user = requireUser(userId);
+        if ("approved".equals(user.getAuthStatus())) {
+            throw new BizException(AuthErrorCode.ALREADY_APPROVED);
+        }
+        School school = findSchoolByEmail(req.getEmail());
+        if (school == null) {
+            throw new BizException(AuthErrorCode.DOMAIN_NOT_ALLOWED);
+        }
+        if (userMapper.selectCount(new LambdaQueryWrapper<User>()
+                .and(w -> w.eq(User::getEmail, req.getEmail()).or().eq(User::getVerifiedEmail, req.getEmail()))
+                .ne(User::getId, userId)) > 0) {
+            throw new BizException(AuthErrorCode.EMAIL_TAKEN);
+        }
+        verifyCode(req.getEmail(), "verify", req.getCode());
+        user.setSchoolId(school.getId());
+        user.setVerifiedEmail(req.getEmail());
+        user.setAuthStatus("approved");
+        user.setAuthType("email");
+        userMapper.updateById(user);
+        return userService.toUserVO(user);
+    }
+
+    public UserVO manualVerify(Long userId, ManualVerifyReq req) {
+        User user = requireUser(userId);
+        if ("approved".equals(user.getAuthStatus())) {
+            throw new BizException(AuthErrorCode.ALREADY_APPROVED);
+        }
+        VerificationRecord record = new VerificationRecord();
+        record.setUserId(userId);
+        record.setType("manual");
+        record.setStatus("pending");
+        record.setContent(req.getPhoto());
+        verificationRecordMapper.insert(record);
+        user.setAuthStatus("pending");
+        userMapper.updateById(user);
+        return userService.toUserVO(user);
+    }
+
+    public UserVO me(Long userId) {
+        return userService.toUserVO(requireUser(userId));
+    }
+
+    private void verifyCode(String email, String scene, String code) {
+        VerificationCode latest = latestCode(email, scene);
+        if (latest == null
+                || latest.getUsed() == 1
+                || !latest.getCode().equals(code)
+                || latest.getExpiresAt().isBefore(LocalDateTime.now(TimeZones.SHANGHAI))) {
+            throw new BizException(AuthErrorCode.CODE_INVALID);
+        }
+        latest.setUsed(1);
+        verificationCodeMapper.updateById(latest);
+    }
+
+    private VerificationCode latestCode(String email, String scene) {
+        return verificationCodeMapper.selectOne(new LambdaQueryWrapper<VerificationCode>()
+                .eq(VerificationCode::getEmail, email)
+                .eq(VerificationCode::getScene, scene)
+                .orderByDesc(VerificationCode::getId)
+                .last("LIMIT 1"));
+    }
+
+    private School findSchoolByEmail(String email) {
+        String domain = email.substring(email.indexOf('@') + 1).toLowerCase();
+        return schoolMapper.selectOne(new LambdaQueryWrapper<School>().eq(School::getEmailDomain, domain));
+    }
+
+    private User requireUser(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException(AuthErrorCode.USER_NOT_FOUND);
+        }
+        return user;
+    }
+
+    private LoginVO buildLoginVO(User user) {
+        LoginVO vo = new LoginVO();
+        vo.setToken(TokenUtil.generate(user.getId(), tokenSecret));
+        vo.setUser(userService.toUserVO(user));
+        return vo;
+    }
+}

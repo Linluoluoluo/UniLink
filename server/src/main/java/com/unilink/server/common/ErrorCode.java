@@ -1,6 +1,6 @@
 package com.unilink.server.common;
 
-public enum ErrorCode {
+public enum ErrorCode implements BizError {
 
     SUCCESS(0, "成功"),
     BAD_REQUEST(40000, "请求参数错误"),

@@ -34,6 +34,14 @@ public class R<T> {
         return new R<>(errorCode.getCode(), msg, null);
     }
 
+    public static <T> R<T> fail(BizError error) {
+        return new R<>(error.getCode(), error.getMsg(), null);
+    }
+
+    public static <T> R<T> fail(BizError error, String msg) {
+        return new R<>(error.getCode(), msg, null);
+    }
+
     public static <T> R<T> fail(int code, String msg) {
         return new R<>(code, msg, null);
     }
