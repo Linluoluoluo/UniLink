@@ -4,7 +4,7 @@
 
 ## 1. 项目是什么
 
-UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ 服务端。功能包括：身份认证、地图定位帖（含时间胶囊）、找搭子、组队科研、私聊/好友/破冰卡、建群、校园信息聚合、靠谱值、树洞、校友与组队回校。
+UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ 服务端 + 后台管理前端（admin）。功能包括：身份认证、地图定位帖（含时间胶囊）、找搭子、组队科研、私聊/好友/破冰卡、建群、校园信息聚合、靠谱值、树洞、校友与组队回校。
 
 **功能需求的唯一来源是 `functions.md`。** 开发任何功能前，先读它的对应小节（数据模型、核心功能、验收标准都在里面）；实现顺序按其结尾的「实现顺序」。修改 `functions.md` 本身需队长批准。
 
@@ -12,13 +12,14 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 
 - `app/`：移动端。uni-app + Vue 3 + TypeScript + Pinia + Vite，一套代码编译安卓 / iOS / 鸿蒙；H5 模式用于日常联调与自测。
 - `server/`：服务端。Java 17 + Spring Boot 3.5.x + MyBatis-Plus + Flyway + MySQL 8 + WebSocket；定时任务统一用 Spring `@Scheduled`。
+- `admin/`：后台管理前端。Vue 3 + TypeScript + Vite + Element Plus + Pinia（hash 路由，dev 端口 5174，proxy 同 app 模式）；**所有功能的后台管理界面（审核、录入、举报处理等）都实现在这里**。
 - 根目录：`functions.md`（需求）、`AGENTS.md`（本文件）、`README.md`（上手指南）、`.editorconfig`。
 
 ## 3. 分支与提交（多人并行、单人全栈）
 
 - `main` 是稳定分支：**禁止直接 push**，只能通过 PR 合入，由队长（或其委托人）review。
 - 每人从最新 `main` 拉功能分支，命名 `feat/<功能编号>-<模块名>` 或 `fix/<功能编号>-<问题>`，如 `feat/05-auth`、`fix/02-icebreaker-limit`。**分支名不用中文。**
-- 你负责的功能要**同时完成 app 端与 server 端**，放在同一个分支 / PR 里。
+- 你负责的功能要**同时完成 app 端、server 端与 admin 后台管理界面，三端缺一不可**，放在同一个分支 / PR 里；admin 侧指该功能对应的管理面（审核台、数据录入、举报处理等，参考已有 `admin/src/views/` 与 `LayoutView.vue` 的菜单结构）。
 - 每天开工先同步：`git checkout main` → `git pull` → 切回自己分支 `git rebase main`。
 - commit 遵循 Conventional Commits，scope 用功能编号：`feat(05): 邮箱验证码注册登录`、`fix(02): 修正24小时限流计算`。
 - PR 描述必须包含：改动内容、对照 functions.md 的自测结果、是否动了公共底座。
@@ -30,6 +31,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 
   - server：`common/`（统一响应 R、ErrorCode、BizException、全局异常处理）、`config/`、`entity/BaseEntity`、`resources/application.yml`、已合入 main 的 Flyway 迁移
   - app：`src/utils/request.ts`、`src/api/` 公共部分、`src/stores/` 公共 store、`src/pages.json` 全局配置、`vite.config.ts`、ESLint / Prettier 配置
+  - admin：`src/utils/request.ts`、`src/router/`、`src/stores/` 公共 store、`src/views/LayoutView.vue`（布局壳与侧边菜单）、`vite.config.ts`、ESLint / Prettier 配置
 
 - 数据库迁移只增不改：文件名 `V<yyyyMMddNN>__<描述>.sql`，合入 main 后**禁止再修改**。
 
@@ -56,7 +58,8 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 ## 7. 完成标准（不达标不提 PR）
 
 - server：在 `server/` 目录执行 `mvn compile` 与 `mvn test` 全绿。
-- app：在 `app/` 目录执行 `npm run build:h5` 成功。
+- app：在 `app/` 目录执行 `npm run lint`、`npm run type-check` 与 `npm run build:h5` 成功。
+- admin：在 `admin/` 目录执行 `npm run lint`、`npm run type-check` 与 `npm run build` 成功。
 - 对照 functions.md 对应功能的「验收」清单逐条自测，结果写进 PR 描述。
 - 禁止 `eslint-disable`、`@ts-ignore`、绕过类型检查的 `any`；Java 侧禁止吞异常。
 

@@ -8,6 +8,7 @@
 UniLink/
 ├── app/          # 移动端：uni-app + Vue3 + TypeScript + Pinia
 ├── server/       # 服务端：Java 17 + Spring Boot 3.5 + MyBatis-Plus + MySQL 8
+├── admin/        # 后台管理前端：Vue3 + Vite + TS + Element Plus（端口 5174）
 ├── functions.md  # 功能清单与验收标准（唯一需求来源）
 ├── AGENTS.md     # 项目守则（所有人 + AI 助手必读，含分支/提交/规范约定）
 └── README.md     # 本文件
@@ -44,11 +45,20 @@ npm run build:h5       # 构建自测（提 PR 前必须通过）
 
 真机 / 三端打包：用 HBuilderX 导入 `app/` 目录（详见 uni-app 官方文档）；`npm run dev:app` 也可配合 HBuilderX 使用。
 
+### admin（后台管理前端，先启动 server）
+
+```powershell
+cd admin
+npm install
+npm run dev
+# 打开 http://localhost:5174 ，管理员账号 admin@unilink.local + 邮箱验证码登录
+```
+
 ## 协作流程（详见 AGENTS.md，此处速览）
 
 1. `git checkout main && git pull` 同步主线
 2. 拉自己的功能分支：`git checkout -b feat/05-auth`（编号对应 functions.md 的功能）
-3. 同时完成 app 端与 server 端改动；本地自测（`mvn test` / `npm run build:h5`）
+3. 同时完成 app 端、server 端与 admin 后台界面改动（三端缺一不可，详见 AGENTS.md 第 3 节）；本地自测（`mvn test` / app 与 admin 的 lint、type-check、build）
 4. push 分支并发 PR 到 `main`，写明改动与对照 functions.md 验收标准的自测结果
 5. 队长 review 合并；**禁止直接 push main**
 
