@@ -69,7 +69,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 - 公共底座（第 4 节）默认不改；确有必要时停下来提醒用户走「知会队长 + 单独 PR」流程。
 - 对配置、源码、环境行为下结论要有证据；不确定就问，不要猜。
 - 不运行长耗时任务（训练、压测、全量爬虫等）；`npm install` / `mvn compile` 等常规构建可以运行。
-- 网络提醒：本机 git 配置了 `127.0.0.1:7890` 代理，访问 GitHub 需代理在运行；直连 Gitee / npm / Maven Central 需临时用 `git -c "http.proxy=" -c "https.proxy=" <命令>` 绕过。
+- 网络提醒：本机 git 配置了 `127.0.0.1:7897` 代理（Clash Verge），访问 GitHub 需代理在运行；直连 Gitee / npm / Maven Central 需临时用 `git -c "http.proxy=" -c "https.proxy=" <命令>` 绕过。
 
 ## 9. 分工快照（认领后由队长更新本表）
 
