@@ -2,6 +2,7 @@
 
 ## 前置环境
 
+- 部署目标：**Linux**（开发机 Windows / macOS 均可，但代码必须兼容 Linux，具体要求见根目录 AGENTS.md 第 5 节）
 - JDK 17（Maven 已指向 JDK 17）
 - Maven 3.9.x
 - MySQL 8（本地开发库）

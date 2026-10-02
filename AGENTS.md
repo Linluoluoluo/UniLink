@@ -43,6 +43,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 - 库表结构变更只走 Flyway 迁移，禁止手动改库。
 - 敏感配置走环境变量或 `application-local.yml`（不入库）；`application.yml` 不出现真实密钥。
 - 树洞匿名红线：面向前台的任何接口与 VO **不得**返回真实身份字段。
+- **Linux 兼容红线**：服务端部署目标是 Linux，所有代码必须兼容 Linux：路径禁止出现 Windows 盘符与 `\`（一律用 `/` 或 `java.nio` / `ClassLoader` 资源加载）；文件名与类名大小写严格一致（Linux 文件系统大小写敏感，Windows 下编译通过不代表 Linux 通过）；时间统一按 `Asia/Shanghai` 时区取值（参考 `config/MyMetaObjectHandler`），禁止裸用 `LocalDateTime.now()` 等依赖系统默认时区的 API；源码与资源文件一律 UTF-8；不依赖 Windows 特有 API 与换行符。
 
 ## 6. app 约定
 
