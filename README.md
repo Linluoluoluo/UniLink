@@ -26,11 +26,11 @@ UniLink/
 
 ## 快速开始
 
-### server（先启动数据库：本地 MySQL 建库 `unilink`，连接信息用环境变量或 `application-local.yml` 覆盖，模板见 `server/README.md`）
+### server（先启动数据库：本地 MySQL 建库 `unilink`；首次使用先创建 `server/src/main/resources/application-local.yml` 写入本机 MySQL 密码——该文件已被 gitignore 不会提交，模板见 `server/README.md`）
 
 ```powershell
 cd server
-mvn spring-boot:run
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 # 健康检查：GET http://localhost:8080/api/health
 ```
 
