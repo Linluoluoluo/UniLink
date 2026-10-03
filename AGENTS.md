@@ -21,8 +21,10 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 - 每人从最新 `main` 拉功能分支，命名 `feat/<功能编号>-<模块名>` 或 `fix/<功能编号>-<问题>`，如 `feat/05-auth`、`fix/02-icebreaker-limit`。**分支名不用中文。**
 - 你负责的功能要**同时完成 app 端、server 端与 admin 后台管理界面，三端缺一不可**，放在同一个分支 / PR 里；admin 侧指该功能对应的管理面（审核台、数据录入、举报处理等，参考已有 `admin/src/views/` 与 `LayoutView.vue` 的菜单结构）。
 - 每天开工先同步：`git checkout main` → `git pull` → 切回自己分支 `git rebase main`。
+- 分支寿命尽量 ≤ 3 天；做不完就先把已完成可交付的部分提 PR 合入，再开新分支继续，避免长命分支与 main 越走越远、rebase 冲突不可解。
+- 降低 merge 冲突：`ErrorCode`、`pages.json`、`admin/src/views/LayoutView.vue` 菜单、`application.yml` 这类人人追加的公共文件，改前先 pull 最新 main，改动**单独成一个小 commit**，不要混进大功能提交。
 - commit 遵循 Conventional Commits，scope 用功能编号：`feat(05): 邮箱验证码注册登录`、`fix(02): 修正24小时限流计算`。
-- PR 描述必须包含：改动内容、对照 functions.md 的自测结果、是否动了公共底座。
+- PR 描述必须包含：改动内容、对照 functions.md 的自测结果、是否动了公共底座；**破坏性变更（接口路径 / VO 字段 / 错误码含义变更）必须单独列清单，并 @受影响模块负责人确认后才能合并**——语义冲突 git 发现不了，靠这条纪律拦。
 
 ## 4. 模块负责制与公共底座
 
@@ -33,7 +35,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
   - app：`src/utils/request.ts`、`src/api/` 公共部分、`src/stores/` 公共 store、`src/pages.json` 全局配置、`vite.config.ts`、ESLint / Prettier 配置
   - admin：`src/utils/request.ts`、`src/router/`、`src/stores/` 公共 store、`src/views/LayoutView.vue`（布局壳与侧边菜单）、`vite.config.ts`、ESLint / Prettier 配置
 
-- 数据库迁移只增不改：文件名 `V<yyyyMMddNN>__<描述>.sql`，合入 main 后**禁止再修改**。
+- 数据库迁移只增不改：文件名 `V<yyyyMMddNN>__<描述>.sql`，合入 main 后**禁止再修改**；新建迁移前先看 main 上当天的最大序号并递增取号，同天多人建迁移时在群里报备序号，避免 Flyway duplicate version。
 
 ## 5. server 约定
 
@@ -61,6 +63,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 - app：在 `app/` 目录执行 `npm run lint`、`npm run type-check` 与 `npm run build:h5` 成功。
 - admin：在 `admin/` 目录执行 `npm run lint`、`npm run type-check` 与 `npm run build` 成功。
 - 对照 functions.md 对应功能的「验收」清单逐条自测，结果写进 PR 描述。
+- CI（GitHub Actions）会在 PR 与 main push 时自动跑 server `mvn test` 与 app / admin 的 `lint / type-check / build`：**PR 全绿是请求 review 的前置条件**，红了先修再说话。
 - 禁止 `eslint-disable`、`@ts-ignore`、绕过类型检查的 `any`；Java 侧禁止吞异常。
 
 ## 8. 给 AI 助手的附加规则
@@ -75,12 +78,12 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 
 | 功能 | 内容 | 认领人 | 分支 |
 | --- | --- | --- | --- |
-| 05 | 身份认证（地基） | 待认领 | feat/05-auth |
-| 03 + 帖子底座 | 统一帖子表 + 找搭子 | 待认领 | feat/03-buddy |
-| 08 | 靠谱值 | 待认领 | feat/08-punctuality |
-| 02 | 私聊 / 好友 / 拉黑 / 破冰卡 | 待认领 | feat/02-chat |
-| 06 | 建群 | 待认领 | feat/06-group |
-| 01 + 校友 | 地图帖 + 时间胶囊 + 回校局 | 待认领 | feat/01-map |
-| 09 | 树洞 | 待认领 | feat/09-treehole |
-| 04 | 组队科研竞赛 | 待认领 | feat/04-team |
-| 07 | 校园信息聚合 | 待认领 | feat/07-info |
+| 05 | 身份认证（地基） | 刘沛东（队长） | feat/05-auth |
+| 03 + 帖子底座 | 统一帖子表 + 找搭子 | 吴品灼 | feat/03-buddy |
+| 08 | 靠谱值 | 吴品灼 | feat/08-punctuality |
+| 02 | 私聊 / 好友 / 拉黑 / 破冰卡 | 袁汶科 | feat/02-chat |
+| 06 | 建群 | 袁汶科 | feat/06-group |
+| 01 + 校友 | 地图帖 + 时间胶囊 + 回校局 | 李锦涛 | feat/01-map |
+| 09 | 树洞 | 李锦涛 | feat/09-treehole |
+| 04 | 组队科研竞赛 | 刘沛东 | feat/04-team |
+| 07 | 校园信息聚合 | 刘沛东 | feat/07-info |
