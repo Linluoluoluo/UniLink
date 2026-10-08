@@ -1,28 +1,21 @@
 <template>
-  <view class="page">
-    <view v-if="me" class="profile">
-      <text class="nickname">{{ me.nickname }}</text>
-      <view class="meta-row">
-        <text class="meta">{{ me.schoolName || '未绑定学校' }}</text>
-        <text class="meta">{{ me.identity === 'student' ? '在校生' : '校友' }}</text>
-        <text class="badge" :class="me.authStatus === 'approved' ? 'badge-ok' : 'badge-pending'">
-          {{ me.authStatus === 'approved' ? '已认证' : '待认证' }}
-        </text>
-      </view>
+  <view class="page ul-page home-page">
+    <view class="ul-row home-top"><view class="brand"><text class="brand-mark">U</text><view><text class="brand-name">UniLink</text><text class="brand-copy">让校园里的相遇，更简单</text></view></view><button class="logout-link" @click="onLogout">退出登录 ↗</button></view>
+    <view v-if="me" class="welcome-panel"><view><text class="ul-eyebrow">YOUR CAMPUS, YOUR PEOPLE</text><text class="welcome-title">你好，{{ me.nickname }} <text class="hello">☀</text></text><text class="welcome-copy">有些计划，和同频的人一起更有趣。</text><view class="profile-tags"><text class="school-tag">⌖ {{ me.schoolName || '未绑定学校' }}</text><text class="school-tag">{{ me.identity === 'student' ? '在校生' : '校友' }}</text><text class="ul-tag" :class="me.authStatus === 'approved' ? 'ul-tag--green' : 'ul-tag--amber'">{{ me.authStatus === 'approved' ? '✓ 校园身份已认证' : '待认证' }}</text></view></view><view class="welcome-avatar" aria-hidden="true"><text>{{ nameInitial(me.nickname) }}</text><view class="avatar-dot">✓</view></view></view>
+    <view class="home-grid">
+      <view v-if="me?.identity === 'student'" class="ul-panel buddy-entry"><view class="entry-top"><text class="ul-eyebrow">FIND YOUR BUDDY</text><text class="entry-arrow">↗</text></view><text class="entry-title">今天，想和谁一起？</text><view class="entry-copy"><text>一顿饭、一场球、一段同行的路。</text><text>你的小计划，总有伙伴愿意加入。</text></view><view class="entry-icons"><text>🍜</text><text>🏸</text><text>📖</text><text>🚘</text></view><button class="ul-primary" @click="goBuddy">去找搭子 <text>→</text></button><text class="entry-note">只遇见本校伙伴 · 赴约留下靠谱记录</text></view>
+      <PunctualityCard v-if="me?.authStatus === 'approved' && me.schoolId !== null" ref="punctualityCard" />
     </view>
-    <view class="section">
-      <text class="section-title">修改昵称</text>
-      <view class="nickname-row">
-        <input v-model="nicknameInput" class="input nickname-input" placeholder="新昵称">
-        <button class="sub-btn" :disabled="saving" @click="onSaveNickname">保存</button>
-      </view>
-    </view>
-    <button class="logout-btn" @click="onLogout">退出登录</button>
+    <view class="ul-panel nickname-panel"><view><text class="ul-section-title">让大家记住你</text><text class="ul-subtitle">一个好记的昵称，是认识新朋友的开始。</text></view><view class="nickname-row"><input v-model="nicknameInput" class="ul-input" placeholder="输入你的新昵称"><button class="ul-secondary" :disabled="saving" @click="onSaveNickname">{{ saving ? '保存中…' : '保存昵称' }}</button></view></view>
+    <text class="home-footnote">UniLink · 让每一次相遇，都从校园开始</text>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import PunctualityCard from '@/components/PunctualityCard.vue'
+import { nameInitial } from '@/api/buddy'
 import { useUserStore } from '@/stores/user'
 import { getToken } from '@/utils/request'
 
@@ -30,6 +23,8 @@ const store = useUserStore()
 const me = ref(store.me)
 const nicknameInput = ref('')
 const saving = ref(false)
+const punctualityCard = ref<InstanceType<typeof PunctualityCard> | null>(null)
+function goBuddy() { uni.navigateTo({ url: '/pages/buddy/list' }) }
 
 async function ensureAuthed() {
   if (!getToken()) {
@@ -44,6 +39,8 @@ async function ensureAuthed() {
     }
     me.value = user
     nicknameInput.value = user.nickname
+    await nextTick()
+    await punctualityCard.value?.refresh()
   } catch (e) {
     console.error(e)
   }
@@ -71,89 +68,15 @@ function onLogout() {
   uni.reLaunch({ url: '/pages/auth/login' })
 }
 
-ensureAuthed()
+onShow(ensureAuthed)
 </script>
 
 <style scoped>
-.profile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 40rpx;
-  width: 100%;
-}
-
-.nickname {
-  font-size: 48rpx;
-  font-weight: bold;
-  color: #333333;
-}
-
-.meta-row {
-  display: flex;
-  align-items: center;
-  margin-top: 20rpx;
-}
-
-.meta {
-  font-size: 26rpx;
-  color: #8a8f99;
-  margin-right: 20rpx;
-}
-
-.badge {
-  font-size: 22rpx;
-  border-radius: 999rpx;
-  padding: 4rpx 20rpx;
-}
-
-.badge-ok {
-  background-color: #e2f7e8;
-  color: #2f9e4f;
-}
-
-.badge-pending {
-  background-color: #fdf3dd;
-  color: #c08b1c;
-}
-
-.section {
-  width: 100%;
-  margin-top: 60rpx;
-  background-color: #ffffff;
-  border-radius: 20rpx;
-  padding: 36rpx;
-  box-sizing: border-box;
-}
-
-.section-title {
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333333;
-}
-
-.nickname-row {
-  display: flex;
-  align-items: center;
-  margin-top: 24rpx;
-}
-
-.nickname-input {
-  flex: 1;
-}
-
-.nickname-row .sub-btn {
-  margin-left: 20rpx;
-}
-
-.logout-btn {
-  width: 100%;
-  height: 88rpx;
-  line-height: 88rpx;
-  margin-top: 80rpx;
-  background-color: #ffffff;
-  color: #d05a5a;
-  font-size: 30rpx;
-  border-radius: 16rpx;
-}
+@import '../buddy/buddy-ui.css';
+.page.ul-page.home-page { max-width: 1020px; }.home-top { margin-bottom: 5px; }.brand { display: flex; align-items: center; gap: 11px; }.brand-mark { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 13px; background: #4c5ff5; color: #fff; font-size: 23px; font-weight: 800; }.brand-name { display: block; font-size: 19px; font-weight: 750; letter-spacing: -.4px; }.brand-copy { display: block; color: #7e8ba0; font-size: 10px; }.logout-link { margin: 0; padding: 8px 0 8px 12px; background: transparent; color: #98a1b6; font-size: 11px; line-height: 1.5; }.logout-link::after { border: none; }
+.welcome-panel { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 34px 38px; border-radius: 24px; background: linear-gradient(115deg, #edf0ff, #e8edff 70%, #eaf5fa); }.welcome-panel > view:first-child { min-width: 0; }.welcome-title { display: block; margin-top: 14px; font-size: 32px; font-weight: 750; color: #354174; line-height: 1.4; overflow-wrap: anywhere; }.hello { font-size: 24px; color: #eab457; }.welcome-copy { display: block; margin-top: 12px; color: #687ba3; font-size: 13px; }.profile-tags { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-top: 24px; }.school-tag { padding: 4px 9px; border-radius: 7px; background: rgba(255,255,255,.65); color: #687ba2; font-size: 11px; }.welcome-avatar { position: relative; display: flex; align-items: center; justify-content: center; width: 112px; height: 112px; flex-shrink: 0; border: 7px solid rgba(255,255,255,.8); border-radius: 35px; background: #d9dfff; color: #6978c6; font-size: 45px; font-weight: 700; transform: rotate(7deg); }.avatar-dot { position: absolute; right: -9px; bottom: -7px; width: 28px; height: 28px; text-align: center; line-height: 28px; background: #7cc2a1; color: #fff; border: 4px solid #edf1ff; border-radius: 50%; font-size: 14px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 22px; }.home-grid > :only-child { grid-column: 1 / -1; }.buddy-entry { display: flex; flex-direction: column; background: #fff; padding: 27px 28px; }.entry-top { display: flex; justify-content: space-between; align-items: center; }.entry-arrow { color: #a1ace3; font-size: 25px; }.entry-title { display: block; margin-top: 7px; color: #354063; font-size: 22px; font-weight: 700; }.entry-copy { display: block; margin-top: 11px; color: #76859c; font-size: 12px; line-height: 1.9; }.entry-copy text { display: block; }.entry-icons { display: flex; gap: 10px; margin: 23px 0; }.entry-icons text { display: flex; align-items: center; justify-content: center; width: 43px; height: 43px; background: #f7f8fc; border-radius: 13px; font-size: 24px; }.buddy-entry .ul-primary { margin-top: auto; }.entry-note { text-align: center; margin-top: 12px; font-size: 10px; color: #aab1c0; }
+.nickname-panel { display: flex; align-items: center; justify-content: space-between; gap: 30px; }.nickname-panel .ul-subtitle { font-size: 12px; }.nickname-row { display: flex; gap: 10px; width: 47%; min-width: 0; }.nickname-row .ul-input { flex: 1; min-width: 0; }.nickname-row .ul-secondary { flex-shrink: 0; padding: 0 16px; font-size: 12px; }.home-footnote { text-align: center; color: #b0b8c9; font-size: 10px; }
+@media (max-width: 720px) { .home-grid { grid-template-columns: minmax(0, 1fr); }.nickname-panel { flex-direction: column; align-items: stretch; gap: 18px; }.nickname-row { width: 100%; } }
+@media (max-width: 600px) { .welcome-panel { padding: 28px 23px; }.welcome-title { font-size: 26px; }.welcome-panel .ul-eyebrow { font-size: 9px; letter-spacing: 1px; }.welcome-avatar { width: 70px; height: 70px; font-size: 29px; border-radius: 24px; border-width: 5px; }.welcome-copy { font-size: 12px; }.profile-tags { margin-top: 18px; }.welcome-panel { gap: 10px; }.buddy-entry { padding: 25px; }.brand-copy { font-size: 9px; }.logout-link { font-size: 10px; }.welcome-avatar { display: none; } }
 </style>
