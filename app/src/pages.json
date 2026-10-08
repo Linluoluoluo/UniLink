@@ -6,6 +6,9 @@
 				"navigationBarTitleText": "首页"
 			}
 		},
+		{ "path": "pages/buddy/list", "style": { "navigationBarTitleText": "找搭子" } },
+		{ "path": "pages/buddy/create", "style": { "navigationBarTitleText": "发起搭子局" } },
+		{ "path": "pages/buddy/detail", "style": { "navigationBarTitleText": "搭子局详情" } },
 		{
 			"path": "pages/auth/login",
 			"style": {

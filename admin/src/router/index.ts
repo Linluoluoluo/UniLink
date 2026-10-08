@@ -3,6 +3,8 @@ import { getToken } from '@/utils/request'
 import LayoutView from '@/views/LayoutView.vue'
 import LoginView from '@/views/LoginView.vue'
 import VerificationsView from '@/views/admin/VerificationsView.vue'
+import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
+import PunctualityView from '@/views/admin/PunctualityView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -12,7 +14,11 @@ const router = createRouter({
       path: '/',
       component: LayoutView,
       redirect: '/verifications',
-      children: [{ path: 'verifications', name: 'verifications', component: VerificationsView }],
+      children: [
+        { path: 'verifications', name: 'verifications', component: VerificationsView },
+        { path: 'buddy', name: 'buddy', component: BuddyPostsView },
+        { path: 'punctuality', name: 'punctuality', component: PunctualityView },
+      ],
     },
   ],
 })
