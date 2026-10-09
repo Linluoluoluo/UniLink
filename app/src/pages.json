@@ -9,6 +9,11 @@
 		{ "path": "pages/buddy/list", "style": { "navigationBarTitleText": "找搭子" } },
 		{ "path": "pages/buddy/create", "style": { "navigationBarTitleText": "发起搭子局" } },
 		{ "path": "pages/buddy/detail", "style": { "navigationBarTitleText": "搭子局详情" } },
+		{ "path": "pages/chat/list", "style": { "navigationBarTitleText": "私聊" } },
+		{ "path": "pages/chat/room", "style": { "navigationBarTitleText": "聊天" } },
+		{ "path": "pages/chat/friends", "style": { "navigationBarTitleText": "好友" } },
+		{ "path": "pages/chat/blocks", "style": { "navigationBarTitleText": "黑名单" } },
+		{ "path": "pages/chat/search", "style": { "navigationBarTitleText": "找同学" } },
 		{
 			"path": "pages/auth/login",
 			"style": {

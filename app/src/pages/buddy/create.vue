@@ -2,15 +2,18 @@
   <view class="page ul-page create-page">
     <view><text class="ul-eyebrow">MAKE A LITTLE PLAN</text><text class="ul-title">发起一个小计划</text><text class="ul-subtitle">写下时间和地点，把剩下的交给同校伙伴。</text></view>
     <view class="ul-panel form-panel">
-      <view class="form-section"><view class="section-heading"><text class="step-number">01</text><view><text class="ul-section-title">今天想一起做什么？</text><text class="ul-help">选择一个活动类型</text></view></view>
+      <view class="form-section">
+        <view class="section-heading"><text class="step-number">01</text><view><text class="ul-section-title">今天想一起做什么？</text><text class="ul-help">选择一个活动类型</text></view></view>
         <view class="type-grid"><button v-for="(category, index) in categories" :key="category.value" class="type-choice" :class="{ 'is-active': categoryIndex === index }" @click="categoryIndex = index"><text class="type-icon">{{ category.icon }}</text><text>{{ category.label }}</text><text v-if="categoryIndex === index" class="type-check">✓</text></button></view>
         <view class="ul-field"><view class="ul-row"><text class="ul-label">给这个计划起个名字 <text class="required">*</text></text><text class="ul-muted">{{ title.length }}/80</text></view><input v-model="title" class="ul-input" maxlength="80" :placeholder="categories[categoryIndex].titleExample"></view>
       </view>
-      <view class="form-section"><view class="section-heading"><text class="step-number">02</text><view><text class="ul-section-title">约好时间和地点</text><text class="ul-help">时间均为北京时间，活动开始前可加入或退出</text></view></view>
+      <view class="form-section">
+        <view class="section-heading"><text class="step-number">02</text><view><text class="ul-section-title">约好时间和地点</text><text class="ul-help">时间均为北京时间，活动开始前可加入或退出</text></view></view>
         <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">活动日期 <text class="required">*</text></text><picker mode="date" :value="date" @change="chooseDate"><view class="ul-input"><text>{{ date }}</text><text class="field-symbol">▦</text></view></picker></view><view class="ul-field"><text class="ul-label">活动时间 <text class="required">*</text></text><picker mode="time" :value="time" @change="chooseTime"><view class="ul-input" :class="{ 'input-placeholder': !time }"><text>{{ time || '选择时间' }}</text><text class="field-symbol">◷</text></view></picker></view></view>
         <view class="ul-field"><text class="ul-label">集合地点 <text class="required">*</text></text><input v-model="location" class="ul-input" maxlength="120" placeholder="具体一点，例如：图书馆一楼入口"></view>
       </view>
-      <view class="form-section"><view class="section-heading"><text class="step-number">03</text><view><text class="ul-section-title">欢迎怎样的伙伴？</text><text class="ul-help">清晰的约定，让每个人都能放心加入</text></view></view>
+      <view class="form-section">
+        <view class="section-heading"><text class="step-number">03</text><view><text class="ul-section-title">欢迎怎样的伙伴？</text><text class="ul-help">清晰的约定，让每个人都能放心加入</text></view></view>
         <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">人数上限 <text class="required">*</text></text><input v-model="capacity" class="ul-input" type="number" placeholder="4"><text class="ul-help">2–100 人，包含你本人</text></view><view class="ul-field"><text class="ul-label">参与门槛</text><input v-model="threshold" class="ul-input" maxlength="80" placeholder="示例：菜鸟友好"><text class="ul-help">自由填写，最多 80 字；留空表示不限门槛</text></view></view>
         <view class="ul-field"><view class="ul-row"><text class="ul-label">再补充几句</text><text class="ul-muted">选填</text></view><textarea v-model="content" class="ul-input description" maxlength="2000" placeholder="集合方式、需要带的东西，或者想对搭子说的话…" /><text class="ul-help count-help">{{ content.length }}/2000</text></view>
       </view>

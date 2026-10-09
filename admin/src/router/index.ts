@@ -5,6 +5,7 @@ import LoginView from '@/views/LoginView.vue'
 import VerificationsView from '@/views/admin/VerificationsView.vue'
 import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import PunctualityView from '@/views/admin/PunctualityView.vue'
+import ChatView from '@/views/admin/ChatView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -18,6 +19,7 @@ const router = createRouter({
         { path: 'verifications', name: 'verifications', component: VerificationsView },
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'punctuality', name: 'punctuality', component: PunctualityView },
+        { path: 'chat', name: 'chat', component: ChatView },
       ],
     },
   ],
