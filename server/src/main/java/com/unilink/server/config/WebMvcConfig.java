@@ -22,7 +22,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AuthInterceptor(userMapper, tokenSecret))
                 .addPathPatterns("/**")
-                .excludePathPatterns("/health", "/schools", "/auth/code", "/auth/register", "/auth/login");
+                .excludePathPatterns("/health", "/schools", "/auth/code", "/auth/register", "/auth/login", "/ws/**");
         registry.addInterceptor(new AdminInterceptor())
                 .addPathPatterns("/admin/**");
     }
