@@ -3,29 +3,31 @@
     <div class="manage-header"><div><p class="manage-eyebrow">CAMPUS OPERATIONS / RELIABILITY</p><h1 class="manage-title">靠谱值与赴约记录</h1><p class="manage-subtitle">记录如约而至，也给偶尔的缺席留一点余地。</p></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
     <div class="metric-grid"><div class="metric-card"><span class="metric-icon">✦</span><div><p class="metric-label">靠谱置顶门槛</p><p class="metric-value">10 <small>分</small></p><div class="metric-description">达到门槛，搭子帖优先展示</div></div></div><div class="metric-card"><span class="metric-icon green">◇</span><div><p class="metric-label">每月请假豁免</p><p class="metric-value">1 <small>次</small></p><div class="metric-description">首次有效缺席自动抵消</div></div></div><div class="metric-card"><span class="metric-icon amber">✓</span><div><p class="metric-label">赴约记录</p><p class="metric-value trace-value">可追溯</p><div class="metric-description">保留每次标记人与判定结果</div></div></div></div>
     <div class="rule-note"><span>◇</span><p>靠谱值 = 赴约次数 − 缺席次数，最低为 0。每个活动每名成员只结算一次；缺席由队长或两名其他成员标记后生效。</p></div>
-    <div class="table-panel"><el-tabs v-model="tab" @tab-change="reset">
-      <el-tab-pane label="成员靠谱值" name="users">
-        <el-table v-loading="loading" :data="users">
-          <template #empty><el-empty description="暂无成员靠谱值数据" :image-size="85" /></template>
-          <el-table-column label="成员" min-width="150"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.nickname)[0] }}</span><span class="row-title">{{ row.nickname }}</span></div></template></el-table-column>
-          <el-table-column label="赴约次数" min-width="110"><template #default="{ row }"><span class="row-number">{{ row.successCount }}</span> 次</template></el-table-column>
-          <el-table-column prop="noShowCount" label="缺席次数" min-width="100" />
-          <el-table-column label="靠谱值" min-width="140"><template #default="{ row }"><span class="score-value">{{ row.score }}</span><el-tag v-if="row.score >= 10" class="pinned-tag" type="success">靠谱置顶</el-tag></template></el-table-column>
-          <el-table-column label="本月豁免" min-width="110"><template #default="{ row }"><el-tag :type="row.exemptAvailable ? 'success' : 'info'">{{ row.exemptAvailable ? '1 次可用' : '已使用' }}</el-tag></template></el-table-column>
-        </el-table>
-      </el-tab-pane>
-      <el-tab-pane label="赴约判定记录" name="records">
-        <el-table v-loading="loading" :data="records">
-          <template #empty><el-empty description="还没有赴约判定记录" :image-size="85" /></template>
-          <el-table-column prop="title" label="搭子局" min-width="210" />
-          <el-table-column prop="nickname" label="被评价人" min-width="110" />
-          <el-table-column label="结果" width="120"><template #default="{ row }"><el-tag :type="row.result === 'attended' ? 'success' : row.result === 'no_show' ? 'danger' : row.result === 'exempt' ? 'warning' : 'info'">{{ resultLabel(row.result) }}</el-tag></template></el-table-column>
-          <el-table-column label="更新时间 · 北京时间" width="190"><template #default="{ row }">{{ row.updatedAt.replace('T', ' ').slice(0, 19) }}</template></el-table-column>
-          <el-table-column label="标记明细" width="120"><template #default="{ row }"><el-button size="small" @click="audit(row.postId)">查看标记人</el-button></template></el-table-column>
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
-    <div class="table-footer"><p>所选学校共 {{ total }} {{ tab === 'users' ? '名成员' : '条判定记录' }} · 每页 20 条</p><el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" /></div></div>
+    <div class="table-panel">
+      <el-tabs v-model="tab" @tab-change="reset">
+        <el-tab-pane label="成员靠谱值" name="users">
+          <el-table v-loading="loading" :data="users">
+            <template #empty><el-empty description="暂无成员靠谱值数据" :image-size="85" /></template>
+            <el-table-column label="成员" min-width="150"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.nickname)[0] }}</span><span class="row-title">{{ row.nickname }}</span></div></template></el-table-column>
+            <el-table-column label="赴约次数" min-width="110"><template #default="{ row }"><span class="row-number">{{ row.successCount }}</span> 次</template></el-table-column>
+            <el-table-column prop="noShowCount" label="缺席次数" min-width="100" />
+            <el-table-column label="靠谱值" min-width="140"><template #default="{ row }"><span class="score-value">{{ row.score }}</span><el-tag v-if="row.score >= 10" class="pinned-tag" type="success">靠谱置顶</el-tag></template></el-table-column>
+            <el-table-column label="本月豁免" min-width="110"><template #default="{ row }"><el-tag :type="row.exemptAvailable ? 'success' : 'info'">{{ row.exemptAvailable ? '1 次可用' : '已使用' }}</el-tag></template></el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="赴约判定记录" name="records">
+          <el-table v-loading="loading" :data="records">
+            <template #empty><el-empty description="还没有赴约判定记录" :image-size="85" /></template>
+            <el-table-column prop="title" label="搭子局" min-width="210" />
+            <el-table-column prop="nickname" label="被评价人" min-width="110" />
+            <el-table-column label="结果" width="120"><template #default="{ row }"><el-tag :type="row.result === 'attended' ? 'success' : row.result === 'no_show' ? 'danger' : row.result === 'exempt' ? 'warning' : 'info'">{{ resultLabel(row.result) }}</el-tag></template></el-table-column>
+            <el-table-column label="更新时间 · 北京时间" width="190"><template #default="{ row }">{{ row.updatedAt.replace('T', ' ').slice(0, 19) }}</template></el-table-column>
+            <el-table-column label="标记明细" width="120"><template #default="{ row }"><el-button size="small" @click="audit(row.postId)">查看标记人</el-button></template></el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
+      <div class="table-footer"><p>所选学校共 {{ total }} {{ tab === 'users' ? '名成员' : '条判定记录' }} · 每页 20 条</p><el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" /></div>
+    </div>
     <el-dialog v-model="auditVisible" title="活动赴约标记明细" width="min(700px, calc(100vw - 32px))">
       <el-table :data="votes">
         <el-table-column prop="targetNickname" label="被评价人" />
