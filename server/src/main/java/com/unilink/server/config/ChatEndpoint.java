@@ -10,8 +10,10 @@ import com.unilink.server.common.TokenUtil;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.dto.chat.ChatDtos.SendLimitVO;
 import com.unilink.server.dto.chat.ChatDtos.SendResultVO;
+import com.unilink.server.dto.group.GroupDtos.GroupMessageVO;
 import com.unilink.server.service.chat.ChatHub;
 import com.unilink.server.service.chat.ChatService;
+import com.unilink.server.service.group.GroupService;
 import jakarta.websocket.CloseReason;
 import jakarta.websocket.OnClose;
 import jakarta.websocket.OnError;
@@ -33,13 +35,15 @@ public class ChatEndpoint {
     private static final Logger log = LoggerFactory.getLogger(ChatEndpoint.class);
 
     private final ChatService chatService;
+    private final GroupService groupService;
     private final ChatHub hub;
     private final ObjectMapper json;
     private final String secret;
 
-    public ChatEndpoint(ChatService chatService, ChatHub hub, ObjectMapper json,
+    public ChatEndpoint(ChatService chatService, GroupService groupService, ChatHub hub, ObjectMapper json,
             @Value("${auth.token-secret}") String secret) {
         this.chatService = chatService;
+        this.groupService = groupService;
         this.hub = hub;
         this.json = json;
         this.secret = secret;
@@ -74,7 +78,14 @@ public class ChatEndpoint {
         }
         try {
             JsonNode node = json.readTree(text);
-            if (!"send".equals(node.path("type").asText())) {
+            String type = node.path("type").asText();
+            if ("group-send".equals(type)) {
+                chatService.bindSocketUser(userId);
+                GroupMessageVO message = groupService.send(node.path("groupId").asLong(), node.path("content").asText(""));
+                reply(session, new GroupAck("group-ack", message));
+                return;
+            }
+            if (!"send".equals(type)) {
                 return;
             }
             chatService.bindSocketUser(userId);
@@ -125,6 +136,9 @@ public class ChatEndpoint {
     }
 
     public record Ack(String type, SendResultVO data) {
+    }
+
+    public record GroupAck(String type, GroupMessageVO data) {
     }
 
     public record ErrorEnvelope(String type, int code, String msg, SendLimitVO data) {

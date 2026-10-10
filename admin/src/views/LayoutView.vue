@@ -7,6 +7,7 @@
         <el-menu-item index="/buddy">搭子局管理</el-menu-item>
         <el-menu-item index="/punctuality">靠谱值与赴约记录</el-menu-item>
         <el-menu-item index="/chat">私聊与好友</el-menu-item>
+        <el-menu-item index="/groups">建群管理</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>

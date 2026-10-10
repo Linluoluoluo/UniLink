@@ -11,7 +11,7 @@
         <text class="join-tip">{{ joinTip }}</text>
         <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || ended || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : ended ? '活动已结束' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
         <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || ended" @click="leave">{{ busy ? '处理中…' : ended ? '活动已结束' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
-        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
+        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
       </view>
       <view class="ul-panel members-panel">
         <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
@@ -19,7 +19,18 @@
         <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view><text class="ul-tag" :class="member.result === 'attended' ? 'ul-tag--green' : member.result === 'exempt' ? 'ul-tag--amber' : 'ul-tag--gray'">{{ outcomeLabel(member.result) }}</text></view><text v-if="member.myMark" class="my-mark">✓ 你已标记：{{ member.myMark === 'attended' ? '赴约' : '缺席' }}</text><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button><view v-if="member.canEvaluate && evaluationOpen" class="member-actions"><button class="ul-secondary attended-action" :disabled="busy" @click="mark(member.userId, 'attended')">✓ TA 赴约了</button><button class="ul-secondary ul-danger" :disabled="busy" @click="confirmAbsent(member.userId)">TA 缺席了</button></view></view></view>
       </view>
     </view>
-    <view v-else class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
+    <view v-if="naming && post" class="name-mask">
+      <view class="ul-panel name-card">
+        <text class="ul-section-title">给这个群起个名字</text>
+        <text class="ul-help">不填就用搭子局名称「{{ post.title }}」</text>
+        <input v-model="groupName" class="ul-input" maxlength="40" :placeholder="post.title">
+        <view class="name-actions">
+          <button class="ul-secondary" @click="naming = false">取消</button>
+          <button class="ul-primary" :disabled="groupBusy" @click="createGroup">{{ groupBusy ? '正在建群…' : '创建' }}</button>
+        </view>
+      </view>
+    </view>
+    <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
 
@@ -28,8 +39,11 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, outcomeLabel, type BuddyPost } from '@/api/buddy'
 import { markAttendance } from '@/api/punctuality'
+import { createGroupFromBuddy } from '@/api/group'
 import { ensureCampus } from './guard'
-const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true), student = ref(false), meId = ref('')
+const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true), student = ref(false), meId = ref(''), groupBusy = ref(false)
+const naming = ref(false)
+const groupName = ref('')
 const clockNow = ref(Date.now())
 const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.activityTime}+08:00`).getTime() : true)
 const evaluationOpen = computed(() => post.value ? clockNow.value < new Date(`${post.value.confirmDeadline}+08:00`).getTime() : false)
@@ -81,6 +95,17 @@ async function leave() {
   finally { busy.value = false }
 }
 function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}` }) }
+function openGroupName() { groupName.value = ''; naming.value = true }
+async function createGroup() {
+  if (!id || groupBusy.value) return
+  groupBusy.value = true
+  try {
+    const group = await createGroupFromBuddy(id, groupName.value.trim())
+    naming.value = false
+    uni.navigateTo({ url: `/pages/group/room?id=${group.id}` })
+  } catch (error) { console.error(error) }
+  finally { groupBusy.value = false }
+}
 function confirmAbsent(targetId: string) {
   uni.showModal({ title: '确认缺席', content: '请根据实际到场情况标记。缺席判定生效后将自动结算。', success: result => { if (result.confirm) mark(targetId, 'absent') } })
 }
@@ -104,4 +129,8 @@ async function mark(targetId: string, result: 'attended' | 'absent') {
 .members-panel { grid-column: 1 / -1; padding: 28px 30px; }.members-panel .ul-subtitle { font-size: 12px; }.member-count { margin-left: 5px; color: #a1acce; font-size: 13px; }.refresh-state { min-height: 35px; padding: 0 13px; font-size: 11px; flex-shrink: 0; }.confirmation-rule { display: flex; flex-direction: column; gap: 5px; padding: 14px 17px; margin-top: 20px; background: #f7f9fd; border-radius: 11px; color: #77879f; font-size: 11px; }.member-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 23px; }.member { padding: 18px; border: 1px solid #ecf0f6; border-radius: 14px; }.member-profile { display: flex; align-items: center; gap: 10px; min-width: 0; }.member-name { display: block; color: #66738c; font-size: 13px; overflow-wrap: anywhere; }.member-profile .ul-muted { display: block; margin-top: 3px; font-size: 10px; }.member .ul-row { gap: 8px; }.member .ul-tag { flex-shrink: 0; font-size: 10px; }.my-mark { display: block; margin-top: 14px; color: #97a2b8; font-size: 10px; }.member-actions { display: flex; gap: 10px; margin-top: 17px; }.member-actions button { flex: 1; padding: 0 6px; min-height: 36px; font-size: 11px; }.attended-action { background: #f0f8f5; color: #669d86; border-color: #dceee5; }
 @media (max-width: 780px) { .detail-grid { grid-template-columns: minmax(0, 1fr); }.members-panel { grid-column: auto; }.join-panel { display: flex; flex-direction: column; }.organizer-profile { margin-top: 20px; }.member-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .event-panel { padding: 24px; }.event-title { font-size: 23px; }.members-panel { padding: 22px; }.members-panel > .ul-row { flex-wrap: wrap; }.member { padding: 15px; } }
+.name-mask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(32, 43, 69, .35); }
+.name-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.name-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.name-actions button { min-height: 40px; }
 </style>
