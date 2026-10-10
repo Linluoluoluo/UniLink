@@ -6,6 +6,7 @@ import VerificationsView from '@/views/admin/VerificationsView.vue'
 import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import PunctualityView from '@/views/admin/PunctualityView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
+import GroupView from '@/views/admin/GroupView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -20,6 +21,7 @@ const router = createRouter({
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'punctuality', name: 'punctuality', component: PunctualityView },
         { path: 'chat', name: 'chat', component: ChatView },
+        { path: 'groups', name: 'groups', component: GroupView },
       ],
     },
   ],
