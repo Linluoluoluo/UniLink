@@ -1,0 +1,262 @@
+package com.unilink.server.service.treehole;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.unilink.server.common.*;
+import com.unilink.server.dto.treehole.TreeholeDtos.*;
+import com.unilink.server.entity.School;
+import com.unilink.server.entity.buddy.BuddyModels.Post;
+import com.unilink.server.entity.treehole.TreeholeModels.*;
+import com.unilink.server.mapper.SchoolMapper;
+import com.unilink.server.mapper.treehole.TreeholeMapper;
+import java.lang.reflect.*;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.mockito.ArgumentCaptor;
+
+class TreeholeServiceTest {
+    TreeholeMapper mapper;
+    SchoolMapper schools;
+    TreeholeService service;
+    Post post;
+    LocalDateTime now;
+
+    @BeforeEach
+    void setup() {
+        mapper = mock(TreeholeMapper.class);
+        schools = mock(SchoolMapper.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-03T04:00:00Z"), TimeZones.SHANGHAI);
+        now = LocalDateTime.now(clock);
+        service = new TreeholeService(mapper, schools, clock, new Random(42));
+        UserContext.set(2L, 1L, "user", "approved");
+        post = new Post(); post.setId(10L); post.setSchoolId(1L); post.setAuthorId(2L);
+        post.setType("treehole"); post.setTitle(""); post.setHidden(false);
+        post.setStatus("visible"); post.setContent("深夜 emo");
+        post.setAnonymousNickname("「池塘边的鲨鱼 #007」"); post.setHugCount(3); post.setCreatedAt(now);
+        when(mapper.post(1L, 10L)).thenReturn(post);
+        when(schools.selectById(1L)).thenReturn(new School());
+        doAnswer(call -> { Post p = call.getArgument(0); p.setId(10L); return 1; }).when(mapper).insert(any(Post.class));
+    }
+    @AfterEach void clear() { UserContext.clear(); }
+
+    private Post createdPost() {
+        ArgumentCaptor<Post> cap = ArgumentCaptor.forClass(Post.class);
+        verify(mapper).insert(cap.capture());
+        return cap.getValue();
+    }
+
+    /** 红线：前台 VO 只允许匿名字段，用反射断言不含任何真实身份字段 */
+    private void assertNoIdentityFields(Class<?> vo) {
+        for (RecordComponent c : vo.getRecordComponents()) {
+            String name = c.getName();
+            assertFalse(name.contains("author") || name.contains("user") || name.contains("email")
+                    || name.contains("phone") || name.contains("realName"), "VO 泄露真实身份字段: " + name);
+        }
+    }
+
+    @Test void createGeneratesAnonymousNicknameAndTreeholeDefaults() {
+        TreeholePostVO vo = service.create(new CreateReq("好想家"));
+        Post saved = createdPost();
+        assertTrue(saved.getAnonymousNickname().matches("「[^」]+的[^」]+ #\\d{3}」"), saved.getAnonymousNickname());
+        assertEquals("treehole", saved.getType());
+        assertEquals("", saved.getTitle());
+        assertEquals("visible", saved.getStatus());
+        assertFalse(saved.getHidden());
+        assertEquals(0, saved.getHugCount());
+        assertEquals(saved.getAnonymousNickname(), vo.anonymousNickname());
+        assertNoIdentityFields(TreeholePostVO.class);
+    }
+
+    @Test void unverifiedUserCannotPost() {
+        UserContext.set(2L, 1L, "user", "pending");
+        assertEquals(40300, assertThrows(BizException.class, () -> service.create(new CreateReq("x"))).getCode());
+    }
+
+    @Test void listOnlyCarriesAnonymousFields() {
+        TreeholeRow row = new TreeholeRow();
+        row.setId(10L); row.setAnonymousNickname("「池塘边的鲨鱼 #007」");
+        row.setContent("深夜 emo"); row.setHugCount(3); row.setHidden(false); row.setCreatedAt(now);
+        when(mapper.feed(1L, 0, 20)).thenReturn(List.of(row));
+        when(mapper.huggedPostIds(eq(1L), eq(2L), any())).thenReturn(List.of());
+        when(mapper.feedCount(1L)).thenReturn(1L);
+        PageVO<TreeholePostVO> page = service.list(1, 20);
+        assertEquals(1, page.total());
+        TreeholePostVO vo = page.items().get(0);
+        assertEquals("「池塘边的鲨鱼 #007」", vo.anonymousNickname());
+        assertFalse(vo.huggedByMe());
+        assertNoIdentityFields(TreeholePostVO.class);
+    }
+
+    @Test void listMarksHuggedByMe() {
+        TreeholeRow row = new TreeholeRow();
+        row.setId(10L); row.setAnonymousNickname("「池塘边的鲨鱼 #007」"); row.setContent("x"); row.setCreatedAt(now);
+        when(mapper.feed(1L, 0, 20)).thenReturn(List.of(row));
+        when(mapper.huggedPostIds(eq(1L), eq(2L), any())).thenReturn(List.of(10L));
+        when(mapper.feedCount(1L)).thenReturn(1L);
+        assertTrue(service.list(1, 20).items().get(0).huggedByMe());
+    }
+
+    @Test void hiddenPostIsInvisible() {
+        post.setHidden(true);
+        assertEquals(30901, assertThrows(BizException.class, () -> service.detail(10L)).getCode());
+        assertEquals(30901, assertThrows(BizException.class, () -> service.hug(10L)).getCode());
+    }
+
+    @Test void crossSchoolPostIsNotFound() {
+        UserContext.set(2L, 2L, "user", "approved");
+        assertEquals(30901, assertThrows(BizException.class, () -> service.detail(10L)).getCode());
+    }
+
+    @Test void detailExposesHugState() {
+        when(mapper.hugged(1L, 2L, 10L)).thenReturn(1);
+        TreeholePostVO vo = service.detail(10L);
+        assertTrue(vo.huggedByMe());
+        assertEquals(3, vo.hugCount());
+    }
+
+    @Test void hugCountsOnlyOnFirstInsert() {
+        when(mapper.insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any())).thenReturn(1);
+        service.hug(10L);
+        verify(mapper).incHug(eq(1L), eq(10L), any());
+        when(mapper.insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any())).thenReturn(0);
+        service.hug(10L);
+        verify(mapper, times(1)).incHug(eq(1L), eq(10L), any());
+    }
+
+    @Test void unhugDecrementsOnlyWhenRemoved() {
+        when(mapper.deleteHug(1L, 10L, 2L)).thenReturn(1);
+        service.unhug(10L);
+        verify(mapper).decHug(eq(1L), eq(10L), any());
+        when(mapper.deleteHug(1L, 10L, 2L)).thenReturn(0);
+        TreeholePostVO vo = service.unhug(10L);
+        verify(mapper, times(1)).decHug(eq(1L), eq(10L), any());
+        assertTrue(vo.huggedByMe());
+    }
+
+    @Test void reportTrimsReasonAndStoresIt() {
+        when(mapper.pendingReport(10L, 2L)).thenReturn(0);
+        service.report(10L, new ReportReq("  广告骚扰  "));
+        verify(mapper).insertReport(anyLong(), eq(1L), eq(10L), eq(2L), eq("广告骚扰"), any());
+    }
+
+    @Test void duplicatePendingReportRejected() {
+        when(mapper.pendingReport(10L, 2L)).thenReturn(1);
+        assertEquals(30904, assertThrows(BizException.class, () -> service.report(10L, new ReportReq("广告"))).getCode());
+    }
+
+    @Test void reportOnHiddenPostRejected() {
+        post.setHidden(true);
+        assertEquals(30901, assertThrows(BizException.class, () -> service.report(10L, new ReportReq("广告"))).getCode());
+    }
+
+    @Test void pageBoundsRejected() {
+        assertEquals(40000, assertThrows(BizException.class, () -> service.list(0, 20)).getCode());
+        assertEquals(40000, assertThrows(BizException.class, () -> service.list(1, 51)).getCode());
+    }
+
+    private ReportRow pendingReport() {
+        ReportRow row = new ReportRow();
+        row.setId(5L); row.setPostId(10L); row.setReporterId(3L);
+        row.setReporterNickname("小检"); row.setReason("色情低俗"); row.setStatus("pending");
+        row.setCreatedAt(now);
+        return row;
+    }
+
+    private void asAdmin() { UserContext.set(1L, 1L, "admin", "approved"); }
+
+    @Test void adminResolveHideHidesPost() {
+        asAdmin();
+        when(mapper.lockReport(1L, 5L)).thenReturn(pendingReport());
+        when(mapper.resolveReport(eq(1L), eq(5L), eq("hide"), isNull(), any())).thenReturn(1);
+        service.adminResolve(5L, new ResolveReq(1L, "hide", null));
+        verify(mapper).hidePost(eq(1L), eq(10L), eq("举报处理：色情低俗"), any());
+        verify(mapper, never()).updateBan(anyLong(), anyLong(), any());
+    }
+
+    @Test void adminResolveBanBansAuthorAndHidesPost() {
+        asAdmin();
+        when(mapper.lockReport(1L, 5L)).thenReturn(pendingReport());
+        when(mapper.resolveReport(eq(1L), eq(5L), eq("ban"), isNull(), any())).thenReturn(1);
+        service.adminResolve(5L, new ResolveReq(1L, "ban", null));
+        verify(mapper).updateBan(eq(1L), eq(2L), any());
+        verify(mapper).hidePost(eq(1L), eq(10L), any(), any());
+    }
+
+    @Test void adminResolveWarnOnlyRecords() {
+        asAdmin();
+        when(mapper.lockReport(1L, 5L)).thenReturn(pendingReport());
+        when(mapper.resolveReport(eq(1L), eq(5L), eq("warn"), eq("请注意言行"), any())).thenReturn(1);
+        service.adminResolve(5L, new ResolveReq(1L, "warn", "请注意言行"));
+        verify(mapper, never()).hidePost(anyLong(), anyLong(), any(), any());
+        verify(mapper, never()).updateBan(anyLong(), anyLong(), any());
+        verify(mapper).resolveReport(1L, 5L, "warn", "请注意言行", now);
+    }
+
+    @Test void adminResolveUnknownActionRejected() {
+        asAdmin();
+        assertEquals(30905, assertThrows(BizException.class,
+                () -> service.adminResolve(5L, new ResolveReq(1L, "delete", null))).getCode());
+    }
+
+    @Test void adminResolveMissingReportRejected() {
+        asAdmin();
+        assertEquals(30902, assertThrows(BizException.class,
+                () -> service.adminResolve(5L, new ResolveReq(1L, "warn", null))).getCode());
+    }
+
+    @Test void adminResolveHandledReportRejected() {
+        asAdmin();
+        ReportRow handled = pendingReport(); handled.setStatus("handled");
+        when(mapper.lockReport(1L, 5L)).thenReturn(handled);
+        assertEquals(30903, assertThrows(BizException.class,
+                () -> service.adminResolve(5L, new ResolveReq(1L, "warn", null))).getCode());
+    }
+
+    @Test void nonAdminCannotManage() {
+        assertEquals(40300, assertThrows(BizException.class,
+                () -> service.adminReports(1L, "pending", 1, 20)).getCode());
+        assertEquals(40300, assertThrows(BizException.class,
+                () -> service.adminResolve(5L, new ResolveReq(1L, "warn", null))).getCode());
+        assertEquals(40300, assertThrows(BizException.class,
+                () -> service.adminPosts(1L, 1, 20)).getCode());
+    }
+
+    @Test void adminRequiresValidSchool() {
+        asAdmin();
+        assertEquals(40000, assertThrows(BizException.class,
+                () -> service.adminReports(99L, "pending", 1, 20)).getCode());
+    }
+
+    @Test void adminReportsRejectUnknownStatus() {
+        asAdmin();
+        assertEquals(40000, assertThrows(BizException.class,
+                () -> service.adminReports(1L, "mystery", 1, 20)).getCode());
+    }
+
+    @Test void adminReportsMapRows() {
+        asAdmin();
+        when(mapper.reports(eq(1L), eq("pending"), anyInt(), anyInt())).thenReturn(List.of(pendingReport()));
+        when(mapper.reportCount(1L, "pending")).thenReturn(1L);
+        PageVO<TreeholeReportVO> page = service.adminReports(1L, "pending", 1, 20);
+        assertEquals(1, page.total());
+        assertEquals("10", page.items().get(0).postId());
+        assertEquals("色情低俗", page.items().get(0).reason());
+    }
+
+    @Test void adminPostsTraceRealAuthor() {
+        asAdmin();
+        AdminPostRow row = new AdminPostRow();
+        row.setId(10L); row.setAuthorId(2L); row.setAuthorNickname("李锦涛"); row.setAuthorEmail("lijt@x.edu");
+        row.setAnonymousNickname("「池塘边的鲨鱼 #007」"); row.setContent("深夜 emo");
+        row.setHugCount(3); row.setHidden(false); row.setCreatedAt(now);
+        when(mapper.adminPosts(1L, 0, 20)).thenReturn(List.of(row));
+        when(mapper.adminPostCount(1L)).thenReturn(1L);
+        TreeholeAdminPostVO vo = service.adminPosts(1L, 1, 20).items().get(0);
+        assertEquals("李锦涛", vo.authorNickname());
+        assertEquals("lijt@x.edu", vo.authorEmail());
+        assertEquals("「池塘边的鲨鱼 #007」", vo.anonymousNickname());
+    }
+}
