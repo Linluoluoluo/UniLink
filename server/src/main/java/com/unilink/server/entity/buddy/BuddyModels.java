@@ -2,6 +2,7 @@ package com.unilink.server.entity.buddy;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.unilink.server.entity.BaseEntity;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -28,6 +29,15 @@ public final class BuddyModels {
         private Boolean hidden;
         private String moderationReason;
         private String visibilityMode;
+        // 功能 1（地图帖/时间胶囊）与组队回校字段，仅新增
+        private String locationName;
+        private BigDecimal lng;
+        private BigDecimal lat;
+        private LocalDateTime capsuleVisibleAt;
+        private String tags;
+        private LocalDateTime expiresAt;
+        private Boolean allowStudent;
+        private String images;
     }
 
     @Data
