@@ -5,6 +5,7 @@
       <el-menu router :default-active="route.path" class="menu">
         <el-menu-item index="/verifications">认证审核</el-menu-item>
         <el-menu-item index="/alumni">校友管理</el-menu-item>
+        <el-menu-item index="/treehole">树洞管理</el-menu-item>
         <el-menu-item index="/buddy">搭子局管理</el-menu-item>
         <el-menu-item index="/punctuality">靠谱值与赴约记录</el-menu-item>
         <el-menu-item index="/chat">私聊与好友</el-menu-item>
