@@ -5,7 +5,7 @@
       <view class="form-section">
         <view class="section-heading"><text class="step-number">01</text><view><text class="ul-section-title">这次回校做什么？</text><text class="ul-help">给这次返校之约起个名字</text></view></view>
         <view class="ul-field"><view class="ul-row"><text class="ul-label">标题 <text class="required">*</text></text><text class="ul-muted">{{ title.length }}/80</text></view><input v-model="title" class="ul-input" maxlength="80" placeholder="例如：毕业五周年，回母校聚聚"></view>
-        <view class="ul-field"><view class="ul-row"><text class="ul-label">再补充几句</text><text class="ul-muted">选填</text></view><textarea v-model="content" class="ul-input description" maxlength="2000" placeholder="想一起逛的地方、想见的人，或者给学弟学妹的寄语…"></textarea><text class="ul-help count-help">{{ content.length }}/2000</text></view>
+        <view class="ul-field"><view class="ul-row"><text class="ul-label">再补充几句</text><text class="ul-muted">选填</text></view><textarea v-model="content" class="ul-input description" maxlength="2000" placeholder="想一起逛的地方、想见的人，或者给学弟学妹的寄语…" /><text class="ul-help count-help">{{ content.length }}/2000</text></view>
       </view>
       <view class="form-section">
         <view class="section-heading"><text class="step-number">02</text><view><text class="ul-section-title">约好时间和地点</text><text class="ul-help">时间均为北京时间，活动开始前可加入或退出</text></view></view>
