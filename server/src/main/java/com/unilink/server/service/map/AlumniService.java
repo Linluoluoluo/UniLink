@@ -7,6 +7,7 @@ import com.unilink.server.mapper.SchoolMapper;
 import com.unilink.server.mapper.map.MapMapper;
 import java.time.*;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -15,6 +16,7 @@ public class AlumniService {
     private final SchoolMapper schools;
     private final Clock clock;
 
+    @Autowired
     public AlumniService(MapMapper mapper, SchoolMapper schools) {
         this(mapper, schools, Clock.system(TimeZones.SHANGHAI));
     }

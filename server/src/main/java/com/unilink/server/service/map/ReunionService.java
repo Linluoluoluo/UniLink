@@ -10,6 +10,7 @@ import com.unilink.server.map.MapErrorCode;
 import com.unilink.server.mapper.map.MapMapper;
 import java.time.*;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ public class ReunionService {
     private final MapMapper mapper;
     private final Clock clock;
 
+    @Autowired
     public ReunionService(MapMapper mapper) { this(mapper, Clock.system(TimeZones.SHANGHAI)); }
 
     ReunionService(MapMapper mapper, Clock clock) {
