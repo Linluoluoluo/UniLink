@@ -32,9 +32,8 @@ public interface TreeholeMapper extends BaseMapper<Post> {
     @Select("SELECT COUNT(*) FROM treehole_hug WHERE school_id=#{schoolId} AND user_id=#{userId} AND post_id=#{postId}")
     int hugged(@Param("schoolId") Long schoolId, @Param("userId") Long userId, @Param("postId") Long postId);
 
-    /** 返回 1 = 本次新插入（应计数 +1），返回 0 = 已抱过（幂等，不重复计数） */
-    @Insert("INSERT INTO treehole_hug(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now})"
-            + " ON DUPLICATE KEY UPDATE id=id")
+    /** 幂等由 service 层「先查后插 + 唯一键兜底」保证，普通 INSERT 即可（ODKU 的返回行数在 found-rows 语义下不可靠） */
+    @Insert("INSERT INTO treehole_hug(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now})")
     int insertHug(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
             @Param("userId") Long userId, @Param("now") LocalDateTime now);
 

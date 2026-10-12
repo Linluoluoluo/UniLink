@@ -16,6 +16,7 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DuplicateKeyException;
 
 class TreeholeServiceTest {
     TreeholeMapper mapper;
@@ -117,13 +118,24 @@ class TreeholeServiceTest {
         assertEquals(3, vo.hugCount());
     }
 
-    @Test void hugCountsOnlyOnFirstInsert() {
-        when(mapper.insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any())).thenReturn(1);
+    @Test void hugCountsOnlyOnFirstHug() {
+        when(mapper.hugged(1L, 2L, 10L)).thenReturn(0);
         service.hug(10L);
+        verify(mapper).insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any());
         verify(mapper).incHug(eq(1L), eq(10L), any());
-        when(mapper.insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any())).thenReturn(0);
+        when(mapper.hugged(1L, 2L, 10L)).thenReturn(1);
         service.hug(10L);
+        verify(mapper, times(1)).insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any());
         verify(mapper, times(1)).incHug(eq(1L), eq(10L), any());
+    }
+
+    @Test void hugDuplicateRaceIsIgnored() {
+        when(mapper.hugged(1L, 2L, 10L)).thenReturn(0);
+        doThrow(new DuplicateKeyException("dup")).when(mapper)
+                .insertHug(anyLong(), eq(1L), eq(10L), eq(2L), any());
+        TreeholePostVO vo = service.hug(10L);
+        verify(mapper, never()).incHug(eq(1L), eq(10L), any());
+        assertTrue(vo.huggedByMe());
     }
 
     @Test void unhugDecrementsOnlyWhenRemoved() {

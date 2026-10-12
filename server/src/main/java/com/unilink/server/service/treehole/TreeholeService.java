@@ -11,6 +11,7 @@ import com.unilink.server.treehole.TreeholeErrorCode;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,8 +101,14 @@ public class TreeholeService {
         Long schoolId = school();
         Long userId = UserContext.requireUserId();
         requireVisible(schoolId, id);
-        int inserted = mapper.insertHug(IdWorker.getId(), schoolId, id, userId, now());
-        if (inserted == 1) { mapper.incHug(schoolId, id, now()); }
+        if (mapper.hugged(schoolId, userId, id) == 0) {
+            try {
+                mapper.insertHug(IdWorker.getId(), schoolId, id, userId, now());
+                mapper.incHug(schoolId, id, now());
+            } catch (DuplicateKeyException e) {
+                // 并发下同帖同人重复抱抱，唯一键兜底：忽略，不重复计数
+            }
+        }
         return toVO(requireVisible(schoolId, id), true);
     }
 
