@@ -12,7 +12,7 @@ public interface MapMapper extends BaseMapper<Post> {
     String FILTER = """
         FROM post p
         WHERE p.school_id=#{schoolId} AND p.type='map' AND p.hidden=FALSE AND p.status!='ended'
-        AND (p.visibility_mode='normal' OR (p.visibility_mode='capsule' AND p.capsule_visible_at<=#{now}))
+        AND (p.visibility_mode='normal' OR (p.visibility_mode='capsule' AND p.capsule_visible_at&lt;=#{now}))
         <if test="mode == 'capsule'">AND p.visibility_mode='capsule'</if>
         <if test="tag != null and tag != ''">AND JSON_CONTAINS(p.tags, JSON_QUOTE(#{tag}))</if>
         """;
