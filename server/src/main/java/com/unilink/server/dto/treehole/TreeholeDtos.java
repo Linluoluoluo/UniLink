@@ -20,8 +20,9 @@ public final class TreeholeDtos {
     public record TreeholePostVO(String id, String anonymousNickname, String content,
             int hugCount, boolean huggedByMe, LocalDateTime createdAt) { }
 
-    public record TreeholeReportVO(String id, String postId, String anonymousNickname,
-            String reason, String status, String action, String note, LocalDateTime createdAt) { }
+    /** 管理后台专用：举报人可溯源（前台无此接口） */
+    public record TreeholeReportVO(String id, String postId, String reporterId, String reporterNickname,
+            String anonymousNickname, String reason, String status, String action, String note, LocalDateTime createdAt) { }
 
     public record TreeholeAdminPostVO(String id, String authorId, String authorNickname,
             String authorEmail, String anonymousNickname, String content, int hugCount,

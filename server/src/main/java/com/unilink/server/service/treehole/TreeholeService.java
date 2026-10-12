@@ -182,8 +182,8 @@ public class TreeholeService {
 
     private TreeholeReportVO toReportVO(ReportRow row) {
         return new TreeholeReportVO(row.getId().toString(), row.getPostId().toString(),
-                row.getAnonymousNickname(), row.getReason(), row.getStatus(), row.getAction(), row.getNote(),
-                row.getCreatedAt());
+                row.getReporterId().toString(), row.getReporterNickname(), row.getAnonymousNickname(),
+                row.getReason(), row.getStatus(), row.getAction(), row.getNote(), row.getCreatedAt());
     }
 
     private TreeholeAdminPostVO toAdminPostVO(AdminPostRow row) {
