@@ -41,6 +41,8 @@ import { listMapPosts, listPlaces, type MapPlace, type MapPost } from '@/api/map
 import { beijingTime } from '@/api/buddy'
 import { ensureCampus } from '@/pages/buddy/guard'
 
+const ISLAND_CENTER: [number, number] = [109.8, 19.1]
+const ISLAND_ZOOM = 7.4
 const CAMPUS_CENTER: [number, number] = [110.324, 20.058]
 const CAMPUS_ZOOM = 15.1
 const posts = ref<MapPost[]>([])
@@ -56,21 +58,34 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 let map: MlMap | undefined
 let postMarkers: Marker[] = []
 
-function campusStyle(data: FeatureCollection): StyleSpecification {
+const FONTS = ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif']
+
+function mapStyle(hainan: FeatureCollection, campus: FeatureCollection): StyleSpecification {
   return {
     version: 8,
     sources: {
-      campus: { type: 'geojson', data },
+      hainan: { type: 'geojson', data: hainan },
+      campus: { type: 'geojson', data: campus },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#a5c8e1' } },
       {
-        id: 'land', type: 'fill', source: 'campus',
+        id: 'land', type: 'fill', source: 'hainan',
         filter: ['==', ['get', 'land'], 'island'],
         paint: { 'fill-color': '#edf0e8', 'fill-outline-color': '#c9d4c0' },
       },
       {
-        id: 'green', type: 'fill', source: 'campus',
+        id: 'forest', type: 'fill', source: 'hainan', minzoom: 6,
+        filter: ['any', ['==', ['get', 'landuse'], 'forest'], ['==', ['get', 'natural'], 'wood']],
+        paint: { 'fill-color': '#cfe4c3', 'fill-outline-color': '#bcd6ae' },
+      },
+      {
+        id: 'water-base', type: 'fill', source: 'hainan',
+        filter: ['==', ['get', 'natural'], 'water'],
+        paint: { 'fill-color': '#9fc6e8', 'fill-outline-color': '#8ab8de' },
+      },
+      {
+        id: 'green', type: 'fill', source: 'campus', minzoom: 13,
         filter: ['any',
           ['==', ['get', 'leisure'], 'park'],
           ['==', ['get', 'leisure'], 'pitch'],
@@ -84,29 +99,66 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
         paint: { 'fill-color': '#c9e3bd', 'fill-outline-color': '#b4d5a5' },
       },
       {
-        id: 'water', type: 'fill', source: 'campus',
+        id: 'water', type: 'fill', source: 'campus', minzoom: 13,
         filter: ['==', ['get', 'natural'], 'water'],
         paint: { 'fill-color': '#9fc6e8', 'fill-outline-color': '#8ab8de' },
       },
       {
-        id: 'buildings', type: 'fill', source: 'campus',
+        id: 'buildings', type: 'fill', source: 'campus', minzoom: 13,
         filter: ['has', 'building'],
         paint: { 'fill-color': '#d9dde6', 'fill-outline-color': '#bfc6d4' },
       },
       {
-        id: 'roads-major', type: 'line', source: 'campus',
+        id: 'roads-major-base', type: 'line', source: 'hainan', minzoom: 7,
+        filter: ['has', 'highway'],
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1.8, 16, 3.5] },
+      },
+      {
+        id: 'roads-major', type: 'line', source: 'campus', minzoom: 13,
         filter: ['match', ['get', 'highway'], ['trunk', 'primary', 'secondary', 'tertiary'], true, false],
         paint: { 'line-color': '#ffffff', 'line-width': 3.5 },
       },
       {
-        id: 'roads-minor', type: 'line', source: 'campus',
+        id: 'roads-minor', type: 'line', source: 'campus', minzoom: 13,
         filter: ['match', ['get', 'highway'], ['unclassified', 'residential', 'living_street', 'service'], true, false],
         paint: { 'line-color': '#f5f6f8', 'line-width': 2 },
       },
       {
-        id: 'roads-foot', type: 'line', source: 'campus',
+        id: 'roads-foot', type: 'line', source: 'campus', minzoom: 14,
         filter: ['match', ['get', 'highway'], ['footway', 'path', 'pedestrian', 'steps', 'cycleway'], true, false],
         paint: { 'line-color': '#e2e5ea', 'line-width': 1, 'line-dasharray': [2, 2] },
+      },
+      {
+        id: 'label-place-city', type: 'symbol', source: 'hainan', minzoom: 5.5,
+        filter: ['==', ['get', 'place'], 'city'],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 12, 10, 15],
+          'text-font': FONTS,
+          'text-letter-spacing': 0.25,
+        },
+        paint: { 'text-color': '#33465e', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.6 },
+      },
+      {
+        id: 'label-place-county', type: 'symbol', source: 'hainan', minzoom: 8,
+        filter: ['match', ['get', 'place'], ['county', 'town'], true, false],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 12,
+          'text-font': FONTS,
+        },
+        paint: { 'text-color': '#41506b', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.5 },
+      },
+      {
+        id: 'label-roads-base', type: 'symbol', source: 'hainan', minzoom: 10,
+        filter: ['all', ['has', 'highway'], ['has', 'name']],
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-size': 11,
+          'text-font': FONTS,
+        },
+        paint: { 'text-color': '#3d4a63', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
       },
       {
         id: 'label-place', type: 'symbol', source: 'campus', minzoom: 12,
@@ -114,7 +166,7 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 13,
-          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-font': FONTS,
           'text-letter-spacing': 0.2,
         },
         paint: { 'text-color': '#33465e', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.6 },
@@ -125,7 +177,7 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 12,
-          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-font': FONTS,
           'text-letter-spacing': 0.3,
         },
         paint: { 'text-color': '#2c6692', 'text-halo-color': '#cfe3f2', 'text-halo-width': 1.4 },
@@ -137,7 +189,7 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
           'symbol-placement': 'line',
           'text-field': ['get', 'name'],
           'text-size': 11,
-          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-font': FONTS,
         },
         paint: { 'text-color': '#3d4a63', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
       },
@@ -147,7 +199,7 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 10.5,
-          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-font': FONTS,
           'text-optional': true,
         },
         paint: { 'text-color': '#5b687e', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 },
@@ -161,14 +213,20 @@ async function initMap() {
   const container = document.getElementById('map-canvas')
   if (!container) return
   try {
-    const response = await fetch('/static/map/campus.json')
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const data = (await response.json()) as FeatureCollection
+    const [hainanResponse, campusResponse] = await Promise.all([
+      fetch('/static/map/hainan.json'),
+      fetch('/static/map/campus.json'),
+    ])
+    if (!hainanResponse.ok || !campusResponse.ok) throw new Error(`HTTP ${hainanResponse.status}/${campusResponse.status}`)
+    const [hainanData, campusData] = await Promise.all([
+      hainanResponse.json() as Promise<FeatureCollection>,
+      campusResponse.json() as Promise<FeatureCollection>,
+    ])
     map = new MlMap({
       container,
-      style: campusStyle(data),
-      center: CAMPUS_CENTER,
-      zoom: CAMPUS_ZOOM,
+      style: mapStyle(hainanData, campusData),
+      center: ISLAND_CENTER,
+      zoom: ISLAND_ZOOM,
       attributionControl: false,
     })
     map.addControl(new AttributionControl({ compact: true }))
