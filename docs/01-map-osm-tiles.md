@@ -1,51 +1,57 @@
-# 01 地图：OpenStreetMap 自建瓦片方案
+# 01 地图：OpenStreetMap 矢量瓦片（PMTiles）方案
 
-> 2026-10-15 队长决策：地图渲染由原「高德开放平台 App 端 map 组件」改为 OpenStreetMap 数据自建。本文档记录数据管道、目录约定与实施状态；实现位于 `feat/01-map`。
+> 2026-10-15 队长决策：地图渲染由原「高德开放平台 App 端 map 组件」改为 OpenStreetMap 数据自建，并升级为**矢量瓦片按需加载**（与 openstreetmap.org 同机制：z0-14 瓦片 + 高 zoom overzoom，视野移动/缩放时实时加载）。实现位于 `feat/01-map`。
 
-## 数据来源
+## 数据来源与许可
 
-- OpenStreetMap，ODbL 协议：可自由使用与再分发，产品需保留「© OpenStreetMap contributors」署名（地图页右下角已展示）
+- OpenStreetMap，ODbL 协议：可自由使用与再分发
+- 瓦片按 OpenMapTiles schema 生成（Planetiler openmaptiles profile），**地图页面必须展示署名「© OpenMapTiles © OpenStreetMap contributors」**（已在地图页 legend 与 AttributionControl 中展示）
 - 源数据：`data/hainan-261014.osm.pbf`（Geofabrik 海南提取，2026-10-14，约 9.4 MB）
-- 源数据与工具**均不入 git**（`data/` 已在根 `.gitignore`），新环境按本文管道重新生成
+- 源数据、瓦片产物与工具**均不入 git**（`data/` 已在根 `.gitignore`；`app/src/static/map/` 在 app `.gitignore`），新环境按本文管道重建
 
 ## 目录约定（实际落地）
 
 ```
 data/                                # 本地数据与工具（gitignore）
   hainan-261014.osm.pbf              # OSM 源数据（海南提取）
-  hainan-base.osm.pbf / .geojson     # 全省主干要素中间产物
-  haidian*.osm.pbf / .geojson        # 海甸岛裁剪中间产物
-  tools/                             # micromamba + osmium-tool 环境
-app/src/static/map/hainan.json       # 全省主干数据（低 zoom 层，约 13.4 MB，gitignore）
-app/src/static/map/campus.json       # 海甸岛细节数据（minzoom 13 层，约 2.5 MB，gitignore）
-app/src/pages/map/viewer.vue         # 地图页（MapLibre GL，H5）
+  hainan.pmtiles                     # 生成的矢量瓦片（约 25 MB，z0-14 全要素）
+  sources/water-polygons-split-3857.zip  # Planetiler 水域多边形资源（约 888 MB）
+  tools/planetiler.jar               # Planetiler v0.10.2 fat jar（需 Java 21）
+  tools/jdk21/                       # 免安装 JDK 21（仅用于跑 Planetiler）
+  tools/mm/ + osmium-env/            # （已不再使用，可删除）
+app/src/static/map/hainan.pmtiles    # 前端消费的瓦片文件（gitignore，构建时复制进产物）
+app/src/pages/map/viewer.vue         # 地图页（MapLibre GL + pmtiles 协议，H5）
+scripts/                             # 无（瓦片生成为一次性命令，见下）
 ```
 
-## 数据管道（已落地）
+## 瓦片生成管道（一次性）
 
-一条命令重建：`node scripts/build-map.mjs`（脚本固化以下步骤）：
-
-1. **工具准备**（Windows，一次性）：下载 micromamba 单文件到 `data/tools/`，从 conda-forge 安装 osmium-tool：
+1. **工具准备**（Windows）：
+   - Planetiler fat jar：从 https://github.com/onthegomap/planetiler/releases 下载 `planetiler.jar` 到 `data/tools/`（校验 sha256）
+   - JDK 21（Planetiler 0.10.2 需要，系统仅有 JDK 8/17）：从 Adoptium 下载 zip 版解压到 `data/tools/jdk21/`（免安装，不污染系统）
+2. **水域多边形资源**（海面渲染依赖，约 888 MB；直连 osmdata.openstreetmap.de 下载约 78 秒，走代理仅 ~370KB/s 不推荐）：
    ```powershell
-   & "data\tools\mm\Library\bin\micromamba.exe" create -y -p "$PWD\data\tools\osmium-env" -c conda-forge osmium-tool
+   $ProgressPreference='SilentlyContinue'
+   Invoke-WebRequest -Uri "https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip" -OutFile "data\sources\water-polygons-split-3857.zip" -UseBasicParsing
    ```
-2. **hainan.json（全省主干）**：tags-filter 过滤 motorway~secondary 主干道 / 水域 / 海岸线 / 森林 / city·county·town 地名节点 → 导出 GeoJSON
-3. **campus.json（海甸岛细节）**：bbox 裁剪（110.27,20.01 - 110.37,20.09，complete_ways）→ 全量道路 / 建筑 / 水域 / 绿地 / 地名节点 → 导出
-4. **海岸线拼岛环**：coastline LineStrings 按首尾坐标拼接成闭合环生成陆地多边形（`properties.land=island`；hainan 端含海南本岛 + 394 个离岛，campus 端 6 个）——背景为海蓝色、陆地多边形覆盖其上，海面即背景色
-5. **瘦身**：properties 走 tag 白名单（name/highway/natural/waterway/landuse/leisure/place/building/land），坐标降为 5 位小数（约 1.1 米精度）
+3. **生成 PMTiles**（约 2 分钟）：
+   ```powershell
+   & "data\tools\jdk21\bin\java.exe" -Xmx3g -jar "data\tools\planetiler.jar" `
+     --download --osm-path "data\hainan-261014.osm.pbf" --output "data\hainan.pmtiles"
+   ```
+   （`--download` 会校验 `data/sources/` 缓存；其余小资源直连下载）
+4. **部署到前端**：复制为 `app/src/static/map/hainan.pmtiles`
 
-地名标注：MapLibre GL JS ≥ 5.11 支持省略 `glyphs` 用**本地字体**渲染（本项目 maplibre-gl 6.x），中文无需 SDF 字体文件。symbol 层按 zoom 分级：市级地名 5.5+ / 县镇 8+ / 主干道名 10+ / 校园区地名 12+ / 水域名 13+ / 道路名 15.2+ / 建筑名 16+。地图页不再单独标注预设地点（OSM 原生地名已覆盖），仅保留帖子 pin。
+## 前端实现
 
-部署提示：`hainan.json` 约 13.4 MB，生产环境 web 服务器务必开启 gzip（JSON 重复结构压缩率高，通常可压至 4 MB 左右）；开发环境本地传输无影响。
+- `pmtiles` npm 包：`addProtocol('pmtiles', new Protocol().tile)`，source 为 `{ type: 'vector', url: 'pmtiles:///static/map/hainan.pmtiles' }`
+- MapLibre 按**视野与缩放级别实时请求瓦片**（HTTP Range，vite dev server 原生支持 206 Partial Content，生产部署需确认 web 服务器支持 Range）
+- style 自建（OpenMapTiles 图层：water / landcover / landuse / park / building / waterway / boundary / transportation / place / poi / transportation_name）
+- 地名用 MapLibre ≥ 5.11 的**本地字体**渲染（省略 glyphs，无需 SDF 字体文件）；瓦片内相邻建筑自动合并为 multipolygon（视觉不变）
+- 帖子 pin 用 DOM Marker（业务数据）；地图页不单独标注预设地点
+- **vite.config.ts 注意**：`optimizeDeps.exclude: ['maplibre-gl']` 必须保留——预构建会破坏 MapLibre 的 Web Worker 导致地图空白（2026-10-15 实测）
 
 ## 三端策略
 
-- **H5：已实现**（`app/src/pages/map/viewer.vue`，地图帖列表页「🗺 地图视图」进入）
+- **H5：已实现**（`app/src/pages/map/viewer.vue`，地图帖列表页「🗺 地图视图」进入；初始视野全岛，「⌖ 回到校园」一键飞回海甸校区）
 - 安卓 / iOS / 鸿蒙：当前降级显示预设地点列表；后续计划 web-view 嵌 H5 地图页，若鸿蒙 ArkWeb WebGL 受限则维持降级方案
-- PMTiles 矢量瓦片（TileMaker）为后续数据量增长时的可选升级路线
-
-## 迁移边界
-
-- `/map/places` 预设地点库接口与帖子接口不动；本方案只替换地图渲染层
-- 预设地点坐标已由北京 mock 修正为海南大学海甸校区真实位置（`V2026101501__fix_map_place_coords.sql`，坐标取自 OSM）
-- `MapService.list` 空标签校验修复：空 tag 视为「全部」而非非法（前端「全部」筛选与地图页拉帖依赖此行为）

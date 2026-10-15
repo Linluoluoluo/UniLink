@@ -12,7 +12,7 @@
       </view>
       <view class="map-legend">
         <text class="legend-item"><text class="legend-dot legend-post" /> 地图帖</text>
-        <text class="legend-note">地名随缩放显示 · © OpenStreetMap contributors</text>
+        <text class="legend-note">地名随缩放显示 · © OpenMapTiles © OpenStreetMap contributors</text>
       </view>
       <view v-if="loadError" class="map-error" @click="refresh"><text>地图数据加载失败，点击重试</text></view>
     </view>
@@ -50,130 +50,138 @@ const places = ref<MapPlace[]>([])
 const loadError = ref(false)
 
 // #ifdef H5
-import { Map as MlMap, Marker, Popup, NavigationControl, AttributionControl } from 'maplibre-gl'
-import type { StyleSpecification } from 'maplibre-gl'
-import type { FeatureCollection } from 'geojson'
+import { Map as MlMap, Marker, Popup, NavigationControl, AttributionControl, addProtocol } from 'maplibre-gl'
+import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
+import { Protocol } from 'pmtiles'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-let map: MlMap | undefined
-let postMarkers: Marker[] = []
+const pmtilesProtocol = new Protocol()
+addProtocol('pmtiles', pmtilesProtocol.tile)
 
 const FONTS = ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif']
+const TILES_URL = 'pmtiles:///static/map/hainan.pmtiles'
 
-function mapStyle(hainan: FeatureCollection, campus: FeatureCollection): StyleSpecification {
+const lineWidth = (...stops: number[]): ExpressionSpecification => [
+  'interpolate', ['linear'], ['zoom'], ...stops,
+] as ExpressionSpecification
+const textSize = (z0: number, s0: number, z1: number, s1: number): ExpressionSpecification => [
+  'interpolate', ['linear'], ['zoom'], z0, s0, z1, s1,
+] as ExpressionSpecification
+
+function mapStyle(): StyleSpecification {
   return {
     version: 8,
     sources: {
-      hainan: { type: 'geojson', data: hainan },
-      campus: { type: 'geojson', data: campus },
+      hainan: { type: 'vector', url: TILES_URL },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#a5c8e1' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': '#edf0e8' } },
       {
-        id: 'land', type: 'fill', source: 'hainan',
-        filter: ['==', ['get', 'land'], 'island'],
-        paint: { 'fill-color': '#edf0e8', 'fill-outline-color': '#c9d4c0' },
+        id: 'water', type: 'fill', source: 'hainan', 'source-layer': 'water',
+        paint: { 'fill-color': '#a5c8e1', 'fill-outline-color': '#8ab8de' },
       },
       {
-        id: 'forest', type: 'fill', source: 'hainan', minzoom: 6,
-        filter: ['any', ['==', ['get', 'landuse'], 'forest'], ['==', ['get', 'natural'], 'wood']],
-        paint: { 'fill-color': '#cfe4c3', 'fill-outline-color': '#bcd6ae' },
+        id: 'landcover', type: 'fill', source: 'hainan', 'source-layer': 'landcover',
+        filter: ['match', ['get', 'class'], ['wood', 'grass'], true, false],
+        paint: { 'fill-color': ['match', ['get', 'class'], 'wood', '#cfe4c3', '#d8ebcd'] },
       },
       {
-        id: 'water-base', type: 'fill', source: 'hainan',
-        filter: ['==', ['get', 'natural'], 'water'],
-        paint: { 'fill-color': '#9fc6e8', 'fill-outline-color': '#8ab8de' },
+        id: 'landcover-sand', type: 'fill', source: 'hainan', 'source-layer': 'landcover',
+        filter: ['==', ['get', 'class'], 'sand'],
+        paint: { 'fill-color': '#ece5cf' },
       },
       {
-        id: 'green', type: 'fill', source: 'campus', minzoom: 13,
-        filter: ['any',
-          ['==', ['get', 'leisure'], 'park'],
-          ['==', ['get', 'leisure'], 'pitch'],
-          ['==', ['get', 'leisure'], 'garden'],
-          ['==', ['get', 'landuse'], 'grass'],
-          ['==', ['get', 'landuse'], 'recreation_ground'],
-          ['==', ['get', 'landuse'], 'forest'],
-          ['==', ['get', 'landuse'], 'meadow'],
-          ['==', ['get', 'natural'], 'wood'],
-          ['==', ['get', 'natural'], 'scrub']],
-        paint: { 'fill-color': '#c9e3bd', 'fill-outline-color': '#b4d5a5' },
+        id: 'landuse', type: 'fill', source: 'hainan', 'source-layer': 'landuse',
+        filter: ['match', ['get', 'class'], ['residential', 'education', 'industrial', 'commercial'], true, false],
+        paint: { 'fill-color': '#e4e0d2' },
       },
       {
-        id: 'water', type: 'fill', source: 'campus', minzoom: 13,
-        filter: ['==', ['get', 'natural'], 'water'],
-        paint: { 'fill-color': '#9fc6e8', 'fill-outline-color': '#8ab8de' },
+        id: 'park', type: 'fill', source: 'hainan', 'source-layer': 'park',
+        paint: { 'fill-color': '#c9e3bd' },
       },
       {
-        id: 'buildings', type: 'fill', source: 'campus', minzoom: 13,
-        filter: ['has', 'building'],
+        id: 'building', type: 'fill', source: 'hainan', 'source-layer': 'building',
         paint: { 'fill-color': '#d9dde6', 'fill-outline-color': '#bfc6d4' },
       },
       {
-        id: 'roads-major-base', type: 'line', source: 'hainan', minzoom: 7,
-        filter: ['has', 'highway'],
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1.8, 16, 3.5] },
+        id: 'waterway', type: 'line', source: 'hainan', 'source-layer': 'waterway',
+        paint: { 'line-color': '#a5c8e1', 'line-width': lineWidth(10, 0.6, 16, 3) },
       },
       {
-        id: 'roads-major', type: 'line', source: 'campus', minzoom: 13,
-        filter: ['match', ['get', 'highway'], ['trunk', 'primary', 'secondary', 'tertiary'], true, false],
-        paint: { 'line-color': '#ffffff', 'line-width': 3.5 },
+        id: 'boundary', type: 'line', source: 'hainan', 'source-layer': 'boundary',
+        filter: ['<=', ['get', 'admin_level'], 6],
+        paint: { 'line-color': '#b0a4c4', 'line-width': 0.8, 'line-dasharray': [4, 3] },
       },
       {
-        id: 'roads-minor', type: 'line', source: 'campus', minzoom: 13,
-        filter: ['match', ['get', 'highway'], ['unclassified', 'residential', 'living_street', 'service'], true, false],
-        paint: { 'line-color': '#f5f6f8', 'line-width': 2 },
+        id: 'roads-motorway', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['motorway', 'trunk'], true, false],
+        paint: { 'line-color': '#f9c66f', 'line-width': lineWidth(6, 0.5, 12, 2.2, 16, 5) },
       },
       {
-        id: 'roads-foot', type: 'line', source: 'campus', minzoom: 14,
-        filter: ['match', ['get', 'highway'], ['footway', 'path', 'pedestrian', 'steps', 'cycleway'], true, false],
-        paint: { 'line-color': '#e2e5ea', 'line-width': 1, 'line-dasharray': [2, 2] },
+        id: 'roads-primary', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['==', ['get', 'class'], 'primary'],
+        paint: { 'line-color': '#fdd79f', 'line-width': lineWidth(8, 0.5, 13, 1.8, 16, 4) },
       },
       {
-        id: 'label-place-city', type: 'symbol', source: 'hainan', minzoom: 5.5,
-        filter: ['==', ['get', 'place'], 'city'],
+        id: 'roads-secondary', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['==', ['get', 'class'], 'secondary'],
+        paint: { 'line-color': '#fde9c4', 'line-width': lineWidth(9, 0.4, 13, 1.4, 16, 3) },
+      },
+      {
+        id: 'roads-tertiary', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['==', ['get', 'class'], 'tertiary'],
+        paint: { 'line-color': '#ffffff', 'line-width': lineWidth(10, 0.4, 13, 1, 16, 2.5) },
+      },
+      {
+        id: 'roads-minor', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['minor', 'service'], true, false],
+        paint: { 'line-color': '#ffffff', 'line-width': lineWidth(12, 0.5, 16, 2) },
+      },
+      {
+        id: 'roads-path', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['path', 'track'], true, false],
+        paint: { 'line-color': '#e2d9c9', 'line-width': lineWidth(14, 0.5, 16, 1.4), 'line-dasharray': [3, 2] },
+      },
+      {
+        id: 'roads-footway', type: 'line', source: 'hainan', 'source-layer': 'transportation',
+        filter: ['==', ['get', 'class'], 'footway'],
+        paint: { 'line-color': '#e8e3d9', 'line-width': lineWidth(15, 0.6, 17, 1.2), 'line-dasharray': [2, 2] },
+      },
+      {
+        id: 'label-place-city', type: 'symbol', source: 'hainan', 'source-layer': 'place',
+        filter: ['==', ['get', 'class'], 'city'],
         layout: {
           'text-field': ['get', 'name'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 5.5, 12, 10, 15],
+          'text-size': textSize(6, 12, 10, 16),
           'text-font': FONTS,
           'text-letter-spacing': 0.25,
         },
         paint: { 'text-color': '#33465e', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.6 },
       },
       {
-        id: 'label-place-county', type: 'symbol', source: 'hainan', minzoom: 8,
-        filter: ['match', ['get', 'place'], ['county', 'town'], true, false],
+        id: 'label-place-town', type: 'symbol', source: 'hainan', 'source-layer': 'place',
+        filter: ['==', ['get', 'class'], 'town'],
         layout: {
           'text-field': ['get', 'name'],
-          'text-size': 12,
+          'text-size': textSize(8, 11, 12, 13),
           'text-font': FONTS,
         },
         paint: { 'text-color': '#41506b', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.5 },
       },
       {
-        id: 'label-roads-base', type: 'symbol', source: 'hainan', minzoom: 10,
-        filter: ['all', ['has', 'highway'], ['has', 'name']],
+        id: 'label-place-village', type: 'symbol', source: 'hainan', 'source-layer': 'place',
+        filter: ['match', ['get', 'class'], ['village', 'suburb', 'neighbourhood', 'hamlet'], true, false],
         layout: {
-          'symbol-placement': 'line',
           'text-field': ['get', 'name'],
           'text-size': 11,
           'text-font': FONTS,
+          'text-optional': true,
         },
-        paint: { 'text-color': '#3d4a63', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+        paint: { 'text-color': '#526179', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
       },
       {
-        id: 'label-place', type: 'symbol', source: 'campus', minzoom: 12,
-        filter: ['all', ['has', 'place'], ['has', 'name']],
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-size': 13,
-          'text-font': FONTS,
-          'text-letter-spacing': 0.2,
-        },
-        paint: { 'text-color': '#33465e', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.6 },
-      },
-      {
-        id: 'label-water', type: 'symbol', source: 'campus', minzoom: 13,
-        filter: ['all', ['==', ['get', 'natural'], 'water'], ['has', 'name']],
+        id: 'label-water', type: 'symbol', source: 'hainan', 'source-layer': 'water',
+        filter: ['has', 'name'],
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 12,
@@ -183,8 +191,19 @@ function mapStyle(hainan: FeatureCollection, campus: FeatureCollection): StyleSp
         paint: { 'text-color': '#2c6692', 'text-halo-color': '#cfe3f2', 'text-halo-width': 1.4 },
       },
       {
-        id: 'label-roads', type: 'symbol', source: 'campus', minzoom: 15.2,
-        filter: ['all', ['has', 'highway'], ['has', 'name']],
+        id: 'label-waterway', type: 'symbol', source: 'hainan', 'source-layer': 'waterway',
+        filter: ['has', 'name'],
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-size': 11,
+          'text-font': FONTS,
+        },
+        paint: { 'text-color': '#2c6692', 'text-halo-color': '#cfe3f2', 'text-halo-width': 1.3 },
+      },
+      {
+        id: 'label-roads', type: 'symbol', source: 'hainan', 'source-layer': 'transportation_name',
+        filter: ['has', 'name'],
         layout: {
           'symbol-placement': 'line',
           'text-field': ['get', 'name'],
@@ -194,43 +213,38 @@ function mapStyle(hainan: FeatureCollection, campus: FeatureCollection): StyleSp
         paint: { 'text-color': '#3d4a63', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
       },
       {
-        id: 'label-buildings', type: 'symbol', source: 'campus', minzoom: 16,
-        filter: ['all', ['has', 'building'], ['has', 'name']],
+        id: 'label-poi', type: 'symbol', source: 'hainan', 'source-layer': 'poi',
+        filter: ['has', 'name'],
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 10.5,
           'text-font': FONTS,
           'text-optional': true,
         },
-        paint: { 'text-color': '#5b687e', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 },
+        paint: { 'text-color': '#4a5568', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
       },
     ],
   }
 }
 
-async function initMap() {
+let map: MlMap | undefined
+let postMarkers: Marker[] = []
+
+function initMap() {
   if (map) return
   const container = document.getElementById('map-canvas')
   if (!container) return
   try {
-    const [hainanResponse, campusResponse] = await Promise.all([
-      fetch('/static/map/hainan.json'),
-      fetch('/static/map/campus.json'),
-    ])
-    if (!hainanResponse.ok || !campusResponse.ok) throw new Error(`HTTP ${hainanResponse.status}/${campusResponse.status}`)
-    const [hainanData, campusData] = await Promise.all([
-      hainanResponse.json() as Promise<FeatureCollection>,
-      campusResponse.json() as Promise<FeatureCollection>,
-    ])
     map = new MlMap({
       container,
-      style: mapStyle(hainanData, campusData),
+      style: mapStyle(),
       center: ISLAND_CENTER,
       zoom: ISLAND_ZOOM,
       attributionControl: false,
     })
     map.addControl(new AttributionControl({ compact: true }))
     map.addControl(new NavigationControl({ showCompass: false }))
+    map.on('error', (e) => { console.error('map error', e.error) })
     loadError.value = false
   } catch (error) {
     console.error(error)
@@ -310,7 +324,12 @@ function resetView() {
   if (map) map.flyTo({ center: CAMPUS_CENTER, zoom: CAMPUS_ZOOM })
 }
 
-async function refresh() {
+function refresh() {
+  if (!map) { loadError.value = false; initMap() }
+  void loadPosts()
+}
+
+async function loadPosts() {
   try {
     const postPage = await listMapPosts('all', '', 1)
     posts.value = postPage.items
@@ -320,7 +339,7 @@ async function refresh() {
   }
 }
 
-onReady(() => { void initMap() })
+onReady(() => { initMap() })
 onUnload(() => {
   clearMarkers()
   map?.remove()
@@ -328,22 +347,23 @@ onUnload(() => {
 })
 // #endif
 
+async function loadPlaces() {
+  try {
+    places.value = await listPlaces()
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 onShow(async () => {
   const user = await ensureCampus()
   if (!user) return
-  try {
-    // #ifndef H5
-    places.value = await listPlaces()
-    // #endif
-    const postPage = await listMapPosts('all', '', 1)
-    posts.value = postPage.items
-    // #ifdef H5
-    renderMarkers()
-    // #endif
-  } catch (error) {
-    console.error(error)
-    loadError.value = true
-  }
+  // #ifndef H5
+  await loadPlaces()
+  // #endif
+  // #ifdef H5
+  await loadPosts()
+  // #endif
 })
 </script>
 
