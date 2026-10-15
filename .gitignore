@@ -38,3 +38,6 @@ application-local.yaml
 # --- 其他 ---
 coverage/
 *.cache
+
+# --- OSM map source data (re-downloadable, not for git) ---
+data/

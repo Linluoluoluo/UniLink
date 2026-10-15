@@ -10,6 +10,7 @@
 		{ "path": "pages/buddy/create", "style": { "navigationBarTitleText": "发起搭子局" } },
 		{ "path": "pages/buddy/detail", "style": { "navigationBarTitleText": "搭子局详情" } },
 		{ "path": "pages/map/list", "style": { "navigationBarTitleText": "校园地图" } },
+		{ "path": "pages/map/viewer", "style": { "navigationBarTitleText": "校园地图" } },
 		{ "path": "pages/map/create", "style": { "navigationBarTitleText": "发布地图帖" } },
 		{ "path": "pages/map/detail", "style": { "navigationBarTitleText": "地图帖详情" } },
 		{ "path": "pages/reunion/list", "style": { "navigationBarTitleText": "回校局" } },

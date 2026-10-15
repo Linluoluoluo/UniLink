@@ -14,7 +14,7 @@
   - c. React Native + RNOH：可行但链路最复杂
 - 后端：Spring Boot 或 Node.js（NestJS/Express）均可，RESTful API + WebSocket（IM 用），与前端解耦
 - 数据库：MySQL（Redis 可选，用于在线状态/缓存）
-- 地图：高德开放平台（App 端 map 组件），需申请安卓/iOS key；鸿蒙端如受限可降级为「预设地点库 + 列表展示」
+- 地图：OpenStreetMap 矢量瓦片（海南提取 `.osm.pbf` → Planetiler 生成 PMTiles → MapLibre GL 按视野实时加载，免 key、无配额、可离线，含全部要素与 z0-14 分级；管道与许可署名见 `docs/01-map-osm-tiles.md`）；三端经 web-view 嵌同一 H5 地图页，鸿蒙 WebGL 受限时降级「预设地点库 + 列表展示」（原高德方案已废弃，2026-10-15 队长决策）
 ---
 ## 全局约定
 - [ ] 统一帖子底座：地图帖 / 搭子帖 / 组队帖 / 树洞帖 / 回校局共用一张帖子表（`type` 区分）
