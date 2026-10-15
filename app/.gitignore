@@ -19,5 +19,3 @@ dist
 *.njsproj
 *.sln
 *.sw?
-# OSM campus map data (generated from data/hainan-261014.osm.pbf, re-generate per docs/01-map-osm-tiles.md)
-src/static/map/
