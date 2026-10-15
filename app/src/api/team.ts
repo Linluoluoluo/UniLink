@@ -1,4 +1,7 @@
+import { beijingTime, nameInitial } from '@/api/buddy'
 import { request } from '@/utils/request'
+
+export { beijingTime, nameInitial }
 
 export interface PageResult<T> { items: T[]; total: number; page: number; pageSize: number }
 export type TeamMode = 'recruiting' | 'mine' | 'joined'
@@ -52,5 +55,3 @@ export function applicationStatusLabel(status: string) {
   const labels: Record<string, string> = { pending: '待队长审批', accepted: '已入队', rejected: '未通过' }
   return labels[status] ?? status
 }
-export function nameInitial(value: string) { return Array.from(value)[0] ?? '队' }
-export function beijingTime(value: string) { return value.replace('T', ' ').slice(0, 16) }
