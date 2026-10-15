@@ -3,6 +3,7 @@ import { getToken } from '@/utils/request'
 import LayoutView from '@/views/LayoutView.vue'
 import LoginView from '@/views/LoginView.vue'
 import VerificationsView from '@/views/admin/VerificationsView.vue'
+import AlumniView from '@/views/admin/AlumniView.vue'
 import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import PunctualityView from '@/views/admin/PunctualityView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
@@ -18,6 +19,7 @@ const router = createRouter({
       redirect: '/verifications',
       children: [
         { path: 'verifications', name: 'verifications', component: VerificationsView },
+        { path: 'alumni', name: 'alumni', component: AlumniView },
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'punctuality', name: 'punctuality', component: PunctualityView },
         { path: 'chat', name: 'chat', component: ChatView },
