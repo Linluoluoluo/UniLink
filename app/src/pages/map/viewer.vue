@@ -41,8 +41,6 @@ import { listMapPosts, listPlaces, type MapPlace, type MapPost } from '@/api/map
 import { beijingTime } from '@/api/buddy'
 import { ensureCampus } from '@/pages/buddy/guard'
 
-const ISLAND_CENTER: [number, number] = [109.8, 19.1]
-const ISLAND_ZOOM = 7.4
 const CAMPUS_CENTER: [number, number] = [110.324, 20.058]
 const CAMPUS_ZOOM = 15.1
 const posts = ref<MapPost[]>([])
@@ -238,8 +236,8 @@ function initMap() {
     map = new MlMap({
       container,
       style: mapStyle(),
-      center: ISLAND_CENTER,
-      zoom: ISLAND_ZOOM,
+      center: CAMPUS_CENTER,
+      zoom: CAMPUS_ZOOM,
       attributionControl: false,
     })
     map.addControl(new AttributionControl({ compact: true }))
