@@ -6,25 +6,25 @@
 
 - OpenStreetMap，ODbL 协议：可自由使用与再分发
 - 瓦片按 OpenMapTiles schema 生成（Planetiler openmaptiles profile），**地图页面必须展示署名「© OpenMapTiles © OpenStreetMap contributors」**（已在地图页 legend 与 AttributionControl 中展示）
-- 源数据：`data/hainan-261014.osm.pbf`（Geofabrik 海南提取，2026-10-14，约 9.4 MB）
-- 源数据、瓦片产物与工具**均不入 git**（`data/` 已在根 `.gitignore`；`app/src/static/map/` 在 app `.gitignore`），新环境按本文管道重建
+- 源数据：`data/hainan-261014.osm.pbf`（Geofabrik 海南提取，2026-10-14，约 9.4 MB，**不入库**，仅用于重建瓦片）
+- **矢量瓦片 `app/src/static/map/hainan.pmtiles`（25 MB）已入库，clone 后无需任何额外步骤即可直接使用地图**；下方「瓦片生成管道」仅在需要用新数据重建时执行
+- 源数据与工具（pbf、JDK、Planetiler jar、水域多边形）**均不入 git**（`data/` 在根 `.gitignore`），新环境需要重建时按本文管道操作
 
 ## 目录约定（实际落地）
 
 ```
-data/                                # 本地数据与工具（gitignore）
+data/                                # 本地数据与工具（gitignore，仅重建时需要）
   hainan-261014.osm.pbf              # OSM 源数据（海南提取）
   hainan.pmtiles                     # 生成的矢量瓦片（约 25 MB，z0-14 全要素）
   sources/water-polygons-split-3857.zip  # Planetiler 水域多边形资源（约 888 MB）
   tools/planetiler.jar               # Planetiler v0.10.2 fat jar（需 Java 21）
   tools/jdk21/                       # 免安装 JDK 21（仅用于跑 Planetiler）
-  tools/mm/ + osmium-env/            # （已不再使用，可删除）
-app/src/static/map/hainan.pmtiles    # 前端消费的瓦片文件（gitignore，构建时复制进产物）
+  tools/mm/ + osmium-env/            # 早期 GeoJSON 方案残留，可删除
+app/src/static/map/hainan.pmtiles    # 矢量瓦片（**已入库**，clone 即用）
 app/src/pages/map/viewer.vue         # 地图页（MapLibre GL + pmtiles 协议，H5）
-scripts/                             # 无（瓦片生成为一次性命令，见下）
 ```
 
-## 瓦片生成管道（一次性）
+## 瓦片生成管道（仅在需要重建时执行）
 
 1. **工具准备**（Windows）：
    - Planetiler fat jar：从 https://github.com/onthegomap/planetiler/releases 下载 `planetiler.jar` 到 `data/tools/`（校验 sha256）
@@ -40,7 +40,7 @@ scripts/                             # 无（瓦片生成为一次性命令，�
      --download --osm-path "data\hainan-261014.osm.pbf" --output "data\hainan.pmtiles"
    ```
    （`--download` 会校验 `data/sources/` 缓存；其余小资源直连下载）
-4. **部署到前端**：复制为 `app/src/static/map/hainan.pmtiles`
+4. **部署到前端**：复制为 `app/src/static/map/hainan.pmtiles` 并提交
 
 ## 前端实现
 
