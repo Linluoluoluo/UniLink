@@ -2,7 +2,7 @@
 -- SkillTag（预置 + 自定义）、Competition（数模/挑战杯/互联网+/自定义）、
 -- Team / TeamMember / TeamGap / team_application（申请技能卡片 + 队长审批）。
 -- 说明：功能 4 数据模型为独立表（Team/TeamMember/TeamGap），不占用统一帖子表
---（AGENTS.md §5 的帖子表清单为地图/搭子/组队回校/树洞）。
+-- （AGENTS.md §5 的帖子表清单为地图/搭子/组队回校/树洞）。
 
 CREATE TABLE skill_tag (
     id         BIGINT      NOT NULL PRIMARY KEY,
