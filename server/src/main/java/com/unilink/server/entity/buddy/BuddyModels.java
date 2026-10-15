@@ -38,6 +38,9 @@ public final class BuddyModels {
         private LocalDateTime expiresAt;
         private Boolean allowStudent;
         private String images;
+        // 功能 9（树洞）字段，仅新增
+        private String anonymousNickname;
+        private Integer hugCount;
     }
 
     @Data

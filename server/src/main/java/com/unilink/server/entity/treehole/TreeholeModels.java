@@ -1,0 +1,49 @@
+package com.unilink.server.entity.treehole;
+
+import java.time.LocalDateTime;
+import lombok.Data;
+
+public final class TreeholeModels {
+    private TreeholeModels() { }
+
+    /** 前台查询行：仅匿名字段，绝不携带真实身份 */
+    @Data
+    public static class TreeholeRow {
+        private Long id;
+        private String anonymousNickname;
+        private String content;
+        private Integer hugCount;
+        private Boolean hidden;
+        private LocalDateTime createdAt;
+    }
+
+    /** 管理后台查询行：可溯源真实发帖人 */
+    @Data
+    public static class AdminPostRow {
+        private Long id;
+        private Long authorId;
+        private String authorNickname;
+        private String authorEmail;
+        private String anonymousNickname;
+        private String content;
+        private Integer hugCount;
+        private Boolean hidden;
+        private String moderationReason;
+        private LocalDateTime createdAt;
+    }
+
+    /** 举报查询行：前台不暴露，仅供管理后台 */
+    @Data
+    public static class ReportRow {
+        private Long id;
+        private Long postId;
+        private Long reporterId;
+        private String reporterNickname;
+        private String anonymousNickname;
+        private String reason;
+        private String status;
+        private String action;
+        private String note;
+        private LocalDateTime createdAt;
+    }
+}

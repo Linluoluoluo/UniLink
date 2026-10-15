@@ -4,6 +4,7 @@ import LayoutView from '@/views/LayoutView.vue'
 import LoginView from '@/views/LoginView.vue'
 import VerificationsView from '@/views/admin/VerificationsView.vue'
 import AlumniView from '@/views/admin/AlumniView.vue'
+import TreeholeView from '@/views/admin/TreeholeView.vue'
 import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import PunctualityView from '@/views/admin/PunctualityView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
@@ -20,6 +21,7 @@ const router = createRouter({
       children: [
         { path: 'verifications', name: 'verifications', component: VerificationsView },
         { path: 'alumni', name: 'alumni', component: AlumniView },
+        { path: 'treehole', name: 'treehole', component: TreeholeView },
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'punctuality', name: 'punctuality', component: PunctualityView },
         { path: 'chat', name: 'chat', component: ChatView },

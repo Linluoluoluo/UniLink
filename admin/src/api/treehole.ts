@@ -1,0 +1,27 @@
+import { request } from '@/utils/request'
+
+export interface PageResult<T> { items: T[]; total: number; page: number; pageSize: number }
+export interface TreeholeReport {
+  id: string; postId: string; reporterId: string; reporterNickname: string
+  anonymousNickname: string; reason: string; status: string
+  action: string | null; note: string | null; createdAt: string
+}
+export interface TreeholeAdminPost {
+  id: string; authorId: string; authorNickname: string; authorEmail: string
+  anonymousNickname: string; content: string; hugCount: number
+  hidden: boolean; moderationReason: string | null; createdAt: string
+}
+export function listTreeholeReports(schoolId: number, status: string, page: number) {
+  return request<PageResult<TreeholeReport>>({ url: `/admin/treehole/reports?schoolId=${schoolId}&status=${status}&page=${page}&pageSize=20` })
+}
+export function resolveTreeholeReport(id: string, schoolId: number, action: string, note: string) {
+  return request<void>({ url: `/admin/treehole/reports/${id}/resolve`, method: 'PUT', data: { schoolId, action, note } })
+}
+export function listTreeholePosts(schoolId: number, page: number) {
+  return request<PageResult<TreeholeAdminPost>>({ url: `/admin/treehole/posts?schoolId=${schoolId}&page=${page}&pageSize=20` })
+}
+export function statusLabel(value: string) { return value === 'pending' ? '待处理' : '已处理' }
+export function actionLabel(value: string | null) {
+  const labels: Record<string, string> = { hide: '下架帖子', warn: '警告', ban: '封禁并下架', dismiss: '驳回' }
+  return value ? (labels[value] ?? value) : '—'
+}
