@@ -23,23 +23,19 @@ app/src/pages/map/viewer.vue         # 地图页（MapLibre GL，H5）
 
 ## 数据管道（已落地）
 
-采用 **GeoJSON 路线**（单校园范围数据量小，无需瓦片服务器与 CJK 字体资源）：
+一条命令重建：`node data/tools/build-map.mjs`（脚本固化以下步骤）：
 
-1. **工具准备**（Windows）：下载 micromamba 单文件到 `data/tools/`，从 conda-forge 安装 osmium-tool：
+1. **工具准备**（Windows，一次性）：下载 micromamba 单文件到 `data/tools/`，从 conda-forge 安装 osmium-tool：
    ```powershell
    & "data\tools\mm\Library\bin\micromamba.exe" create -y -p "$PWD\data\tools\osmium-env" -c conda-forge osmium-tool
    ```
-2. **bbox 裁剪**（海甸岛）：
-   ```powershell
-   & "data\tools\mm\Library\bin\micromamba.exe" run -p "$PWD\data\tools\osmium-env" osmium extract --bbox 110.27,20.01,110.37,20.09 data\hainan-261014.osm.pbf -o data\haidian.osm.pbf --strategy complete_ways --overwrite
-   ```
-3. **要素过滤**（道路 / 建筑 / 水域 / 绿地）：
-   ```powershell
-   ... osmium tags-filter data\haidian.osm.pbf w/highway w/building w/natural=water w/natural=wood w/natural=scrub w/landuse=grass w/landuse=forest w/landuse=meadow w/landuse=recreation_ground w/leisure=park w/leisure=pitch w/leisure=garden w/waterway -o data\haidian-filtered.osm.pbf --overwrite
-   ```
-4. **导出 GeoJSON**（`data/tools/export-config.json` 关闭 id/版本等 attributes）→ 复制为 `app/src/static/map/campus.json`（约 2.9 MB）
+2. **bbox 裁剪**（海甸岛 110.27,20.01 - 110.37,20.09，complete_ways 策略）
+3. **要素过滤**：道路 / 建筑 / 水域 / 绿地 / 海岸线（`w/natural=coastline`）/ 地名节点（`n/place`）
+4. **导出 GeoJSON**（`data/tools/export-config.json` 关闭 id/版本等 attributes）
+5. **海岸线拼岛环**：脚本把 coastline LineStrings 按首尾坐标拼接成闭合环，生成陆地多边形（`properties.land=island`，过大的环视为大陆残段丢弃）——背景为海蓝色、陆地多边形覆盖其上，海面即背景色
+6. 输出 `app/src/static/map/campus.json`（约 2.9 MB）
 
-地名与帖子标注用 MapLibre DOM Marker/Popup 渲染（浏览器字体，无 glyphs 依赖）。
+地名标注：MapLibre GL JS ≥ 5.11 支持省略 `glyphs` 用**本地字体**渲染（本项目 maplibre-gl 6.x），中文无需 SDF 字体文件；symbol 层按 zoom 分级显示（地名节点 12+ / 水域名 13+ / 道路名 15.2+ / 建筑名 16+）。地图页不再单独标注预设地点（OSM 原生地名已覆盖），仅保留帖子 pin。
 
 ## 三端策略
 

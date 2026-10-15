@@ -11,9 +11,8 @@
         <button class="ul-secondary reset-btn" @click="resetView">⌖ 回到校园</button>
       </view>
       <view class="map-legend">
-        <text class="legend-item"><text class="legend-dot legend-place" /> 预设地点</text>
         <text class="legend-item"><text class="legend-dot legend-post" /> 地图帖</text>
-        <text class="legend-note">© OpenStreetMap contributors</text>
+        <text class="legend-note">地名随缩放显示 · © OpenStreetMap contributors</text>
       </view>
       <view v-if="loadError" class="map-error" @click="refresh"><text>地图数据加载失败，点击重试</text></view>
     </view>
@@ -56,7 +55,6 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 let map: MlMap | undefined
 let postMarkers: Marker[] = []
-let placeMarkers: Marker[] = []
 
 function campusStyle(data: FeatureCollection): StyleSpecification {
   return {
@@ -65,7 +63,12 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
       campus: { type: 'geojson', data },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#edf0e8' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': '#a5c8e1' } },
+      {
+        id: 'land', type: 'fill', source: 'campus',
+        filter: ['==', ['get', 'land'], 'island'],
+        paint: { 'fill-color': '#edf0e8', 'fill-outline-color': '#c9d4c0' },
+      },
       {
         id: 'green', type: 'fill', source: 'campus',
         filter: ['any',
@@ -83,7 +86,7 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
       {
         id: 'water', type: 'fill', source: 'campus',
         filter: ['==', ['get', 'natural'], 'water'],
-        paint: { 'fill-color': '#b7d7f0', 'fill-outline-color': '#9cc4e6' },
+        paint: { 'fill-color': '#9fc6e8', 'fill-outline-color': '#8ab8de' },
       },
       {
         id: 'buildings', type: 'fill', source: 'campus',
@@ -104,6 +107,50 @@ function campusStyle(data: FeatureCollection): StyleSpecification {
         id: 'roads-foot', type: 'line', source: 'campus',
         filter: ['match', ['get', 'highway'], ['footway', 'path', 'pedestrian', 'steps', 'cycleway'], true, false],
         paint: { 'line-color': '#e2e5ea', 'line-width': 1, 'line-dasharray': [2, 2] },
+      },
+      {
+        id: 'label-place', type: 'symbol', source: 'campus', minzoom: 12,
+        filter: ['all', ['has', 'place'], ['has', 'name']],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 13,
+          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-letter-spacing': 0.2,
+        },
+        paint: { 'text-color': '#33465e', 'text-halo-color': '#eef3f8', 'text-halo-width': 1.6 },
+      },
+      {
+        id: 'label-water', type: 'symbol', source: 'campus', minzoom: 13,
+        filter: ['all', ['==', ['get', 'natural'], 'water'], ['has', 'name']],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 12,
+          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-letter-spacing': 0.3,
+        },
+        paint: { 'text-color': '#2c6692', 'text-halo-color': '#cfe3f2', 'text-halo-width': 1.4 },
+      },
+      {
+        id: 'label-roads', type: 'symbol', source: 'campus', minzoom: 15.2,
+        filter: ['all', ['has', 'highway'], ['has', 'name']],
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-size': 11,
+          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+        },
+        paint: { 'text-color': '#3d4a63', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+      },
+      {
+        id: 'label-buildings', type: 'symbol', source: 'campus', minzoom: 16,
+        filter: ['all', ['has', 'building'], ['has', 'name']],
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 10.5,
+          'text-font': ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          'text-optional': true,
+        },
+        paint: { 'text-color': '#5b687e', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 },
       },
     ],
   }
@@ -131,13 +178,6 @@ async function initMap() {
     console.error(error)
     loadError.value = true
   }
-}
-
-function placeElement(name: string): HTMLElement {
-  const el = document.createElement('div')
-  el.className = 'ul-map-place'
-  el.textContent = name
-  return el
 }
 
 function postElement(post: MapPost): HTMLElement {
@@ -192,20 +232,12 @@ function popupElement(post: MapPost): HTMLElement {
 
 function clearMarkers() {
   postMarkers.forEach(marker => marker.remove())
-  placeMarkers.forEach(marker => marker.remove())
   postMarkers = []
-  placeMarkers = []
 }
 
 function renderMarkers() {
   if (!map) return
   clearMarkers()
-  for (const place of places.value) {
-    const marker = new Marker({ element: placeElement(place.name), anchor: 'bottom' })
-      .setLngLat([place.lng, place.lat])
-      .addTo(map)
-    placeMarkers.push(marker)
-  }
   for (const post of posts.value) {
     if (post.lng === null || post.lat === null) continue
     const marker = new Marker({ element: postElement(post), anchor: 'bottom' })
@@ -222,9 +254,8 @@ function resetView() {
 
 async function refresh() {
   try {
-    const [postPage, placeList] = await Promise.all([listMapPosts('all', '', 1), listPlaces()])
+    const postPage = await listMapPosts('all', '', 1)
     posts.value = postPage.items
-    places.value = placeList
     renderMarkers()
   } catch (error) {
     console.error(error)
@@ -243,8 +274,9 @@ onShow(async () => {
   const user = await ensureCampus()
   if (!user) return
   try {
-    const placeList = await listPlaces()
-    places.value = placeList
+    // #ifndef H5
+    places.value = await listPlaces()
+    // #endif
     const postPage = await listMapPosts('all', '', 1)
     posts.value = postPage.items
     // #ifdef H5
@@ -288,8 +320,6 @@ onShow(async () => {
 
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-.legend-place { background: #5665cf; }
-
 .legend-post { background: #e0742c; }
 
 .legend-note { color: #aab1c0; font-size: 10px; }
@@ -315,13 +345,6 @@ onShow(async () => {
 </style>
 
 <style>
-.ul-map-place {
-  padding: 3px 10px; border-radius: 999px; background: rgba(86, 101, 207, 0.92);
-  color: #fff; font-size: 11px; font-weight: 600; line-height: 1.6;
-  white-space: nowrap; box-shadow: 0 3px 8px rgba(38, 50, 77, 0.25);
-  transform: translateY(-2px); cursor: default;
-}
-
 .ul-map-post {
   display: flex; align-items: center; gap: 4px; padding: 4px 10px;
   border-radius: 999px; background: rgba(224, 116, 44, 0.94); color: #fff;
