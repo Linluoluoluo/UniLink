@@ -45,7 +45,7 @@
 .list-controls { display: flex; flex-direction: column; gap: 18px; }.tabs { display: flex; gap: 4px; padding: 5px; border-radius: 13px; background: #eaeef6; }
 .tabs button { margin: 0; padding: 0 21px; height: 37px; line-height: 37px; border-radius: 9px; background: transparent; color: #7e889e; font-size: 13px; }.tabs button::after { border: none; }
 .tabs .selected { background: #fff; color: #4b5edb; font-weight: 600; box-shadow: 0 2px 7px rgba(50, 66, 114, .07); }
-.refresh-btn { min-height: 39px; padding: 0 15px; font-size: 12px; }.tag-chips { display: flex; flex-wrap: wrap; gap: 9px; }.list-caption { margin-top: 3px; }
+.refresh-btn { min-height: 39px; padding: 0 15px; font-size: 12px; }.control-actions { display: flex; gap: 8px; flex-shrink: 0; }.tag-chips { display: flex; flex-wrap: wrap; gap: 9px; }.list-caption { margin-top: 3px; }
 .post-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }.post-grid:empty { display: none; }
 .post-card { cursor: pointer; transition: border-color .2s, box-shadow .2s; }.category-label { display: flex; align-items: center; gap: 9px; font-size: 12px; color: #718099; }.category-symbol { display: flex; align-items: center; justify-content: center; width: 35px; height: 35px; border-radius: 10px; background: #f7f8fc; font-size: 20px; }
 .post-title { display: block; margin-top: 18px; color: #26324d; font-size: 19px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }.post-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }

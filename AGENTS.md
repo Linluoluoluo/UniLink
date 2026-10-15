@@ -55,7 +55,7 @@ UniLink——校园社交交友平台。手机 App（安卓 / iOS / 鸿蒙）+ �
 - 所有请求走 `src/utils/request.ts`（含 baseURL、token、统一错误提示），**禁止页面里直接 `uni.request`**。
 - API 定义按模块放 `src/api/<模块>.ts`，路径与 server 的 controller 对齐。
 - 全局状态用 `src/stores/`（Pinia）；环境差异走 `src/config/`，不要把测试地址硬编码进页面。
-- 三端兼容：不要只顾 H5 效果；用到 uni API 先确认安卓 / iOS / 鸿蒙三端支持（地图为 OpenStreetMap 自建瓦片方案，见 functions.md 技术选型与 `docs/01-map-osm-tiles.md`；鸿蒙 web-view 渲染受限时按 functions.md 的降级方案做「预设地点库 + 列表」）。
+- 三端兼容：不要只顾 H5 效果；用到 uni API 先确认安卓 / iOS / 鸿蒙三端支持（地图为 OpenStreetMap 自建方案，见 functions.md 技术选型与 `docs/01-map-osm-tiles.md`；鸿蒙 web-view 渲染受限时按 functions.md 的降级方案做「预设地点库 + 列表」）。
 
 ## 7. 完成标准（不达标不提 PR）
 

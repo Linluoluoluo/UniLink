@@ -101,8 +101,8 @@ public class MapService {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知列表类型");
         }
         String cleanTag = tag == null ? null : tag.trim();
-        if (cleanTag != null && (cleanTag.isEmpty() || cleanTag.length() > 32)) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "标签长度需为 1..32 个字");
+        if (cleanTag != null && cleanTag.length() > 32) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "标签长度不能超过 32 个字");
         }
         page(page, size);
         List<MapPostVO> items = mapper.posts(schoolId, mode, cleanTag == null || cleanTag.isEmpty() ? null : cleanTag,

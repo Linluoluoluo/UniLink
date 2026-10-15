@@ -9,7 +9,7 @@
       <view class="banner-art" aria-hidden="true"><view class="art-ticket ticket-pin">📍<text>地图打卡</text></view><view class="art-ticket ticket-capsule">⏳<text>时间胶囊</text></view></view>
     </view>
     <view class="list-controls">
-      <view class="ul-row control-top"><view class="tabs"><button v-for="tab in tabs" :key="tab.value" :class="{ selected: mode === tab.value }" @click="switchMode(tab.value)">{{ tab.label }}</button></view><button class="ul-secondary refresh-btn" :disabled="loading" @click="load(false)">↻ 刷新</button></view>
+      <view class="ul-row control-top"><view class="tabs"><button v-for="tab in tabs" :key="tab.value" :class="{ selected: mode === tab.value }" @click="switchMode(tab.value)">{{ tab.label }}</button></view><view class="control-actions"><button class="ul-secondary" @click="openViewer">🗺 地图视图</button><button class="ul-secondary refresh-btn" :disabled="loading" @click="load(false)">↻ 刷新</button></view></view>
       <view v-if="mode === 'capsule'" class="tag-chips"><button v-for="(tag, index) in tagFilters" :key="tag" class="ul-chip" :class="{ 'is-active': tagIndex === index }" @click="selectTag(index)">{{ tag }}</button></view>
     </view>
     <view class="ul-row list-caption"><text class="ul-section-title">{{ tabs.find(tab => tab.value === mode)?.label }}</text><text class="ul-muted">北京时间 · 帖子到期后自动淡出</text></view>
@@ -75,6 +75,7 @@ async function loadTags() {
 function switchMode(value: MapMode) { mode.value = value; tagIndex.value = 0; load(false) }
 function selectTag(index: number) { tagIndex.value = index; load(false) }
 function publish() { uni.navigateTo({ url: `/pages/map/create?mode=${mode.value}` }) }
+function openViewer() { uni.navigateTo({ url: '/pages/map/viewer' }) }
 function open(id: string) { uni.navigateTo({ url: `/pages/map/detail?id=${id}` }) }
 async function checkUnlockedCapsules() {
   try {
