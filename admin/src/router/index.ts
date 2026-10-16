@@ -9,6 +9,7 @@ import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import PunctualityView from '@/views/admin/PunctualityView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
 import GroupView from '@/views/admin/GroupView.vue'
+import TeamManageView from '@/views/admin/TeamManageView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -26,6 +27,7 @@ const router = createRouter({
         { path: 'punctuality', name: 'punctuality', component: PunctualityView },
         { path: 'chat', name: 'chat', component: ChatView },
         { path: 'groups', name: 'groups', component: GroupView },
+        { path: 'teams', name: 'teams', component: TeamManageView },
       ],
     },
   ],

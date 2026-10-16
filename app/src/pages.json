@@ -27,6 +27,11 @@
 		{ "path": "pages/group/list", "style": { "navigationBarTitleText": "群聊" } },
 		{ "path": "pages/group/create", "style": { "navigationBarTitleText": "建群" } },
 		{ "path": "pages/group/room", "style": { "navigationBarTitleText": "群聊" } },
+		{ "path": "pages/team/list", "style": { "navigationBarTitleText": "组队科研" } },
+		{ "path": "pages/team/create", "style": { "navigationBarTitleText": "发起组队" } },
+		{ "path": "pages/team/detail", "style": { "navigationBarTitleText": "队伍详情" } },
+		{ "path": "pages/team/profile", "style": { "navigationBarTitleText": "我的技能卡" } },
+		{ "path": "pages/team/match", "style": { "navigationBarTitleText": "这些队缺你" } },
 		{
 			"path": "pages/auth/login",
 			"style": {
