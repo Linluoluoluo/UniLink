@@ -145,10 +145,12 @@ public interface TeamMapper extends BaseMapper<Team> {
     Gap lockNextGap(@Param("schoolId") Long schoolId, @Param("teamId") Long teamId,
             @Param("tagIds") List<Long> tagIds);
 
-    @Update("UPDATE team_gap SET filled=filled+1,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{gapId} AND filled &lt; count")
+    /** 补一格缺口；注解未用 script 包裹，比较符必须写真实字符，写成 XML 实体会被 MySQL 当成列名。 */
+    @Update("UPDATE team_gap SET filled=filled+1,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{gapId} AND filled < count")
     int fillGap(@Param("schoolId") Long schoolId, @Param("gapId") Long gapId, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE team_gap SET filled=filled-1,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{gapId} AND filled &gt; 0")
+    /** 回补一格缺口（成员退出）；下界用 >= 兜底，避免 filled 被减成负数。 */
+    @Update("UPDATE team_gap SET filled=filled-1,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{gapId} AND filled >= 1")
     int unfillGap(@Param("schoolId") Long schoolId, @Param("gapId") Long gapId, @Param("now") LocalDateTime now);
 
     @Select("SELECT COALESCE(SUM(count-filled),0) FROM team_gap WHERE school_id=#{schoolId} AND team_id=#{teamId}")
