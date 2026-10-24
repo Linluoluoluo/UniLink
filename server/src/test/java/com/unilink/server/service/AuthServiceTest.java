@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import com.unilink.server.common.AuthErrorCode;
@@ -27,6 +28,9 @@ import com.unilink.server.mapper.UserMapper;
 import com.unilink.server.mapper.VerificationCodeMapper;
 import com.unilink.server.mapper.VerificationRecordMapper;
 import java.time.LocalDateTime;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -53,17 +57,24 @@ class AuthServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private ObjectProvider<JavaMailSender> mailSenderProvider;
+
+    @Mock
+    private JavaMailSender mailSender;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         authService = new AuthService(userMapper, schoolMapper, verificationCodeMapper,
-                verificationRecordMapper, userService);
+                verificationRecordMapper, userService, mailSenderProvider);
         ReflectionTestUtils.setField(authService, "tokenSecret", SECRET);
         ReflectionTestUtils.setField(authService, "codeTtlSeconds", 300L);
         ReflectionTestUtils.setField(authService, "codeRetrySeconds", 60L);
         ReflectionTestUtils.setField(authService, "devReturnCode", true);
+        ReflectionTestUtils.setField(authService, "mailFrom", "noreply@unilink.test");
         when(userService.toUserVO(any())).thenReturn(new UserVO());
     }
 
@@ -96,6 +107,36 @@ class AuthServiceTest {
         when(verificationCodeMapper.selectOne(any())).thenReturn(recent);
         BizException e = assertThrows(BizException.class, () -> authService.sendCode("a@b.com", "register"));
         assertEquals(AuthErrorCode.CODE_TOO_FREQUENT.getCode(), e.getCode());
+    }
+
+    @Test
+    void sendCodeInDevelopmentReturnsCodeWithoutSendingMail() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        String code = authService.sendCode("a@b.com", "register");
+        assertTrue(code.matches("\\d{6}"));
+        verify(mailSenderProvider, never()).getIfAvailable();
+    }
+
+    @Test
+    void sendCodeWithSmtpSendsMessageAndHidesCode() {
+        ReflectionTestUtils.setField(authService, "devReturnCode", false);
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+
+        assertEquals(null, authService.sendCode("a@b.com", "register"));
+
+        ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(mail.capture());
+        assertEquals("noreply@unilink.test", mail.getValue().getFrom());
+        assertEquals("a@b.com", mail.getValue().getTo()[0]);
+        assertTrue(mail.getValue().getText().matches("(?s).*\\d{6}.*"));
+    }
+
+    @Test
+    void sendCodeWithoutSmtpFailsInsteadOfClaimingDelivery() {
+        ReflectionTestUtils.setField(authService, "devReturnCode", false);
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        assertThrows(IllegalStateException.class, () -> authService.sendCode("a@b.com", "register"));
     }
 
     @Test

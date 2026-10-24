@@ -22,8 +22,12 @@ import com.unilink.server.mapper.VerificationRecordMapper;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -35,6 +39,7 @@ public class AuthService {
     private final VerificationCodeMapper verificationCodeMapper;
     private final VerificationRecordMapper verificationRecordMapper;
     private final UserService userService;
+    private final ObjectProvider<JavaMailSender> mailSenderProvider;
 
     @Value("${auth.token-secret}")
     private String tokenSecret;
@@ -48,17 +53,22 @@ public class AuthService {
     @Value("${auth.dev-return-code:true}")
     private boolean devReturnCode;
 
+    @Value("${APP_MAIL_FROM:${spring.mail.username:}}")
+    private String mailFrom;
+
     public AuthService(UserMapper userMapper, SchoolMapper schoolMapper,
             VerificationCodeMapper verificationCodeMapper,
             VerificationRecordMapper verificationRecordMapper,
-            UserService userService) {
+            UserService userService, ObjectProvider<JavaMailSender> mailSenderProvider) {
         this.userMapper = userMapper;
         this.schoolMapper = schoolMapper;
         this.verificationCodeMapper = verificationCodeMapper;
         this.verificationRecordMapper = verificationRecordMapper;
         this.userService = userService;
+        this.mailSenderProvider = mailSenderProvider;
     }
 
+    @Transactional
     public String sendCode(String email, String scene) {
         switch (scene) {
             case "register" -> {
@@ -92,7 +102,20 @@ public class AuthService {
         entity.setUsed(0);
         entity.setExpiresAt(LocalDateTime.now(TimeZones.SHANGHAI).plusSeconds(codeTtlSeconds));
         verificationCodeMapper.insert(entity);
-        return devReturnCode ? code : null;
+        if (devReturnCode) {
+            return code;
+        }
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender == null || mailFrom == null || mailFrom.isBlank()) {
+            throw new IllegalStateException("SMTP 未配置，无法发送验证码");
+        }
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mailFrom);
+        message.setTo(email);
+        message.setSubject("UniLink 验证码");
+        message.setText("您的 UniLink 验证码是 " + code + "，有效期 " + (codeTtlSeconds / 60) + " 分钟。请勿转发给他人。");
+        mailSender.send(message);
+        return null;
     }
 
     public LoginVO register(RegisterReq req) {
