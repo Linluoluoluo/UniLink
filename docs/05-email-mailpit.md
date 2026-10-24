@@ -7,10 +7,13 @@
 在仓库根目录运行：
 
 ```bash
+export TAILSCALE_IP="$(tailscale ip -4)"
 docker compose -f deploy/mailpit.compose.yml up -d
 ```
 
-Mailpit 的网页端口 `8025` 只绑定在服务器的 `127.0.0.1`；SMTP 端口 `1025` 只在 Docker 的 `unilink-dev` 网络内提供给后端容器。启动后端容器时设置：
+Compose 使用 Mailpit 官方 GHCR 镜像；部分网络无法连接 Docker Hub 时可直接从 GHCR 拉取。
+
+Mailpit 的网页端口 `8025` 只绑定在服务器的 Tailscale IPv4；SMTP 端口 `1025` 只在 Docker 的 `unilink-dev` 网络内提供给后端容器。启动后端容器时设置：
 
 ```bash
 export AUTH_DEV_RETURN_CODE=false
@@ -23,14 +26,7 @@ export APP_MAIL_FROM=noreply@unilink.local
 
 ## 手机和电脑查看验证码
 
-手机和 Ubuntu 主机先加入同一 tailnet。在 Ubuntu 上为 Mailpit 网页界面单独开一个 Tailscale Serve 端口，避免占用 API 的 443：
-
-```bash
-tailscale serve --bg --https=8443 http://127.0.0.1:8025
-tailscale serve status
-```
-
-按 `tailscale serve status` 显示的域名，在手机或电脑浏览器打开 `https://<Ubuntu 的 MagicDNS 域名>:8443/`。Tailscale Serve 只面向 tailnet；能访问该界面的成员可以看到所有测试邮件及验证码，应按 tailnet ACL 限制访问。
+手机和 Ubuntu 主机先加入同一 tailnet。在手机或电脑浏览器打开 `http://<Ubuntu 的 Tailscale IPv4>:8025/`。浏览器使用 HTTP，但设备间链路由 Tailscale 加密。网页端口只绑定在 Tailscale 地址；能访问该界面的 tailnet 成员可以看到所有测试邮件及验证码，应按 tailnet ACL 限制访问。
 
 ## 联调顺序
 

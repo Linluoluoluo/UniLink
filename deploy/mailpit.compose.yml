@@ -1,9 +1,9 @@
 services:
   mailpit:
-    image: axllent/mailpit:latest
+    image: ghcr.io/axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8025:8025"
+      - "${TAILSCALE_IP:?Set the Ubuntu Tailscale IPv4 address}:8025:8025"
     environment:
       MP_DATABASE: /data/mailpit.db
     volumes:
