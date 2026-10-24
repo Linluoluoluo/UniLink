@@ -1,0 +1,7 @@
+# Replace api.example.com with the domain that resolves to the server's public IP.
+# Caddy obtains and renews the public TLS certificate automatically when ports
+# 80 and 443 are reachable from the internet.
+api.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

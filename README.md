@@ -45,6 +45,9 @@ npm run build:h5       # 构建自测（提 PR 前必须通过）
 
 真机 / 三端打包：用 HBuilderX 导入 `app/` 目录（详见 uni-app 官方文档）；`npm run dev:app` 也可配合 HBuilderX 使用。
 
+服务器与开发电脑 / 手机不在同一网络时，使用 Tailscale（推荐）、ZeroTier 或公网 HTTPS 的配置见
+[`docs/remote-network.md`](docs/remote-network.md)。地址通过 `app/.env.local` 切换，业务代码不硬编码服务器 IP。
+
 ### admin（后台管理前端，先启动 server）
 
 ```powershell
