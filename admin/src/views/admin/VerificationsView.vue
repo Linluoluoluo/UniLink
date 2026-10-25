@@ -47,6 +47,20 @@
       </el-table-column>
     </el-table>
 
+    <h2 class="mailbox-title">内网测试邮箱分配</h2>
+    <el-button class="mailbox-refresh" @click="loadMailboxes">刷新分配</el-button>
+    <el-table v-loading="mailboxesLoading" :data="mailboxes" border>
+      <el-table-column prop="slot" label="收件箱编号" width="130" />
+      <el-table-column label="测试邮箱" min-width="220">
+        <template #default="{ row }">{{ row.email ?? '未分配' }}</template>
+      </el-table-column>
+      <el-table-column label="状态" min-width="160">
+        <template #default="{ row }">
+          {{ row.nickname ? `已注册（${row.nickname}）` : row.email ? '已领取，待注册' : '可领取' }}
+        </template>
+      </el-table-column>
+    </el-table>
+
     <el-dialog v-model="approveVisible" title="通过认证" width="440px">
       <el-form label-width="90px">
         <el-form-item label="昵称">{{ current?.nickname }}</el-form-item>
@@ -70,7 +84,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listVerifications, reviewVerification, type VerificationRecord } from '@/api/admin'
+import { listDemoMailboxes, listVerifications, reviewVerification, type DemoMailboxAssignment, type VerificationRecord } from '@/api/admin'
 import { listSchools, type SchoolItem } from '@/api/school'
 
 const status = ref('pending')
@@ -80,6 +94,19 @@ const loading = ref(false)
 const approveVisible = ref(false)
 const approveSchoolId = ref<number | null>(null)
 const current = ref<VerificationRecord | null>(null)
+const mailboxes = ref<DemoMailboxAssignment[]>([])
+const mailboxesLoading = ref(false)
+
+async function loadMailboxes() {
+  mailboxesLoading.value = true
+  try {
+    mailboxes.value = await listDemoMailboxes()
+  } catch (e) {
+    console.error(e)
+  } finally {
+    mailboxesLoading.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -147,6 +174,7 @@ function formatTime(s: string): string {
 
 onMounted(async () => {
   await load()
+  await loadMailboxes()
   try {
     schools.value = await listSchools()
   } catch (e) {
@@ -171,5 +199,12 @@ onMounted(async () => {
   height: 56px;
   border-radius: 4px;
   cursor: pointer;
+}
+.mailbox-title {
+  margin: 28px 0 8px;
+  font-size: 18px;
+}
+.mailbox-refresh {
+  margin-bottom: 12px;
 }
 </style>

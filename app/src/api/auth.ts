@@ -23,12 +23,28 @@ export interface LoginResult {
 
 export interface SendCodeResult {
   devCode?: string
+  demoMailbox?: DemoMailbox
+}
+
+export interface DemoMailbox {
+  email: string
+  inboxUrl: string
+  username: string
+  password: string
 }
 
 export type SendCodeScene = 'register' | 'login' | 'verify'
 
 export function sendCode(email: string, scene: SendCodeScene): Promise<SendCodeResult> {
   return request<SendCodeResult>({ url: '/auth/code', method: 'POST', data: { email, scene } })
+}
+
+export function allocateDemoMailbox(): Promise<SendCodeResult> {
+  return request<SendCodeResult>({
+    url: '/auth/code',
+    method: 'POST',
+    data: { scene: 'register', allocateDemoMailbox: true },
+  })
 }
 
 export function registerByEmailCode(

@@ -14,6 +14,7 @@ import com.unilink.server.common.BizException;
 import com.unilink.server.common.TimeZones;
 import com.unilink.server.common.TokenUtil;
 import com.unilink.server.dto.EmailVerifyReq;
+import com.unilink.server.dto.DemoMailboxVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
@@ -63,13 +64,16 @@ class AuthServiceTest {
     @Mock
     private JavaMailSender mailSender;
 
+    @Mock
+    private DemoMailboxService demoMailboxService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         authService = new AuthService(userMapper, schoolMapper, verificationCodeMapper,
-                verificationRecordMapper, userService, mailSenderProvider);
+                verificationRecordMapper, userService, mailSenderProvider, demoMailboxService);
         ReflectionTestUtils.setField(authService, "tokenSecret", SECRET);
         ReflectionTestUtils.setField(authService, "codeTtlSeconds", 300L);
         ReflectionTestUtils.setField(authService, "codeRetrySeconds", 60L);
@@ -97,6 +101,13 @@ class AuthServiceTest {
         when(schoolMapper.selectOne(any())).thenReturn(null);
         BizException e = assertThrows(BizException.class, () -> authService.sendCode("a@gmail.com", "verify"));
         assertEquals(AuthErrorCode.DOMAIN_NOT_ALLOWED.getCode(), e.getCode());
+    }
+
+    @Test
+    void demoModeRequiresManualStudentVerification() {
+        when(demoMailboxService.isEnabled()).thenReturn(true);
+        BizException e = assertThrows(BizException.class, () -> authService.sendCode("a@b.edu.cn", "verify"));
+        assertEquals(40000, e.getCode());
     }
 
     @Test
@@ -130,6 +141,23 @@ class AuthServiceTest {
         assertEquals("noreply@unilink.test", mail.getValue().getFrom());
         assertEquals("a@b.com", mail.getValue().getTo()[0]);
         assertTrue(mail.getValue().getText().matches("(?s).*\\d{6}.*"));
+    }
+
+    @Test
+    void allocatedMailboxSendsCodeToItsOwnMailpit() {
+        ReflectionTestUtils.setField(authService, "devReturnCode", false);
+        DemoMailboxVO mailbox = new DemoMailboxVO("demo1@unilink.test", "http://100.1.2.3:8026",
+                "mailbox", "secret");
+        when(demoMailboxService.allocate()).thenReturn(mailbox);
+        when(demoMailboxService.sendIfAssigned(any(), any())).thenReturn(true);
+
+        var result = authService.allocateDemoMailboxAndSendCode();
+
+        assertEquals(mailbox, result.demoMailbox());
+        assertEquals(null, result.devCode());
+        verify(demoMailboxService).requireAssigned(mailbox.email());
+        verify(demoMailboxService).sendIfAssigned(any(), any());
+        verify(mailSenderProvider, never()).getIfAvailable();
     }
 
     @Test

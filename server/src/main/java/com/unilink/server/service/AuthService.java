@@ -3,9 +3,12 @@ package com.unilink.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.unilink.server.common.AuthErrorCode;
 import com.unilink.server.common.BizException;
+import com.unilink.server.common.ErrorCode;
 import com.unilink.server.common.TimeZones;
 import com.unilink.server.common.TokenUtil;
 import com.unilink.server.dto.EmailVerifyReq;
+import com.unilink.server.dto.DemoMailboxCodeVO;
+import com.unilink.server.dto.DemoMailboxVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
@@ -39,6 +42,7 @@ public class AuthService {
     private final VerificationCodeMapper verificationCodeMapper;
     private final VerificationRecordMapper verificationRecordMapper;
     private final UserService userService;
+    private final DemoMailboxService demoMailboxService;
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
 
     @Value("${auth.token-secret}")
@@ -59,19 +63,29 @@ public class AuthService {
     public AuthService(UserMapper userMapper, SchoolMapper schoolMapper,
             VerificationCodeMapper verificationCodeMapper,
             VerificationRecordMapper verificationRecordMapper,
-            UserService userService, ObjectProvider<JavaMailSender> mailSenderProvider) {
+            UserService userService, ObjectProvider<JavaMailSender> mailSenderProvider,
+            DemoMailboxService demoMailboxService) {
         this.userMapper = userMapper;
         this.schoolMapper = schoolMapper;
         this.verificationCodeMapper = verificationCodeMapper;
         this.verificationRecordMapper = verificationRecordMapper;
         this.userService = userService;
         this.mailSenderProvider = mailSenderProvider;
+        this.demoMailboxService = demoMailboxService;
+    }
+
+    @Transactional
+    public DemoMailboxCodeVO allocateDemoMailboxAndSendCode() {
+        DemoMailboxVO mailbox = demoMailboxService.allocate();
+        String devCode = sendCode(mailbox.email(), "register");
+        return new DemoMailboxCodeVO(mailbox, devCode);
     }
 
     @Transactional
     public String sendCode(String email, String scene) {
         switch (scene) {
             case "register" -> {
+                demoMailboxService.requireAssigned(email);
                 if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getEmail, email)) > 0) {
                     throw new BizException(AuthErrorCode.EMAIL_TAKEN);
                 }
@@ -82,6 +96,10 @@ public class AuthService {
                 }
             }
             case "verify" -> {
+                if (demoMailboxService.isEnabled()) {
+                    throw new BizException(ErrorCode.BAD_REQUEST,
+                            "演示模式请使用学生证人工认证");
+                }
                 if (findSchoolByEmail(email) == null) {
                     throw new BizException(AuthErrorCode.DOMAIN_NOT_ALLOWED);
                 }
@@ -105,20 +123,26 @@ public class AuthService {
         if (devReturnCode) {
             return code;
         }
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null || mailFrom == null || mailFrom.isBlank()) {
-            throw new IllegalStateException("SMTP 未配置，无法发送验证码");
+        if (mailFrom == null || mailFrom.isBlank()) {
+            throw new IllegalStateException("发件地址未配置，无法发送验证码");
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(mailFrom);
         message.setTo(email);
         message.setSubject("UniLink 验证码");
         message.setText("您的 UniLink 验证码是 " + code + "，有效期 " + (codeTtlSeconds / 60) + " 分钟。请勿转发给他人。");
-        mailSender.send(message);
+        if (!demoMailboxService.sendIfAssigned(email, message)) {
+            JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+            if (mailSender == null) {
+                throw new IllegalStateException("SMTP 未配置，无法发送验证码");
+            }
+            mailSender.send(message);
+        }
         return null;
     }
 
     public LoginVO register(RegisterReq req) {
+        demoMailboxService.requireAssigned(req.getEmail());
         verifyCode(req.getEmail(), "register", req.getCode());
         if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail())) > 0) {
             throw new BizException(AuthErrorCode.EMAIL_TAKEN);
@@ -144,6 +168,10 @@ public class AuthService {
     }
 
     public UserVO emailVerify(Long userId, EmailVerifyReq req) {
+        if (demoMailboxService.isEnabled()) {
+            throw new BizException(ErrorCode.BAD_REQUEST,
+                    "演示模式请使用学生证人工认证");
+        }
         User user = requireUser(userId);
         if ("approved".equals(user.getAuthStatus())) {
             throw new BizException(AuthErrorCode.ALREADY_APPROVED);

@@ -3,6 +3,7 @@ package com.unilink.server.controller;
 import com.unilink.server.common.R;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.dto.EmailVerifyReq;
+import com.unilink.server.dto.DemoMailboxCodeVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
@@ -29,7 +30,11 @@ public class AuthController {
     }
 
     @PostMapping("/code")
-    public R<Map<String, String>> sendCode(@Valid @RequestBody SendCodeReq req) {
+    public R<?> sendCode(@Valid @RequestBody SendCodeReq req) {
+        if (Boolean.TRUE.equals(req.getAllocateDemoMailbox())) {
+            DemoMailboxCodeVO result = authService.allocateDemoMailboxAndSendCode();
+            return R.ok(result);
+        }
         String devCode = authService.sendCode(req.getEmail(), req.getScene());
         return devCode == null ? R.ok() : R.ok(Map.of("devCode", devCode));
     }
