@@ -6,6 +6,12 @@
     </view>
     <view class="form">
       <input v-model="email" class="input" placeholder="邮箱">
+      <view v-if="savedMailbox && savedMailbox.email === email" class="mailbox-card">
+        <text>内网收件箱：{{ savedMailbox.inboxUrl }}</text>
+        <text>用户名：{{ savedMailbox.username }}</text>
+        <text>密码：{{ savedMailbox.password }}</text>
+        <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+      </view>
       <view class="code-row">
         <input v-model="code" class="input code-input" placeholder="验证码">
         <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
@@ -22,15 +28,22 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { sendCode } from '@/api/auth'
+import { sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 
 const email = ref('')
+const savedMailbox = uni.getStorageSync('unilink-demo-mailbox') as DemoMailbox | null
 const code = ref('')
 const loading = ref(false)
 const sending = ref(false)
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
+
+function copyInboxUrl() {
+  if (savedMailbox) {
+    uni.setClipboardData({ data: savedMailbox.inboxUrl })
+  }
+}
 
 async function onSendCode() {
   if (!email.value) {
@@ -123,6 +136,16 @@ function goRegister() {
   display: flex;
   align-items: center;
   margin-top: 24rpx;
+}
+.mailbox-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  margin: 20rpx 0;
+  padding: 24rpx;
+  border-radius: 16rpx;
+  background: #eef3ff;
+  overflow-wrap: anywhere;
 }
 
 .code-input {

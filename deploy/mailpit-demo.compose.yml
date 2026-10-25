@@ -1,0 +1,62 @@
+services:
+  mailpit-1:
+    image: ghcr.io/axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP}:8026:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH: "mailbox:${DEMO_MAILPIT_PASSWORD_1:?Set DEMO_MAILPIT_PASSWORD_1}"
+    volumes:
+      - mailpit-1-data:/data
+    networks:
+      - unilink-dev
+
+  mailpit-2:
+    image: ghcr.io/axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP}:8027:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH: "mailbox:${DEMO_MAILPIT_PASSWORD_2:?Set DEMO_MAILPIT_PASSWORD_2}"
+    volumes:
+      - mailpit-2-data:/data
+    networks:
+      - unilink-dev
+
+  mailpit-3:
+    image: ghcr.io/axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP}:8028:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH: "mailbox:${DEMO_MAILPIT_PASSWORD_3:?Set DEMO_MAILPIT_PASSWORD_3}"
+    volumes:
+      - mailpit-3-data:/data
+    networks:
+      - unilink-dev
+
+  mailpit-4:
+    image: ghcr.io/axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP}:8029:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH: "mailbox:${DEMO_MAILPIT_PASSWORD_4:?Set DEMO_MAILPIT_PASSWORD_4}"
+    volumes:
+      - mailpit-4-data:/data
+    networks:
+      - unilink-dev
+
+volumes:
+  mailpit-1-data:
+  mailpit-2-data:
+  mailpit-3-data:
+  mailpit-4-data:
+
+networks:
+  unilink-dev:
+    external: true

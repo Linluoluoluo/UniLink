@@ -1,7 +1,18 @@
 <template>
   <view class="page">
     <view class="form">
-      <input v-model="email" class="input" placeholder="邮箱">
+      <button v-if="demoMode && !mailbox" class="primary-btn" :disabled="sending" @click="onAllocate">
+        领取内网测试邮箱并发送验证码
+      </button>
+      <view v-if="mailbox" class="mailbox-card">
+        <text class="mailbox-title">你的独立测试收件箱</text>
+        <text selectable>地址：{{ mailbox.inboxUrl }}</text>
+        <text selectable>用户名：{{ mailbox.username }}</text>
+        <text selectable>密码：{{ mailbox.password }}</text>
+        <text class="hint">请保存凭据；换设备登录时仍需用它收取验证码。</text>
+        <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+      </view>
+      <input v-model="email" class="input" :disabled="demoMode" placeholder="邮箱">
       <view class="code-row">
         <input v-model="code" class="input code-input" placeholder="验证码">
         <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
@@ -21,10 +32,16 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { sendCode } from '@/api/auth'
+import { allocateDemoMailbox, sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 
 const email = ref('')
+const demoMode = import.meta.env.VITE_DEMO_MAILPIT === 'true'
+const savedMailbox = uni.getStorageSync('unilink-demo-mailbox') as DemoMailbox | null
+const mailbox = ref<DemoMailbox | null>(demoMode && savedMailbox?.email ? savedMailbox : null)
+if (mailbox.value) {
+  email.value = mailbox.value.email
+}
 const code = ref('')
 const nickname = ref('')
 const realName = ref('')
@@ -32,6 +49,31 @@ const loading = ref(false)
 const sending = ref(false)
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
+
+async function onAllocate() {
+  sending.value = true
+  try {
+    const result = await allocateDemoMailbox()
+    if (!result.demoMailbox) {
+      throw new Error('测试邮箱分配失败')
+    }
+    mailbox.value = result.demoMailbox
+    email.value = result.demoMailbox.email
+    uni.setStorageSync('unilink-demo-mailbox', result.demoMailbox)
+    uni.showToast({ title: result.devCode ? `验证码：${result.devCode}` : '已发送验证码', icon: 'none', duration: 5000 })
+    startCountdown()
+  } catch (e) {
+    console.error(e)
+  } finally {
+    sending.value = false
+  }
+}
+
+function copyInboxUrl() {
+  if (mailbox.value) {
+    uni.setClipboardData({ data: mailbox.value.inboxUrl })
+  }
+}
 
 async function onSendCode() {
   if (!email.value) {
@@ -95,6 +137,19 @@ function goLogin() {
 .form {
   width: 100%;
   margin-top: 60rpx;
+}
+.mailbox-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  margin-bottom: 24rpx;
+  padding: 24rpx;
+  border-radius: 16rpx;
+  background: #eef3ff;
+  overflow-wrap: anywhere;
+}
+.mailbox-title {
+  font-weight: bold;
 }
 
 .top-gap {

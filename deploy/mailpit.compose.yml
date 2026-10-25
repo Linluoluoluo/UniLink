@@ -1,0 +1,20 @@
+services:
+  mailpit:
+    image: ghcr.io/axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?Set the Ubuntu Tailscale IPv4 address}:8025:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_UI_AUTH: "admin:${MAILPIT_ADMIN_PASSWORD:?Set MAILPIT_ADMIN_PASSWORD}"
+    volumes:
+      - mailpit-data:/data
+    networks:
+      - unilink-dev
+
+volumes:
+  mailpit-data:
+
+networks:
+  unilink-dev:
+    external: true
