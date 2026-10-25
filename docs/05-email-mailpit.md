@@ -47,4 +47,12 @@ export APP_MAIL_FROM=noreply@unilink.local
 
 启用演示邮箱模式时，校园邮箱即时认证关闭，学生身份由学生证提交和 admin 人工审核决定；关闭演示模式后仍保留原有校园邮箱流程。
 
+本机同时运行 H5 和 admin 开发页时，可先开一条到 Ubuntu 的 SSH 端口转发，让两端已有的 Vite `/api` 代理都访问本机 `8080`，避免改动公共 Vite 配置：
+
+```powershell
+C:\Windows\System32\OpenSSH\ssh.exe -N -L 127.0.0.1:8080:127.0.0.1:8080 <Ubuntu用户名>@<Ubuntu的Tailscale-IP>
+```
+
+另开终端分别运行 `cd app; npm run dev:h5` 和 `cd admin; npm run dev`。H5 在 `http://127.0.0.1:5173/`，admin 在 `http://127.0.0.1:5174/`；保持 SSH 转发终端运行。`app/.env.local` 需有 `VITE_DEMO_MAILPIT=true` 与 `VITE_API_PROXY_TARGET=http://127.0.0.1:8080`。收件箱本身仍从手机或电脑通过 Ubuntu 的 Tailscale 地址访问。
+
 这四个邮箱是固定容量的演示池，领取后不会自动回收。邮箱凭据由注册页一次性发给领取者，并保存在当前设备的本地存储；换设备需使用自己保存的凭据。分配邮箱是测试环境的便利功能，不能证明领取者的现实身份；学生身份仍通过 admin 人工审核。不要将这个公开领取入口用于生产环境。
