@@ -1,9 +1,9 @@
 <template>
   <div class="manage-page">
     <div class="manage-header"><div><p class="manage-eyebrow">CAMPUS OPERATIONS / RELIABILITY</p><h1 class="manage-title">靠谱值与赴约记录</h1><p class="manage-subtitle">记录如约而至，也给偶尔的缺席留一点余地。</p></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
-    <div class="metric-grid"><div class="metric-card"><span class="metric-icon">✦</span><div><p class="metric-label">靠谱置顶门槛</p><p class="metric-value">10 <small>分</small></p><div class="metric-description">达到门槛，搭子帖优先展示</div></div></div><div class="metric-card"><span class="metric-icon green">◇</span><div><p class="metric-label">每月请假豁免</p><p class="metric-value">1 <small>次</small></p><div class="metric-description">首次有效缺席自动抵消</div></div></div><div class="metric-card"><span class="metric-icon amber">✓</span><div><p class="metric-label">赴约记录</p><p class="metric-value trace-value">可追溯</p><div class="metric-description">保留每次标记人与判定结果</div></div></div></div>
-    <div class="rule-note"><span>◇</span><p>靠谱值 = 赴约次数 − 缺席次数，最低为 0。每个活动每名成员只结算一次；缺席由队长或两名其他成员标记后生效。</p></div>
-    <div class="table-panel">
+    <div class="metric-grid"><div class="metric-card"><span class="metric-icon">✦</span><div><p class="metric-label">靠谱置顶门槛</p><p class="metric-value">10 <small>分</small></p><div class="metric-description">达到门槛，搭子帖优先展示</div></div></div><div class="metric-card"><span class="metric-icon green">◇</span><div><p class="metric-label">每月请假豁免</p><p class="metric-value">1 <small>次</small></p><div class="metric-description">旧版豁免历史保留，新报告先核实</div></div></div><div class="metric-card"><span class="metric-icon amber">✓</span><div><p class="metric-label">赴约记录</p><p class="metric-value trace-value">可追溯</p><div class="metric-description">保留每次标记人与判定结果</div></div></div></div>
+    <div class="rule-note"><span>◇</span><p>靠谱值 = 赴约次数 − 缺席次数，最低为 0。每个活动每名成员只结算一次；情况报告经核实后生效，有异议可申诉，更正保留处理历史。</p></div>
+    <AttendanceReview :school-id="schoolId" /><div class="table-panel">
       <el-tabs v-model="tab" @tab-change="reset">
         <el-tab-pane label="成员靠谱值" name="users">
           <el-table v-loading="loading" :data="users">
@@ -39,6 +39,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import AttendanceReview from '@/components/AttendanceReview.vue'
 import { ref } from 'vue'
 import SchoolScope from '@/components/SchoolScope.vue'
 import { listPunctualityUsers, listPunctualityRecords, getPunctualityVotes, resultLabel, type PunctualityUser, type PunctualityRecord, type PunctualityVote } from '@/api/buddy'

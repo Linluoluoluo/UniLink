@@ -1,7 +1,7 @@
 <template>
   <view v-if="profile" class="ul-panel reliability">
     <view class="ul-row"><text class="ul-section-title">我的靠谱名片</text><text class="ul-tag" :class="profile.score >= 10 ? 'ul-tag--green' : ''">{{ profile.score >= 10 ? '✦ 已解锁靠谱置顶' : '每一次赴约，都算数' }}</text></view>
-    <text class="reliability-copy">赴约 {{ profile.successCount }} 次，鸽过 {{ profile.noShowCount }} 次</text>
+    <text class="reliability-copy">{{ profile.successCount + profile.noShowCount === 0 ? '暂无记录' : `赴约 ${profile.successCount} 次，缺席 ${profile.noShowCount} 次` }}</text>
     <view class="stats"><view class="stat"><text class="stat-number">{{ profile.successCount }}</text><text class="stat-label">赴约次数</text></view><view class="stat"><text class="stat-number muted-number">{{ profile.noShowCount }}</text><text class="stat-label">缺席次数</text></view><view class="stat score-stat"><text class="stat-number">{{ profile.score }}</text><text class="stat-label">靠谱值</text></view></view>
     <view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(profile.score / 10 * 100, 100)}%` }" /></view><text class="score-help">{{ profile.score >= 10 ? '你的搭子帖将优先展示，继续保持！' : `距离靠谱置顶还差 ${10 - profile.score} 分` }}</text>
     <view class="exempt-row"><view><text class="exempt-symbol">◇</text><text>本月请假豁免</text></view><text :class="profile.exemptAvailable ? 'exempt-available' : 'exempt-used'">{{ profile.exemptAvailable ? '1 次可用' : '已使用' }}</text></view>

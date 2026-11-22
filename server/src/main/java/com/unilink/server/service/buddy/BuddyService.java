@@ -20,6 +20,7 @@ public class BuddyService {
     private final SchoolMapper schools;
     private final Clock clock;
     private final int confirmDays;
+    @Autowired private com.unilink.server.service.activity.AttendanceService attendance;
 
     @Autowired
     public BuddyService(BuddyMapper mapper, SchoolMapper schools,
@@ -185,54 +186,7 @@ public class BuddyService {
 
     @Transactional
     public OutcomeVO mark(Long postId, MarkReq req) {
-        Long schoolId = school();
-        Long markerId = UserContext.requireUserId();
-        Post post = requirePost(mapper.lockPost(schoolId,postId),false);
-        LocalDateTime time = now();
-        if (time.isBefore(com.unilink.server.service.activity.ActivityService.end(post)) || !time.isBefore(com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays))) {
-            throw new BizException(30801, "活动结束后才可确认，确认期限为 " + confirmDays + " 天");
-        }
-        Set<Long> memberIds = new HashSet<>(mapper.members(schoolId,postId).stream().map(Member::getUserId).toList());
-        if (!memberIds.contains(markerId) || !memberIds.contains(req.targetId()) || markerId.equals(req.targetId())) {
-            throw new BizException(ErrorCode.FORBIDDEN, "仅同局成员可以评价其他成员");
-        }
-        List<Vote> votes = new ArrayList<>(mapper.votes(schoolId,postId));
-        if (votes.stream().anyMatch(v -> v.getMarkerId().equals(markerId) && v.getTargetId().equals(req.targetId()))) {
-            throw new BizException(30802, "你已评价该成员");
-        }
-        Outcome outcome = mapper.outcome(schoolId,postId,req.targetId());
-        if (outcome != null && Set.of("no_show","exempt","abandoned").contains(outcome.getResult())) {
-            throw new BizException(30803, "本次结果已经生效");
-        }
-        if (outcome == null) {
-            outcome = new Outcome(); outcome.setId(IdWorker.getId()); outcome.setSchoolId(schoolId);
-            outcome.setPostId(postId); outcome.setUserId(req.targetId()); outcome.setResult("pending");
-            outcome.setCreatedAt(time); outcome.setUpdatedAt(time); mapper.insertOutcome(outcome);
-        }
-        mapper.vote(IdWorker.getId(),schoolId,postId,req.targetId(),markerId,req.result(),time);
-        Vote added = new Vote(); added.setTargetId(req.targetId()); added.setMarkerId(markerId); added.setResult(req.result()); votes.add(added);
-        long absentCount = votes.stream().filter(v -> v.getTargetId().equals(req.targetId()) && "absent".equals(v.getResult()))
-                .map(Vote::getMarkerId).distinct().count();
-        boolean organizerAbsent = votes.stream().anyMatch(v -> v.getTargetId().equals(req.targetId())
-                && v.getMarkerId().equals(post.getAuthorId()) && "absent".equals(v.getResult()));
-        Profile target = requireProfile(mapper.lockProfile(schoolId,req.targetId()));
-        String currentMonth=YearMonth.from(time).toString();
-        if (!currentMonth.equals(target.getExemptMonth())) { target.setExemptUsed(false); target.setExemptMonth(currentMonth); }
-        if (organizerAbsent || absentCount >= 2) {
-            if ("attended".equals(outcome.getResult())) { target.setSuccessCount(target.getSuccessCount()-1); }
-            if (!Boolean.TRUE.equals(target.getExemptUsed())) {
-                target.setExemptUsed(true); outcome.setResult("exempt");
-                mapper.notifyExempt(IdWorker.getId(),schoolId,req.targetId(),postId,time);
-            } else {
-                target.setNoShowCount(target.getNoShowCount()+1); outcome.setResult("no_show");
-            }
-        } else if ("attended".equals(req.result()) && "pending".equals(outcome.getResult())) {
-            target.setSuccessCount(target.getSuccessCount()+1); outcome.setResult("attended");
-        }
-        mapper.counters(target.getId(),schoolId,target.getSuccessCount(),target.getNoShowCount(),target.getExemptUsed(),target.getExemptMonth(),time);
-        outcome.setUpdatedAt(time); outcome.setNickname(target.getNickname()); outcome.setTitle(post.getTitle());
-        mapper.updateOutcome(outcome);
-        return outcomeVO(outcome);
+        return attendance.mark(postId,req);
     }
 
     private OutcomeVO outcomeVO(Outcome r) {
