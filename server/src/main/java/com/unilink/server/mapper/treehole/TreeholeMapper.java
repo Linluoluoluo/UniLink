@@ -9,6 +9,10 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface TreeholeMapper extends BaseMapper<Post> {
+    @Select("SELECT treehole_banned FROM unilink_user WHERE school_id=#{s} AND id=#{user}")
+    Boolean banned(@Param("s") long s,@Param("user") long user);
+    @Update("UPDATE post_report SET resolved_by=#{actor} WHERE school_id=#{s} AND id=#{id}")
+    void resolvedBy(@Param("s") long s,@Param("id") long id,@Param("actor") long actor);
 
     /** 红线：树洞 feed 不 join unilink_user，任何查询不得带真实身份字段 */
     String FEED_FILTER = "FROM post p WHERE p.school_id=#{schoolId} AND p.type='treehole' AND p.hidden=FALSE";
@@ -92,6 +96,6 @@ public interface TreeholeMapper extends BaseMapper<Post> {
     int hidePost(@Param("schoolId") Long schoolId, @Param("id") Long id,
             @Param("reason") String reason, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE unilink_user SET auth_status='banned',updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{userId}")
+    @Update("UPDATE unilink_user SET treehole_banned=TRUE,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{userId}")
     int updateBan(@Param("schoolId") Long schoolId, @Param("userId") Long userId, @Param("now") LocalDateTime now);
 }

@@ -27,6 +27,7 @@ public class TreeholeService {
     private final SchoolMapper schools;
     private final Clock clock;
     private final Random random;
+    @Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     @Autowired
     public TreeholeService(TreeholeMapper mapper, SchoolMapper schools) {
@@ -70,6 +71,7 @@ public class TreeholeService {
     public TreeholePostVO create(CreateReq req) {
         Long schoolId = school();
         Long authorId = UserContext.requireUserId();
+        if(Boolean.TRUE.equals(mapper.banned(schoolId,authorId))) throw new BizException(ErrorCode.FORBIDDEN,"你的树洞发言权限已暂停，其他模块不受影响");
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(authorId); post.setType("treehole");
         post.setTitle(""); post.setContent(req.content());
@@ -84,7 +86,7 @@ public class TreeholeService {
         Long userId = UserContext.requireUserId();
         page(page, size);
         List<TreeholeRow> rows = mapper.feed(schoolId, (page - 1) * size, size);
-        Set<Long> hugged = new HashSet<>(mapper.huggedPostIds(schoolId, userId,
+        Set<Long> hugged = rows.isEmpty()?Set.of():new HashSet<>(mapper.huggedPostIds(schoolId, userId,
                 rows.stream().map(TreeholeRow::getId).toList()));
         List<TreeholePostVO> items = rows.stream().map(row -> toVO(row, hugged)).toList();
         return new PageVO<>(items, mapper.feedCount(schoolId), page, size);
@@ -97,6 +99,7 @@ public class TreeholeService {
         return toVO(post, mapper.hugged(schoolId, userId, id) > 0);
     }
 
+    @Transactional
     public TreeholePostVO hug(Long id) {
         Long schoolId = school();
         Long userId = UserContext.requireUserId();
@@ -112,13 +115,14 @@ public class TreeholeService {
         return toVO(requireVisible(schoolId, id), true);
     }
 
+    @Transactional
     public TreeholePostVO unhug(Long id) {
         Long schoolId = school();
         Long userId = UserContext.requireUserId();
         requireVisible(schoolId, id);
         int removed = mapper.deleteHug(schoolId, id, userId);
         if (removed == 1) { mapper.decHug(schoolId, id, now()); }
-        return toVO(requireVisible(schoolId, id), removed == 0);
+        return toVO(requireVisible(schoolId, id), false);
     }
 
     public void report(Long postId, ReportReq req) {
@@ -157,6 +161,8 @@ public class TreeholeService {
             mapper.updateBan(schoolId, post.getAuthorId(), now());
             mapper.hidePost(schoolId, post.getId(), reason, now());
         }
+        mapper.resolvedBy(schoolId,id,UserContext.requireUserId());
+        workflows.audit(schoolId,"treehole-resolve",id,req.note()==null?req.action():req.note(),"pending",req.action());
         if (mapper.resolveReport(schoolId, id, req.action(), req.note(), now()) != 1) {
             throw new BizException(TreeholeErrorCode.REPORT_HANDLED);
         }
