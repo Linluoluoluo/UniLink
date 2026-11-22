@@ -8,16 +8,16 @@ export type TeamMode = 'recruiting' | 'mine' | 'joined'
 
 export interface SkillTag { id: string; name: string; preset: boolean }
 export interface Competition { id: string; name: string; custom: boolean }
-export interface TeamGap { id: string; skillTagId: string; tagName: string; count: number; filled: number; note: string | null }
+export interface TeamGap { id: string; skillTagId: string; tagName: string; count: number; filled: number; reserved: number; note: string | null }
 export interface TeamMember { userId: string; nickname: string; owner: boolean }
 export interface Team {
   id: string; competitionId: string; competitionName: string; name: string; intro: string | null
   status: string; joined: boolean; owner: boolean; hidden: boolean; moderationReason: string | null
-  memberCount: number; openSlots: number; gaps: TeamGap[]; members: TeamMember[]
+  weeklyHours: number | null; durationWeeks: number | null; recruitDeadline: string | null; memberCount: number; openSlots: number; gaps: TeamGap[]; members: TeamMember[]
 }
 export interface TeamApplication {
   id: string; teamId: string; userId: string; nickname: string
-  skillTags: string[]; statement: string | null; status: string; createdAt: string
+  skillTags: string[]; statement: string | null; status: string; createdAt: string; gapId: string; availability: string; portfolioUrl: string | null; confirmDeadline: string | null; closeReason: string | null
 }
 export interface TeamMatching { teamId: string; teamName: string; competitionName: string; matches: number; missingTags: string[] }
 export interface TeamProfile { userId: string; skillTags: string[]; weeklyHours: number; targetEvent: string }
@@ -36,12 +36,12 @@ export function listTeams(mode: TeamMode, competitionId: string, page: number) {
   return request<PageResult<Team>>({ url: '/team/teams', data })
 }
 export function getTeam(id: string) { return request<Team>({ url: `/team/teams/${id}` }) }
-export function createTeam(data: { name: string; intro: string; competitionId: string; gaps: Array<{ skillTagId: string; count: number; note: string }> }) {
+export function createTeam(data: { name: string; intro: string; competitionId: string; weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string; gaps: Array<{ skillTagId: string; count: number; note: string }> }) {
   return request<Team>({ url: '/team/teams', method: 'POST', data })
 }
 export function leaveTeam(id: string) { return request<null>({ url: `/team/teams/${id}/membership`, method: 'DELETE' }) }
-export function applyTeam(id: string, skillTags: string[], statement: string) {
-  return request<null>({ url: `/team/teams/${id}/applications`, method: 'POST', data: { skillTags, statement } })
+export function applyTeam(id: string, skillTags: string[], statement: string, gapId: string, availability: string, portfolioUrl: string) {
+  return request<null>({ url: `/team/teams/${id}/applications`, method: 'POST', data: { skillTags, statement, gapId, availability, portfolioUrl } })
 }
 export function listTeamApplications(id: string) { return request<TeamApplication[]>({ url: `/team/teams/${id}/applications` }) }
 export function decideTeamApplication(id: string, userId: string, action: 'accept' | 'reject') {
@@ -50,8 +50,8 @@ export function decideTeamApplication(id: string, userId: string, action: 'accep
 export function listMyApplications() { return request<TeamApplication[]>({ url: '/team/applications/me' }) }
 export function listMatchingTeams() { return request<TeamMatching[]>({ url: '/team/matching' }) }
 
-export function statusLabel(team: Team) { return team.status === 'closed' ? '已满员' : '招募中' }
+export function statusLabel(team: Team) { return team.status === 'cancelled' ? '已取消' : team.status === 'closed' ? '已满员' : '招募中' }
 export function applicationStatusLabel(status: string) {
-  const labels: Record<string, string> = { pending: '待队长审批', accepted: '已入队', rejected: '未通过' }
+  const labels: Record<string, string> = { invited: '等待确认岗位', closed: '邀请已关闭', pending: '待队长审批', accepted: '已入队', rejected: '未通过' }
   return labels[status] ?? status
 }

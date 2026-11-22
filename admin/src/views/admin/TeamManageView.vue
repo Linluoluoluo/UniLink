@@ -19,7 +19,7 @@
       <div class="metric-card"><span class="metric-icon green">↗</span><div><p class="metric-label">当前页 · 招募中</p><p class="metric-value">{{ recruitingCount }}</p></div></div>
       <div class="metric-card"><span class="metric-icon amber">◇</span><div><p class="metric-label">当前页 · 已下架</p><p class="metric-value">{{ hiddenCount }}</p></div></div>
     </div>
-    <div class="table-panel">
+    <TeamInvitations :school-id="schoolId" /><div class="table-panel">
       <div class="table-heading"><h2>队伍列表</h2><span>仅展示所选学校 · 每页 20 条</span></div>
       <el-table v-loading="loading" :data="teams">
         <template #empty><el-empty :description="schoolId === null ? '选择学校后查看队伍' : '这个学校还没有队伍'" :image-size="85" /></template>
@@ -73,6 +73,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import TeamInvitations from '@/components/TeamInvitations.vue'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'

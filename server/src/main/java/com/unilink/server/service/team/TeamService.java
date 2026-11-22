@@ -26,6 +26,7 @@ public class TeamService {
     private final TeamMapper mapper;
     private final SchoolMapper schools;
     private final Clock clock;
+    @Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     @Autowired
     public TeamService(TeamMapper mapper, SchoolMapper schools) {
@@ -236,6 +237,8 @@ public class TeamService {
         LocalDateTime time = now();
         long teamId = IdWorker.getId();
         mapper.insertTeam(teamId, schoolId, userId, req.competitionId(), name, intro, time);
+        mapper.expectations(schoolId,teamId,req.weeklyHours(),req.durationWeeks(),req.recruitDeadline(),time);
+        if(req.recruitDeadline()!=null && !req.recruitDeadline().isAfter(time)) throw new BizException(ErrorCode.BAD_REQUEST,"招募截止须晚于现在");
         mapper.insertMember(IdWorker.getId(), schoolId, teamId, userId, true, null, time);
         for (GapReq gap : req.gaps()) {
             mapper.insertGap(IdWorker.getId(), schoolId, teamId, gap.skillTagId(), gap.count(),
@@ -279,12 +282,15 @@ public class TeamService {
         if (!"recruiting".equals(team.getStatus())) {
             throw new BizException(TeamErrorCode.CLOSED);
         }
-        if (mapper.memberExists(schoolId, id, userId) > 0) {
-            throw new BizException(TeamErrorCode.ALREADY_MEMBER);
-        }
-        if (mapper.application(schoolId, id, userId) != null) {
-            throw new BizException(TeamErrorCode.DUPLICATE);
-        }
+        if(team.getRecruitDeadline()!=null && !team.getRecruitDeadline().isAfter(now())) throw new BizException(TeamErrorCode.CLOSED);
+        Gap selected=mapper.gap(schoolId,id,req.gapId());
+        if(selected==null) throw new BizException(ErrorCode.BAD_REQUEST,"请选择本队具体岗位");
+        if(req.availability()==null || req.availability().isBlank()) throw new BizException(ErrorCode.BAD_REQUEST,"请说明空闲时间");
+        Member current=mapper.member(schoolId,id,userId);
+        if(current!=null && (Boolean.TRUE.equals(current.getOwner()) || Objects.equals(current.getGapId(),req.gapId()))) throw new BizException(TeamErrorCode.ALREADY_MEMBER);
+        Application previous=mapper.application(schoolId,id,userId);
+        if(previous!=null && Set.of("pending","invited").contains(previous.getStatus())) throw new BizException(TeamErrorCode.DUPLICATE);
+        if(selected.getFilled()+Objects.requireNonNullElse(selected.getReserved(),0)>=selected.getCount()) throw new BizException(TeamErrorCode.CLOSED);
         String statement = req.statement() == null ? null : req.statement().trim();
         if (statement != null && statement.isEmpty()) {
             statement = null;
@@ -299,7 +305,8 @@ public class TeamService {
         if (!known.containsAll(tags)) {
             throw new BizException(TeamErrorCode.UNKNOWN_TAG);
         }
-        mapper.insertApplication(IdWorker.getId(), schoolId, id, userId, toJson(tags), statement, now());
+        mapper.submitApplication(IdWorker.getId(), schoolId, id, userId, toJson(tags), statement,req.gapId(),req.availability().trim(),req.portfolioUrl(),now());
+        if(workflows!=null) workflows.notice(schoolId,team.getOwnerId(),"application",id,team.getName(),"有新的岗位申请，请前往队伍审批");
     }
 
     /** 队长审批：通过即入队并按申请技能优先补缺口；缺口补满自动关闭队伍。 */
@@ -315,31 +322,18 @@ public class TeamService {
         if (application == null || !"pending".equals(application.getStatus())) {
             throw new BizException(TeamErrorCode.DECIDED);
         }
-        boolean accepted = "accept".equals(req.action());
-        if (accepted) {
-            if (!"recruiting".equals(team.getStatus())) {
-                throw new BizException(TeamErrorCode.CLOSED);
-            }
-            if (mapper.memberExists(schoolId, id, applicantId) > 0) {
-                throw new BizException(TeamErrorCode.ALREADY_MEMBER);
-            }
-        }
-        LocalDateTime time = now();
-        if (mapper.decideApplication(schoolId, id, applicantId,
-                accepted ? "accepted" : "rejected", ownerId, time) == 0) {
-            throw new BizException(TeamErrorCode.DECIDED);
-        }
-        if (accepted) {
-            Long gapId = fillSlot(schoolId, id, tagIdsOf(schoolId, application.getSkillTags()), time);
-            if (gapId == null) {
-                mapper.closeTeam(schoolId, id, time);
-                throw new BizException(TeamErrorCode.CLOSED);
-            }
-            mapper.insertMember(IdWorker.getId(), schoolId, id, applicantId, false, gapId, time);
-            if (mapper.openSlots(schoolId, id) == 0) {
-                mapper.closeTeam(schoolId, id, time);
-            }
-        }
+        boolean accepted="accept".equals(req.action());
+        LocalDateTime time=now();
+        if(accepted) {
+            if(!"recruiting".equals(team.getStatus()) || (team.getRecruitDeadline()!=null && !team.getRecruitDeadline().isAfter(time))) throw new BizException(TeamErrorCode.CLOSED);
+            Gap gap=mapper.gap(schoolId,id,application.getGapId());
+            if(gap==null || mapper.reserve(schoolId,gap.getId(),time)!=1) throw new BizException(TeamErrorCode.CLOSED);
+            LocalDateTime deadline=req.confirmDeadline()==null ? time.plusHours(48):req.confirmDeadline();
+            if(!deadline.isAfter(time)) throw new BizException(ErrorCode.BAD_REQUEST,"确认期限须晚于现在");
+            mapper.invite(schoolId,id,applicantId,deadline,ownerId,time);
+            if(workflows!=null) workflows.notice(schoolId,applicantId,"invitation",application.getId(),team.getName(),"收到岗位邀请，请在 "+deadline+" 前确认");
+        } else mapper.decideApplication(schoolId,id,applicantId,"rejected",ownerId,time);
+        if(workflows!=null) workflows.audit(schoolId,"team-decision",application.getId(),accepted?"发出岗位邀请":"拒绝申请","pending",accepted?"invited":"rejected");
         return toApplicationVO(Objects.requireNonNull(mapper.application(schoolId, id, applicantId)));
     }
 
@@ -389,7 +383,7 @@ public class TeamService {
         return new ApplicationVO(application.getId().toString(), application.getTeamId().toString(),
                 application.getUserId().toString(), application.getNickname(),
                 fromJson(application.getSkillTags()), application.getStatement(),
-                application.getStatus(), application.getCreatedAt());
+                application.getStatus(), application.getCreatedAt(),application.getGapId()==null?null:application.getGapId().toString(),application.getAvailability(),application.getPortfolioUrl(),application.getConfirmDeadline(),application.getCloseReason());
     }
 
     // ---- 加分项：反向匹配「这 N 个队缺你」 ----
@@ -445,13 +439,13 @@ public class TeamService {
                 joined, row.getOwnerId() == me, Boolean.TRUE.equals(row.getHidden()),
                 row.getModerationReason(),
                 row.getMemberCount() == null ? 0 : row.getMemberCount(),
-                row.getOpenSlots() == null ? 0 : row.getOpenSlots(), gaps, members);
+                row.getOpenSlots() == null ? 0 : row.getOpenSlots(), gaps, members,row.getWeeklyHours(),row.getDurationWeeks(),row.getRecruitDeadline());
     }
 
     private List<GapVO> gapVOs(long schoolId, Long teamId) {
         return mapper.gaps(schoolId, teamId).stream()
                 .map(g -> new GapVO(g.getId().toString(), g.getSkillTagId().toString(), g.getTagName(),
-                        g.getCount(), g.getFilled(), g.getNote()))
+                        g.getCount(), g.getFilled(), g.getNote(), Objects.requireNonNullElse(g.getReserved(),0)))
                 .toList();
     }
 
@@ -510,6 +504,6 @@ public class TeamService {
                 false, false, Boolean.TRUE.equals(row.getHidden()), row.getModerationReason(),
                 row.getMemberCount() == null ? 0 : row.getMemberCount(),
                 row.getOpenSlots() == null ? 0 : row.getOpenSlots(),
-                gapVOs(schoolId, row.getId()), memberVOs(schoolId, row.getId()));
+                gapVOs(schoolId, row.getId()), memberVOs(schoolId, row.getId()),row.getWeeklyHours(),row.getDurationWeeks(),row.getRecruitDeadline());
     }
 }

@@ -60,6 +60,7 @@
         <button class="ul-secondary add-gap" :disabled="!allGapsComplete || gaps.length >= 5" @click="addGap">＋ 再加一个缺口</button>
       </view>
     </view>
+    <TeamExpectations v-model="expectations" />
     <view class="publish-footer">
       <view>
         <text class="summary-title">{{ selectedCompetitionName || '请选择赛事' }} · 缺 {{ totalGapCount }} 位队友</text>
@@ -71,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import TeamExpectations from '@/components/TeamExpectations.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { createCompetition, createTeam, listCompetitions, listSkillTags, type Competition, type SkillTag } from '@/api/team'
@@ -84,6 +86,7 @@ const competitionId = ref('')
 const newCompetition = ref('')
 const name = ref('')
 const intro = ref('')
+const expectations = ref<{ weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string }>({})
 const gaps = ref<GapDraft[]>([{ skillTagId: '', tagName: '', count: 1, note: '' }])
 const creatingComp = ref(false)
 const saving = ref(false)
@@ -126,7 +129,7 @@ async function submit() {
   saving.value = true
   try {
     const team = await createTeam({
-      name: name.value.trim(), intro: intro.value.trim(), competitionId: competitionId.value,
+      ...expectations.value, name: name.value.trim(), intro: intro.value.trim(), competitionId: competitionId.value,
       gaps: gaps.value.map(gap => ({ skillTagId: gap.skillTagId, count: gap.count, note: gap.note.trim() })),
     })
     uni.redirectTo({ url: `/pages/team/detail?id=${team.id}` })
