@@ -16,12 +16,12 @@ export interface CreateMap {
 }
 export interface ReunionMember { userId: string; nickname: string }
 export interface ReunionPost {
-  id: string; title: string; content: string | null; activityTime: string
+  id: string; title: string; content: string | null; activityTime: string; endTime: string
   locationText: string; capacity: number; joinedCount: number; allowStudent: boolean
   status: string; joined: boolean; organizer: boolean; authorNickname: string; members: ReunionMember[]
 }
 export interface CreateReunion {
-  title: string; content: string; activityTime: string; locationText: string
+  title: string; content: string; activityTime: string; endTime?: string; locationText: string
   capacity: number; allowStudent: boolean
 }
 export function listMapPosts(mode: MapMode, tag: string, page: number) {

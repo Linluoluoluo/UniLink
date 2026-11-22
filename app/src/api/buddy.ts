@@ -8,13 +8,13 @@ export interface BuddyMember {
 }
 export interface BuddyPost {
   id: string; title: string; content: string | null; category: string
-  activityTime: string; locationText: string; capacity: number; joinedCount: number
+  activityTime: string; endTime: string; locationText: string; capacity: number; joinedCount: number
   threshold: string; status: string; authorNickname: string; authorSuccessCount: number
   authorNoShowCount: number; pinned: boolean; joined: boolean; organizer: boolean
   hidden: boolean; moderationReason: string | null; confirmDeadline: string; members: BuddyMember[]
 }
 export interface CreateBuddy {
-  title: string; content: string; category: string; activityTime: string
+  title: string; content: string; category: string; activityTime: string; endTime?: string
   locationText: string; capacity: number; threshold: string
 }
 export function listBuddies(mode: BuddyMode, category: string, page: number) {

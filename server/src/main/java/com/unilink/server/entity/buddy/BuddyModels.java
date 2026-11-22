@@ -21,6 +21,8 @@ public final class BuddyModels {
         private String content;
         private String category;
         private LocalDateTime activityTime;
+        private LocalDateTime activityEndTime;
+        private Integer activityVersion;
         private String locationText;
         private Integer capacity;
         private Integer joinedCount;

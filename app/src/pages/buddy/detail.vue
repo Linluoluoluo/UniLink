@@ -15,7 +15,7 @@
       </view>
       <view class="ul-panel members-panel">
         <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
-        <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>队长或两名其他成员标记缺席后生效；每月首次有效缺席自动豁免。</text></view>
+        <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>情况报告经核实后确认；有异议可提交申诉。</text></view>
         <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view><text class="ul-tag" :class="member.result === 'attended' ? 'ul-tag--green' : member.result === 'exempt' ? 'ul-tag--amber' : 'ul-tag--gray'">{{ outcomeLabel(member.result) }}</text></view><text v-if="member.myMark" class="my-mark">✓ 你已标记：{{ member.myMark === 'attended' ? '赴约' : '缺席' }}</text><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button><view v-if="member.canEvaluate && evaluationOpen" class="member-actions"><button class="ul-secondary attended-action" :disabled="busy" @click="mark(member.userId, 'attended')">✓ TA 赴约了</button><button class="ul-secondary ul-danger" :disabled="busy" @click="confirmAbsent(member.userId)">TA 缺席了</button></view></view></view>
       </view>
     </view>
@@ -30,11 +30,13 @@
         </view>
       </view>
     </view>
+    <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import ActivityActions from '@/components/ActivityActions.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, outcomeLabel, type BuddyPost } from '@/api/buddy'
@@ -45,7 +47,7 @@ const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true)
 const naming = ref(false)
 const groupName = ref('')
 const clockNow = ref(Date.now())
-const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.activityTime}+08:00`).getTime() : true)
+const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.endTime || post.value.activityTime}+08:00`).getTime() : true)
 const evaluationOpen = computed(() => post.value ? clockNow.value < new Date(`${post.value.confirmDeadline}+08:00`).getTime() : false)
 const organizerId = computed(() => post.value?.members.find(member => member.organizer)?.userId ?? '')
 const joinTip = computed(() => {
@@ -70,7 +72,7 @@ onShow(async () => {
     const user = await ensureCampus(); if (!user) return; student.value = user.identity === 'student'; meId.value = String(user.id); await load()
     stopPulse(); pulse = setInterval(() => {
       clockNow.value = Date.now()
-      if (post.value && hasStarted(post.value.activityTime) && post.value.status !== 'ended' && !loading.value) load()
+      if (post.value && hasStarted(post.value.endTime || post.value.activityTime) && post.value.status !== 'ended' && !loading.value) load()
     }, 1000)
   }
   catch (error) { loading.value = false; console.error(error) }

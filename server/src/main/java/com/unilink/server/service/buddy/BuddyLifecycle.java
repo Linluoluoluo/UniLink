@@ -17,6 +17,7 @@ public class BuddyLifecycle implements LifecycleStep {
     @Override
     @Transactional
     public void scan(Long schoolId,LocalDateTime now) {
+        mapper.startActivities(schoolId,now);
         mapper.expireActivities(schoolId,now);
         mapper.fadePosts(schoolId,now);
         mapper.resetMonth(schoolId,YearMonth.from(now).toString(),now);

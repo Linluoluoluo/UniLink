@@ -20,11 +20,15 @@
         <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">同行校友</text></view></view></view></view>
       </view>
     </view>
+    <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="String(storeUserId)" @updated="load" />
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这次回校局' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { useUserStore } from '@/stores/user'
+import ActivityActions from '@/components/ActivityActions.vue'
+const storeUserId = useUserStore().me?.id || ''
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { beijingTime, hasStarted, nameInitial } from '@/api/buddy'

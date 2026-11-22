@@ -57,6 +57,7 @@ public class ReunionService {
     }
 
     private void open(Post post) {
+        if("cancelled".equals(post.getStatus())) throw new BizException(MapErrorCode.REUNION_CLOSED);
         if (!post.getActivityTime().isAfter(now()) || "ended".equals(post.getStatus())) {
             throw new BizException(MapErrorCode.REUNION_CLOSED);
         }
@@ -77,7 +78,9 @@ public class ReunionService {
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(author.getId()); post.setType("reunion");
         post.setTitle(req.title().trim()); post.setContent(req.content());
-        post.setActivityTime(req.activityTime()); post.setLocationText(req.locationText().trim());
+        post.setActivityTime(req.activityTime());
+        post.setActivityEndTime(req.endTime()==null ? req.activityTime().plusHours(2):req.endTime());
+        if(!post.getActivityEndTime().isAfter(post.getActivityTime())) throw new BizException(ErrorCode.BAD_REQUEST,"结束时间必须晚于开始时间"); post.setLocationText(req.locationText().trim());
         post.setCapacity(req.capacity()); post.setJoinedCount(1);
         post.setStatus("recruiting"); post.setHidden(false); post.setVisibilityMode("normal");
         post.setAllowStudent(Boolean.TRUE.equals(req.allowStudent()));
@@ -104,7 +107,7 @@ public class ReunionService {
         }
         mapper.addMember(IdWorker.getId(), schoolId, id, userId, now());
         int count = post.getJoinedCount() + 1;
-        String status = count == post.getCapacity() ? "full" : "recruiting";
+        String status = "recruiting";
         mapper.membership(schoolId, id, count, status, now());
         post.setJoinedCount(count); post.setStatus(status);
         return toVO(post, true);
@@ -151,8 +154,8 @@ public class ReunionService {
                 .map(m -> new ReunionMemberVO(m.getUserId().toString(), m.getNickname())).toList() : List.of();
         return new ReunionPostVO(post.getId().toString(), post.getTitle(), post.getContent(), post.getActivityTime(),
                 post.getLocationText(), post.getCapacity(), post.getJoinedCount(),
-                Boolean.TRUE.equals(post.getAllowStudent()), ended ? "ended" : post.getStatus(),
+                Boolean.TRUE.equals(post.getAllowStudent()), com.unilink.server.service.activity.ActivityService.phase(post,now()),
                 joined, me.equals(post.getAuthorId()),
-                author == null ? "已注销用户" : author.getNickname(), memberVOs);
+                author == null ? "已注销用户" : author.getNickname(), com.unilink.server.service.activity.ActivityService.end(post), memberVOs);
     }
 }

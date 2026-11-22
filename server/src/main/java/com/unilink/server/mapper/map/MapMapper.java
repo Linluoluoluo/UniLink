@@ -50,7 +50,7 @@ public interface MapMapper extends BaseMapper<Post> {
         WHERE p.school_id=#{schoolId} AND p.type='reunion' AND p.hidden=FALSE
         <if test="mode == 'active'">AND p.activity_time &gt; #{now} AND p.status IN ('recruiting','full')</if>
         <if test="mode == 'mine'">AND p.author_id=#{userId}</if>
-        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId})</if>
+        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId} AND m.state='joined')</if>
         """;
 
     @Select("<script>SELECT p.* " + REUNION_FILTER + " ORDER BY p.activity_time DESC,p.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
@@ -71,14 +71,14 @@ public interface MapMapper extends BaseMapper<Post> {
     @Select("SELECT id,school_id,nickname,identity,auth_status FROM unilink_user WHERE school_id=#{schoolId} AND id=#{id}")
     Profile profile(@Param("schoolId") Long schoolId, @Param("id") Long id);
 
-    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} ORDER BY m.created_at,m.id")
+    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} AND m.state='joined' ORDER BY m.created_at,m.id")
     List<Member> members(@Param("schoolId") Long schoolId, @Param("postId") Long postId);
 
-    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now})")
+    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now}) ON DUPLICATE KEY UPDATE state='joined',exit_reason=NULL,created_at=VALUES(created_at)")
     int addMember(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
             @Param("userId") Long userId, @Param("now") LocalDateTime now);
 
-    @Delete("DELETE FROM post_member WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId}")
+    @Update("UPDATE post_member SET state='left',exit_reason='voluntary' WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId} AND state='joined'")
     int removeMember(@Param("schoolId") Long schoolId, @Param("postId") Long postId, @Param("userId") Long userId);
 
     @Update("UPDATE post SET joined_count=#{count},status=#{status},updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{id} AND type='reunion'")

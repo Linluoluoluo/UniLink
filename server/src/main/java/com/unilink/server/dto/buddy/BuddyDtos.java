@@ -14,7 +14,11 @@ public final class BuddyDtos {
             @NotNull LocalDateTime activityTime,
             @NotBlank @Size(max = 120) String locationText,
             @NotNull @Min(2) @Max(100) Integer capacity,
-            @Size(max = 80) String threshold) { }
+            @Size(max = 80) String threshold, LocalDateTime endTime) {
+        public CreateReq(String title,String content,String category,LocalDateTime activityTime,String locationText,Integer capacity,String threshold) {
+            this(title,content,category,activityTime,locationText,capacity,threshold,null);
+        }
+    }
 
     public record MarkReq(@NotNull Long targetId,
             @NotBlank @Pattern(regexp = "attended|absent") String result) { }
@@ -31,7 +35,7 @@ public final class BuddyDtos {
             LocalDateTime activityTime, String locationText, int capacity, int joinedCount,
             String threshold, String status, String authorNickname, int authorSuccessCount,
             int authorNoShowCount, boolean pinned, boolean joined, boolean organizer,
-            boolean hidden, String moderationReason, LocalDateTime confirmDeadline, List<MemberVO> members) { }
+            boolean hidden, String moderationReason, LocalDateTime confirmDeadline, LocalDateTime endTime, List<MemberVO> members) { }
 
     public record ProfileVO(String userId, String nickname, int successCount, int noShowCount,
             int score, boolean exemptAvailable, String exemptMonth) { }

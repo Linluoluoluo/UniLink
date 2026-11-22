@@ -2,6 +2,7 @@
   <view class="page ul-page home-page">
     <view class="ul-row home-top"><view class="brand"><text class="brand-mark">U</text><view><text class="brand-name">UniLink</text><text class="brand-copy">让校园里的相遇，更简单</text></view></view><button class="logout-link" @click="onLogout">退出登录 ↗</button></view>
     <view v-if="me" class="welcome-panel"><view><text class="ul-eyebrow">YOUR CAMPUS, YOUR PEOPLE</text><text class="welcome-title">你好，{{ me.nickname }} <text class="hello">☀</text></text><text class="welcome-copy">有些计划，和同频的人一起更有趣。</text><view class="profile-tags"><text class="school-tag">⌖ {{ me.schoolName || '未绑定学校' }}</text><text v-if="me.identity === 'alumni'" class="alumni-badge">🎓 校友</text><text v-else class="school-tag">在校生</text><text class="ul-tag" :class="me.authStatus === 'approved' ? 'ul-tag--green' : 'ul-tag--amber'">{{ me.authStatus === 'approved' ? '✓ 校园身份已认证' : '待认证' }}</text></view></view><view class="welcome-avatar" aria-hidden="true"><text>{{ nameInitial(me.nickname) }}</text><view class="avatar-dot">✓</view></view></view>
+    <button class="ul-primary" @click="openActivities">我的活动与待办 →</button>
     <view class="home-grid">
       <view v-if="me?.identity === 'student'" class="ul-panel buddy-entry"><view class="entry-top"><text class="ul-eyebrow">FIND YOUR BUDDY</text><text class="entry-arrow">↗</text></view><text class="entry-title">今天，想和谁一起？</text><view class="entry-copy"><text>一顿饭、一场球、一段同行的路。</text><text>你的小计划，总有伙伴愿意加入。</text></view><view class="entry-icons"><text>🍜</text><text>🏸</text><text>📖</text><text>🚘</text></view><button class="ul-primary" @click="goBuddy">去找搭子 <text>→</text></button><text class="entry-note">只遇见本校伙伴 · 赴约留下靠谱记录</text></view>
       <PunctualityCard v-if="me?.authStatus === 'approved' && me.schoolId !== null" ref="punctualityCard" />
@@ -30,6 +31,7 @@ const me = ref(store.me)
 const nicknameInput = ref('')
 const saving = ref(false)
 const punctualityCard = ref<InstanceType<typeof PunctualityCard> | null>(null)
+function openActivities() { uni.navigateTo({ url: '/pages/activity/list' }) }
 function goBuddy() { uni.navigateTo({ url: '/pages/buddy/list' }) }
 function goMap() { uni.navigateTo({ url: '/pages/map/list' }) }
 function goReunion() { uni.navigateTo({ url: '/pages/reunion/list' }) }
