@@ -18,12 +18,13 @@
         <view class="ul-field"><view class="ul-row"><text class="ul-label">再补充几句</text><text class="ul-muted">选填</text></view><textarea v-model="content" class="ul-input description" maxlength="2000" placeholder="集合方式、需要带的东西，或者想对搭子说的话…" /><text class="ul-help count-help">{{ content.length }}/2000</text></view>
       </view>
     </view>
-    <view class="ul-field"><text class="ul-label">结束时间（北京时间）</text><input v-model="endTime" class="ul-input" placeholder="YYYY-MM-DDTHH:mm；留空为开始后2小时"></view>
+    <view class="ul-field"><text class="ul-label">结束时间（北京时间）</text><BusinessDateTime v-model="endTime" /></view>
     <view class="publish-footer"><view><text class="summary-title">{{ categories[categoryIndex].icon }} {{ categories[categoryIndex].label }} · {{ capacity || '—' }} 人的小计划</text><text class="ul-help">发布后，你会自动成为本局发起人</text></view><button class="ul-primary" :disabled="saving || !allowed" @click="submit">{{ saving ? '发布中…' : '发布搭子局' }} <text v-if="!saving">↗</text></button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import BusinessDateTime from '@/components/BusinessDateTime.vue'
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { categories, createBuddy } from '@/api/buddy'

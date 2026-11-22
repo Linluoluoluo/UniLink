@@ -188,6 +188,8 @@ class GroupServiceTest {
     }
 
     static final class MemoryGroupMapper implements GroupMapper {
+        @Override public GroupRow byTeam(long school,long team){return null;}
+        @Override public void sourceTeam(long school,long id,long team){}
         final List<Peer> users = new ArrayList<>();
         final Map<Long, BuddyPost> posts = new HashMap<>();
         final Map<Long, List<Long>> postMembers = new HashMap<>();

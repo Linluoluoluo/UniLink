@@ -43,7 +43,7 @@ export function listGroupMessages(id: string, cursor: { beforeId?: string; after
   if (cursor.afterId) data.afterId = cursor.afterId
   return request<MessagePage>({ url: `/groups/${id}/messages`, data })
 }
-export function sendGroupMessage(id: string, content: string) {
-  return request<GroupMessage>({ url: `/groups/${id}/messages`, method: 'POST', data: { content } })
+export function sendGroupMessage(id: string, content: string, clientId?: string) {
+  return request<GroupMessage>({ url: `/groups/${id}/messages`, method: 'POST', data: { content, clientId } })
 }
 export { chatSocketUrl, compareMessageId }

@@ -16,7 +16,7 @@
     <view v-if="detail && detail.topics.length" class="ul-panel ice">
       <text class="ul-section-title">破冰卡</text>
       <text class="ul-muted">点一句填入输入框，按需编辑后发送。</text>
-      <button v-for="topic in detail.topics" :key="topic" class="ul-chip" :disabled="!canSend || sending" @click="sendTopic(topic)">{{ topic }}</button>
+      <button v-for="topic in detail.topics" :key="topic" class="ul-chip" :disabled="(!canSend && !pendingKey) || sending" @click="sendTopic(topic)">{{ topic }}</button>
     </view>
     <scroll-view scroll-y class="thread" :scroll-into-view="anchor">
       <button v-if="hasMore" class="ul-secondary older" :disabled="loading" @click="loadOlder">更早的消息</button>
@@ -31,8 +31,8 @@
       <text v-if="blockHint" class="limit">{{ blockHint }}</text>
       <text v-else-if="detail && !detail.sendLimit.allowed" class="limit">等待接受或回复，或咨询已拒绝；暂时不能发送</text>
       <view class="composer-row">
-        <input v-model="draft" class="ul-input" :disabled="!canSend" placeholder="说点什么" confirm-type="send" @confirm="sendDraft">
-        <button class="ul-primary" :disabled="!canSend || sending" @click="sendDraft">发送</button>
+        <input v-model="draft" class="ul-input" :disabled="!canSend && !pendingKey" placeholder="说点什么" confirm-type="send" @confirm="sendDraft">
+        <button class="ul-primary" :disabled="(!canSend && !pendingKey) || sending" @click="sendDraft">发送</button>
       </view>
     </view>
   </view>
@@ -167,7 +167,7 @@ async function loadOlder() {
 
 async function sendDraft() {
   const content = draft.value.trim()
-  if (!content || !detail.value || !canSend.value || sending.value) return
+  if (!content || !detail.value || (!canSend.value && !pendingKey) || sending.value) return
   sending.value = true
   const current = detail.value.id
   try {

@@ -46,7 +46,7 @@ public interface TeamMapper extends BaseMapper<Team> {
             WHERE t.school_id=#{schoolId}
             <if test="competitionId != null">AND t.competition_id=#{competitionId}</if>
             <if test="mode != 'admin'">AND t.hidden=FALSE</if>
-            <if test="mode == 'recruiting'">AND t.status='recruiting' AND (t.recruit_deadline IS NULL OR t.recruit_deadline>NOW())</if>
+            <if test="mode == 'recruiting'">AND t.status='recruiting' AND (t.recruit_deadline IS NULL OR t.recruit_deadline>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))</if>
             <if test="mode == 'mine'">AND t.owner_id=#{userId}</if>
             <if test="mode == 'joined'">AND EXISTS (SELECT 1 FROM team_member m2 WHERE m2.school_id=t.school_id AND m2.team_id=t.id AND m2.user_id=#{userId})</if>
             """;
@@ -161,7 +161,7 @@ public interface TeamMapper extends BaseMapper<Team> {
             <script>
             SELECT g.id,g.school_id,g.team_id,g.skill_tag_id,s.name tag_name,g.count,g.filled,g.reserved,g.note
             FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id AND s.school_id=g.school_id
-            WHERE g.school_id=#{schoolId} AND g.team_id=#{teamId} AND g.filled &lt; g.count
+            WHERE g.school_id=#{schoolId} AND g.team_id=#{teamId} AND g.filled+g.reserved &lt; g.count
             <if test="tagIds != null and tagIds.size() &gt; 0">
                 AND g.skill_tag_id IN <foreach collection="tagIds" item="tagId" open="(" separator="," close=")">#{tagId}</foreach>
             </if>
@@ -205,7 +205,7 @@ public interface TeamMapper extends BaseMapper<Team> {
     @Select("""
             SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.gap_id,a.availability,a.portfolio_url,a.confirm_deadline,a.close_reason,a.created_at
             FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id
-            WHERE a.school_id=#{schoolId} AND a.team_id=#{teamId} AND a.status=#{status}
+            WHERE a.school_id=#{schoolId} AND a.team_id=#{teamId} AND (a.status=#{status} OR a.status='invited')
             ORDER BY a.created_at,a.id
             """)
     List<Application> applications(@Param("schoolId") Long schoolId, @Param("teamId") Long teamId,
@@ -240,17 +240,17 @@ public interface TeamMapper extends BaseMapper<Team> {
             <script>
             SELECT t.id team_id, t.name team_name, c.name competition_name,
                    (SELECT COUNT(*) FROM team_gap g2 JOIN skill_tag s3 ON s3.id=g2.skill_tag_id
-                     WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled &lt; g2.count
+                     WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled+g2.reserved &lt; g2.count
                        AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s3.name))) matches,
                    (SELECT GROUP_CONCAT(s4.name) FROM team_gap g3 JOIN skill_tag s4 ON s4.id=g3.skill_tag_id
-                     WHERE g3.school_id=t.school_id AND g3.team_id=t.id AND g3.filled &lt; g3.count) missing_tags
+                     WHERE g3.school_id=t.school_id AND g3.team_id=t.id AND g3.filled+g3.reserved &lt; g3.count) missing_tags
             FROM team t
             JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id
             JOIN team_profile p ON p.school_id=t.school_id AND p.user_id=#{userId}
             WHERE t.school_id=#{schoolId} AND t.status='recruiting' AND t.hidden=FALSE
               AND c.name = p.target_event
               AND EXISTS (SELECT 1 FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id
-                          WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled &lt; g.count
+                          WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled+g.reserved &lt; g.count
                             AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s.name)))
             ORDER BY matches DESC, t.created_at DESC LIMIT #{limit}
             </script>

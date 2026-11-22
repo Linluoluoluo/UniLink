@@ -33,7 +33,6 @@ class TreeholeServiceTest {
         now = LocalDateTime.now(clock);
         service = new TreeholeService(mapper, schools, clock, new Random(42));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"workflows",mock(com.unilink.server.service.activity.ActivityService.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service,"workflows",mock(com.unilink.server.service.activity.ActivityService.class));
         UserContext.set(2L, 1L, "user", "approved");
         post = new Post(); post.setId(10L); post.setSchoolId(1L); post.setAuthorId(2L);
         post.setType("treehole"); post.setTitle(""); post.setHidden(false);

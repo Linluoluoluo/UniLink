@@ -1,5 +1,6 @@
-<template><view class="fields"><text class="ul-label">合作投入与招募期限</text><input v-model="hours" class="ul-input" type="number" placeholder="每周预计投入小时，选填"><input v-model="weeks" class="ul-input" type="number" placeholder="预计持续周数，选填"><input v-model="deadline" class="ul-input" placeholder="招募截止 YYYY-MM-DDTHH:mm，选填"></view></template>
+<template><view class="fields"><text class="ul-label">合作投入与招募期限</text><input v-model="hours" class="ul-input" type="number" placeholder="每周预计投入小时，选填"><input v-model="weeks" class="ul-input" type="number" placeholder="预计持续周数，选填"><BusinessDateTime v-model="deadline" /></view></template>
 <script setup lang="ts">
+import BusinessDateTime from '@/components/BusinessDateTime.vue'
 import { computed } from 'vue'
 const props = defineProps<{ modelValue: { weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string } }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: { weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string }): void }>()

@@ -11,7 +11,7 @@ public enum ChatErrorCode implements BizError {
     INCOMING_PENDING(30205, "对方已向你发起申请，请在收到的申请中处理"),
     REQUEST_CLOSED(30206, "好友申请不存在或已处理"),
     BLOCKED(30207, "已被拉黑，无法发送消息"),
-    RATE_LIMIT(30208, "对方回复前，24 小时内仅能发送一条"),
+    RATE_LIMIT(30208, "咨询待回应或已拒绝，暂时不能继续发送"),
     CONVERSATION_NOT_FOUND(30209, "会话不存在"),
     NOT_FRIEND(30210, "你们还不是好友"),
     NOT_BLOCKED(30211, "对方不在黑名单中"),

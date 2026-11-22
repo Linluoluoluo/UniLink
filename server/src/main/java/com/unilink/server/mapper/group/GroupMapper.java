@@ -18,6 +18,11 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface GroupMapper {
+    @Select("SELECT * FROM chat_group WHERE school_id=#{s} AND source_team_id=#{team} AND status!='disbanded'")
+    GroupRow byTeam(@Param("s")long s,@Param("team")long team);
+    @Update("UPDATE chat_group SET source_team_id=#{team} WHERE school_id=#{s} AND id=#{id}")
+    void sourceTeam(@Param("s")long s,@Param("id")long id,@Param("team")long team);
+
 
     @Select("""
             SELECT id, school_id, nickname, auth_status
@@ -27,13 +32,13 @@ public interface GroupMapper {
 
     @Select("""
             SELECT id, title, hidden FROM post
-            WHERE school_id=#{schoolId} AND id=#{id} AND type='buddy'
+            WHERE school_id=#{schoolId} AND id=#{id} AND type IN ('buddy','reunion')
             """)
     BuddyPost buddy(@Param("schoolId") Long schoolId, @Param("id") Long id);
 
     @Select("""
             SELECT user_id FROM post_member
-            WHERE school_id=#{schoolId} AND post_id=#{postId}
+            WHERE school_id=#{schoolId} AND post_id=#{postId} AND state='joined'
             ORDER BY created_at, id
             """)
     List<Long> buddyMembers(@Param("schoolId") Long schoolId, @Param("postId") Long postId);

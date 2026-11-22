@@ -21,7 +21,8 @@ public final class GroupDtos {
     public record AddReq(@NotNull @Size(min = 1, max = 49) List<@NotNull @Positive Long> userIds) {
     }
 
-    public record SendReq(@NotBlank @Size(max = 500) String content) {
+    public record SendReq(@NotBlank @Size(max = 500) String content,@Size(max=80) String clientId) {
+        public SendReq(String content){this(content,null);}
     }
 
     public record PageVO<T>(List<T> items, long total, int page, int pageSize) {

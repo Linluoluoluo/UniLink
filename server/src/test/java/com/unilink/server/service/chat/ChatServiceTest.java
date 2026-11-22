@@ -270,7 +270,7 @@ class ChatServiceTest {
         SendLimitVO limit = new SendLimitVO(false, 90, false);
         var body = new ChatExceptionAdvice().handle(new ChatRateLimitException(limit));
         assertEquals(ChatErrorCode.RATE_LIMIT.getCode(), body.getCode());
-        assertEquals("对方回复前，24 小时内仅能发送一条", body.getMsg());
+        assertEquals("咨询待回应或已拒绝，暂时不能继续发送", body.getMsg());
         assertEquals(90, body.getData().retryAfterSeconds());
     }
 

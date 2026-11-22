@@ -1,4 +1,4 @@
-<template><view class="ul-page"><ConsultationCard :conversation-id="id" :me-id="me" /><button class="ul-primary" @click="open">打开咨询消息</button></view></template>
+<template><view class="ul-page"><ConsultationCard v-if="id" :conversation-id="id" :me-id="me" /><button class="ul-primary" @click="open">打开咨询消息</button></view></template>
 <script setup lang="ts">
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'

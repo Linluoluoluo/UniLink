@@ -64,7 +64,7 @@
               <text v-for="skill in application.skillTags" :key="skill" class="ul-tag">{{ skill }}</text>
             </view>
             <text v-if="application.statement" class="application-statement">“{{ application.statement }}”</text>
-            <view class="decision-row">
+            <text>意向岗位：{{ team.gaps.find(g => g.id === application.gapId)?.tagName }} · {{ application.availability }}</text><text v-if="application.portfolioUrl">作品：{{ application.portfolioUrl }}</text><button v-if="application.status === 'invited'" class="ul-secondary" @click="viewInvitation(application.id)">查看或撤回邀请</button><view v-else class="decision-row">
               <button class="ul-secondary decide-btn" :disabled="deciding" @click="decide(application, 'reject')">暂不通过</button>
               <button class="ul-primary decide-btn" :disabled="deciding" @click="decide(application, 'accept')">发送岗位邀请</button>
             </view>
@@ -72,7 +72,7 @@
         </view>
       </view>
 
-      <button class="ul-secondary" @click="myInvites">查看岗位邀请与待办</button><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button>
+      <button v-if="team.joined" class="ul-secondary" @click="openTeamGroup">进入队伍群聊</button><button class="ul-secondary" @click="myInvites">查看岗位邀请与待办</button><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button>
       <view class="action-panel">
         <button v-if="team.owner" class="ul-secondary action-btn" :disabled="refreshing" @click="load">{{ refreshing ? '刷新中…' : '↻ 刷新队伍' }}</button>
         <template v-else-if="student && !team.owner && team.status === 'recruiting'">
@@ -128,6 +128,8 @@ const gapIndex = ref(0), availability = ref(''), portfolio = ref('')
 const applying = ref(false)
 const student = ref(false)
 let teamId = ''
+function viewInvitation(id: string) { uni.navigateTo({ url: `/pages/team/invitation?id=${id}` }) }
+async function openTeamGroup() { try { const g = await request<{ id: string }>({ url: `/groups/from-team/${teamId}`, method: 'POST' }); uni.navigateTo({ url: `/pages/group/room?id=${g.id}` }) } catch (e) { console.error(e) } }
 function myInvites() { uni.navigateTo({ url: '/pages/activity/list' }) }
 function cancelTeam() { uni.showModal({ title: '取消队伍', content: '将关闭招募与未确认邀请，是否继续？', success: r => { if (r.confirm) request({ url: `/team/teams/${teamId}/cancel`, method: 'POST', data: { reason: '队长取消' } }).then(load).catch(e => console.error(e)) } }) }
 

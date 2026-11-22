@@ -117,6 +117,6 @@ public interface BuddyMapper extends BaseMapper<Post> {
     @Update("UPDATE unilink_user SET exempt_used=FALSE,exempt_month=#{month},updated_at=#{now} WHERE school_id=#{schoolId} AND (exempt_month IS NULL OR exempt_month!=#{month})")
     int resetMonth(@Param("schoolId") Long schoolId, @Param("month") String month, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE punctuality_record r JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id SET r.result='abandoned',r.updated_at=#{now} WHERE r.school_id=#{schoolId} AND r.result='pending' AND COALESCE(p.activity_end_time,p.activity_time) <= #{deadline}")
+    @Update("UPDATE punctuality_record r JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id SET r.result='abandoned',r.updated_at=#{now} WHERE r.school_id=#{schoolId} AND r.result='pending' AND NOT EXISTS(SELECT 1 FROM attendance_report ar WHERE ar.school_id=r.school_id AND ar.post_id=r.post_id AND ar.target_id=r.user_id AND ar.state IN ('pending','disputed')) AND COALESCE(p.activity_end_time,p.activity_time) <= #{deadline}")
     int abandon(@Param("schoolId") Long schoolId, @Param("deadline") LocalDateTime deadline, @Param("now") LocalDateTime now);
 }

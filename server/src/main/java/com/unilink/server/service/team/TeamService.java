@@ -337,30 +337,6 @@ public class TeamService {
         return toApplicationVO(Objects.requireNonNull(mapper.application(schoolId, id, applicantId)));
     }
 
-    /** 优先补与申请技能匹配的缺口，无匹配则补任意缺口；返回补上的缺口 id。 */
-    private Long fillSlot(long schoolId, long teamId, List<Long> tagIds, LocalDateTime time) {
-        Gap gap = tagIds.isEmpty() ? null : mapper.lockNextGap(schoolId, teamId, tagIds);
-        if (gap == null) {
-            gap = mapper.lockNextGap(schoolId, teamId, null);
-        }
-        if (gap == null) {
-            return null;
-        }
-        mapper.fillGap(schoolId, gap.getId(), time);
-        return gap.getId();
-    }
-
-    private List<Long> tagIdsOf(long schoolId, String tagsJson) {
-        List<String> names = fromJson(tagsJson);
-        if (names.isEmpty()) {
-            return List.of();
-        }
-        return mapper.skillTags(schoolId).stream()
-                .filter(t -> names.contains(t.getName()))
-                .map(SkillTag::getId)
-                .toList();
-    }
-
     /** 队长视角：待审批申请列表（以技能卡片展示）。 */
     public List<ApplicationVO> applications(Long id) {
         long schoolId = schoolId();

@@ -9,8 +9,8 @@
       <view class="ul-panel join-panel">
         <text class="ul-eyebrow">YOUR NEXT LITTLE PLAN</text><view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><text class="ul-help">人数包含发起人</text><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
-        <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || ended || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : ended ? '活动已结束' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
-        <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || ended" @click="leave">{{ busy ? '处理中…' : ended ? '活动已结束' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
+        <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
+        <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '当前不可加入' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
         <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">先咨询</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
       </view>
       <view class="ul-panel members-panel">
@@ -49,6 +49,7 @@ const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true)
 const naming = ref(false)
 const groupName = ref('')
 const clockNow = ref(Date.now())
+const unavailable = computed(() => !post.value || post.value.status === 'cancelled' || clockNow.value >= new Date(`${post.value.activityTime}+08:00`).getTime())
 const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.endTime || post.value.activityTime}+08:00`).getTime() : true)
 const evaluationOpen = computed(() => post.value ? clockNow.value < new Date(`${post.value.confirmDeadline}+08:00`).getTime() : false)
 const organizerId = computed(() => post.value?.members.find(member => member.organizer)?.userId ?? '')
