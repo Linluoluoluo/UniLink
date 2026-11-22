@@ -22,6 +22,7 @@ public class AdminService {
     private final VerificationRecordMapper verificationRecordMapper;
     private final UserMapper userMapper;
     private final SchoolMapper schoolMapper;
+    @org.springframework.beans.factory.annotation.Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     public AdminService(VerificationRecordMapper verificationRecordMapper, UserMapper userMapper,
             SchoolMapper schoolMapper) {
@@ -51,6 +52,7 @@ public class AdminService {
         if (user == null) {
             throw new BizException(AuthErrorCode.USER_NOT_FOUND);
         }
+        String previousStatus=record.getStatus();
         record.setReviewerId(reviewerId);
         if (Boolean.TRUE.equals(req.getApproved())) {
             if (req.getSchoolId() == null) {
@@ -70,6 +72,7 @@ public class AdminService {
         }
         userMapper.updateById(user);
         verificationRecordMapper.updateById(record);
+        workflows.audit(user.getSchoolId()==null?0L:user.getSchoolId(),"verification",recordId,Boolean.TRUE.equals(req.getApproved())?"人工审核通过":"人工审核拒绝",previousStatus,record.getStatus());
         return toVO(record);
     }
 

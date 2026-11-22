@@ -54,8 +54,10 @@ public class AuthService {
     @Value("${auth.code-retry-seconds:60}")
     private long codeRetrySeconds;
 
-    @Value("${auth.dev-return-code:true}")
+    @Value("${auth.dev-return-code:false}")
     private boolean devReturnCode;
+
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.core.env.Environment environment;
 
     @Value("${APP_MAIL_FROM:${spring.mail.username:}}")
     private String mailFrom;
@@ -119,6 +121,7 @@ public class AuthService {
         entity.setCode(code);
         entity.setUsed(0);
         entity.setExpiresAt(LocalDateTime.now(TimeZones.SHANGHAI).plusSeconds(codeTtlSeconds));
+        if(devReturnCode && java.util.Arrays.stream(environment.getActiveProfiles()).noneMatch(p -> java.util.Set.of("local","dev","test").contains(p))) throw new BizException(ErrorCode.BAD_REQUEST,"验证码回显仅限显式开发环境");
         verificationCodeMapper.insert(entity);
         if (devReturnCode) {
             return code;
