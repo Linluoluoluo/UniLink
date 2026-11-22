@@ -166,7 +166,7 @@ class AuthServiceTest {
     void sendCodeWithoutSmtpFailsInsteadOfClaimingDelivery() {
         ReflectionTestUtils.setField(authService, "devReturnCode", false);
         when(userMapper.selectCount(any())).thenReturn(0L);
-        assertThrows(IllegalStateException.class, () -> authService.sendCode("a@b.com", "register"));
+        assertThrows(BizException.class, () -> authService.sendCode("a@b.com", "register"));
     }
 
     @Test

@@ -127,19 +127,23 @@ public class AuthService {
             return code;
         }
         if (mailFrom == null || mailFrom.isBlank()) {
-            throw new IllegalStateException("发件地址未配置，无法发送验证码");
+            throw new BizException(ErrorCode.BAD_REQUEST,"邮件服务未配置，请联系管理员或使用学生证认证");
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(mailFrom);
         message.setTo(email);
         message.setSubject("UniLink 验证码");
         message.setText("您的 UniLink 验证码是 " + code + "，有效期 " + (codeTtlSeconds / 60) + " 分钟。请勿转发给他人。");
+        try {
         if (!demoMailboxService.sendIfAssigned(email, message)) {
             JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
             if (mailSender == null) {
-                throw new IllegalStateException("SMTP 未配置，无法发送验证码");
+                throw new BizException(ErrorCode.BAD_REQUEST,"邮件服务暂不可用，请稍后重试或使用学生证认证");
             }
             mailSender.send(message);
+        }
+        } catch (org.springframework.mail.MailException exception) {
+            throw new BizException(ErrorCode.BAD_REQUEST,"验证码邮件发送失败，请稍后重试或使用学生证认证");
         }
         return null;
     }
