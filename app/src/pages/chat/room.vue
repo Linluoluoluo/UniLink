@@ -12,9 +12,10 @@
         <button v-else class="ul-secondary ul-danger" :disabled="busy" @click="block">拉黑</button>
       </view>
     </view>
+    <ConsultationCard v-if="detail" :conversation-id="detail.id" :activity-id="activityId" :me-id="meId" @updated="refresh" />
     <view v-if="detail && detail.topics.length" class="ul-panel ice">
       <text class="ul-section-title">破冰卡</text>
-      <text class="ul-muted">点一句发给对方。发出第一条消息后，破冰卡会收起。</text>
+      <text class="ul-muted">点一句填入输入框，按需编辑后发送。</text>
       <button v-for="topic in detail.topics" :key="topic" class="ul-chip" :disabled="!canSend || sending" @click="sendTopic(topic)">{{ topic }}</button>
     </view>
     <scroll-view scroll-y class="thread" :scroll-into-view="anchor">
@@ -28,7 +29,7 @@
     </scroll-view>
     <view class="composer">
       <text v-if="blockHint" class="limit">{{ blockHint }}</text>
-      <text v-else-if="detail && !detail.sendLimit.allowed" class="limit">对方回复前，24 小时内仅能发送一条，还需 {{ waitText(detail.sendLimit.retryAfterSeconds) }}</text>
+      <text v-else-if="detail && !detail.sendLimit.allowed" class="limit">等待接受或回复，或咨询已拒绝；暂时不能发送</text>
       <view class="composer-row">
         <input v-model="draft" class="ul-input" :disabled="!canSend" placeholder="说点什么" confirm-type="send" @confirm="sendDraft">
         <button class="ul-primary" :disabled="!canSend || sending" @click="sendDraft">发送</button>
@@ -38,11 +39,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import ConsultationCard from '@/components/ConsultationCard.vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import {
   blockUser, chatSocketUrl, compareMessageId, deleteFriend, getConversation, listMessages, openConversation,
-  requestFriend, sendIcebreaker, sendMessage, unblockUser, waitText,
+  requestFriend, sendMessage, unblockUser,
   type ChatMessage, type ConversationDetail, type SendLimit, type SendResult,
 } from '@/api/chat'
 import { ensureCampus } from '../buddy/guard'
@@ -76,7 +78,7 @@ const relation = computed(() => {
   if (!detail.value) return ''
   if (blockHint.value) return blockHint.value
   if (detail.value.friend) return '好友 · 发消息不受限制'
-  return '非好友 · 对方回复前 24 小时内只能发一条'
+  return '咨询接受或回复后开放正常会话'
 })
 
 let peerId = ''
@@ -85,6 +87,8 @@ let alive = false
 let socketOpen = false
 let socket: ChatSocket | null = null
 let pendingText = ''
+let pendingKey = '', pendingContent = ''
+const activityId = ref('')
 let pollTimer: ReturnType<typeof setInterval> | undefined
 let tickTimer: ReturnType<typeof setInterval> | undefined
 
@@ -98,6 +102,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 onLoad((options) => {
   peerId = String(options?.peerId ?? '')
+  activityId.value = String(options?.activityId ?? '')
   conversationId = String(options?.conversationId ?? '')
 })
 
@@ -127,6 +132,10 @@ async function refresh() {
       detail.value = await getConversation(conversationId)
     }
     if (!detail.value) return
+    if (!draft.value) {
+      const saved: unknown = uni.getStorageSync(`unilink_draft_${meId.value}_${detail.value.id}`)
+      if (isRecord(saved) && typeof saved.content === 'string') { draft.value = saved.content; pendingContent = saved.content; pendingKey = typeof saved.key === 'string' ? saved.key : '' }
+    }
     const page = await listMessages(detail.value.id, {})
     messages.value = page.items
     hasMore.value = page.hasMore
@@ -162,14 +171,12 @@ async function sendDraft() {
   sending.value = true
   const current = detail.value.id
   try {
-    if (socketOpen && socket) {
-      pendingText = content
-      socket.send({ data: JSON.stringify({ type: 'send', conversationId: current, content }) })
-      draft.value = ''
-    } else {
-      apply(await sendMessage(current, content))
-      draft.value = ''
-    }
+    if (!pendingKey || pendingContent !== content) { pendingKey = `ul_${Date.now()}_${Math.random().toString(36).slice(2)}`; pendingContent = content }
+    uni.setStorageSync(`unilink_draft_${meId.value}_${current}`, { content, key: pendingKey })
+    apply(await sendMessage(current, content, pendingKey))
+    draft.value = ''; pendingKey = ''; pendingContent = ''
+    uni.removeStorageSync(`unilink_draft_${meId.value}_${current}`)
+
   } catch (error) {
     console.error(error)
     detail.value = await getConversation(current)
@@ -178,18 +185,8 @@ async function sendDraft() {
   }
 }
 
-async function sendTopic(topic: string) {
-  if (!detail.value || !canSend.value || sending.value) return
-  sending.value = true
-  try {
-    apply(await sendIcebreaker(detail.value.id, topic))
-  } catch (error) {
-    console.error(error)
-    detail.value = await getConversation(detail.value.id)
-  } finally {
-    sending.value = false
-  }
-}
+function sendTopic(topic: string) { draft.value = topic }
+watch(draft, value => { if (conversationId) uni.setStorageSync(`unilink_draft_${meId.value}_${conversationId}`, { content: value, key: pendingKey }) })
 
 async function addFriend() {
   if (!detail.value) return

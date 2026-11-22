@@ -1,4 +1,5 @@
 package com.unilink.server.service.chat;
+import static org.mockito.ArgumentMatchers.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,6 +69,17 @@ class ChatServiceTest {
         when(schools.selectById(1L)).thenReturn(school);
         when(schools.selectById(2L)).thenReturn(school);
         service = new ChatService(mapper, schools, new ObjectMapper(), notifier, clock);
+        var flowMapper=mock(com.unilink.server.mapper.chat.ChatFlowMapper.class);
+        java.util.Map<Long,com.unilink.server.entity.chat.ConversationGate> gates=new java.util.HashMap<>();
+        when(flowMapper.gate(anyLong(),anyLong())).thenAnswer(inv -> gates.computeIfAbsent(inv.getArgument(1),id -> {
+            var c=mapper.findById(inv.getArgument(0),id);var g=new com.unilink.server.entity.chat.ConversationGate();
+            g.setId(id);g.setUserLow(c.getUserLow());g.setUserHigh(c.getUserHigh());g.setRequestState("new");return g;
+        }));
+        org.mockito.Mockito.doAnswer(inv -> {var g=gates.get((Long)inv.getArgument(1));g.setRequestState(inv.getArgument(2));if(g.getInitiatorId()==null)g.setInitiatorId(inv.getArgument(3));return null;}).when(flowMapper).state(anyLong(),anyLong(),anyString(),anyLong());
+        var flow=new ChatFlowService(flowMapper,mapper,mock(com.unilink.server.service.activity.ActivityService.class),mock(com.unilink.server.mapper.activity.ActivityMapper.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"flow",flow);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"delivery",flowMapper);
+
         mapper.add(user(1L, 1L, "甲", "计算机学院", "树人书院", "软件工程"));
         mapper.add(user(2L, 1L, "乙", "计算机学院", "树人书院", "软件工程"));
         mapper.add(user(3L, 1L, "丙", "文学院", null, null));
@@ -81,34 +93,17 @@ class ChatServiceTest {
     }
 
     @Test
-    void nonFriendSecondMessageIsBlockedUntilReplyOrTwentyFourHours() {
-        ConversationDetailVO opened = service.open(2L);
-        service.send(Long.valueOf(opened.id()), "第一条");
-        ChatRateLimitException limited = assertThrows(ChatRateLimitException.class,
-                () -> service.send(Long.valueOf(opened.id()), "第二条"));
-        assertEquals(ChatErrorCode.RATE_LIMIT.getCode(), limited.code());
-        assertEquals(86400, limited.limit().retryAfterSeconds());
-        assertFalse(limited.limit().allowed());
-
-        as(2L);
-        service.send(Long.valueOf(opened.id()), "收到");
-        as(1L);
-        service.send(Long.valueOf(opened.id()), "再发一条");
-        assertThrows(ChatRateLimitException.class, () -> service.send(Long.valueOf(opened.id()), "还想再发"));
-
-        clock.advance(Duration.ofHours(24));
-        SendResultVO again = service.send(Long.valueOf(opened.id()), "满 24 小时");
-        assertEquals("满 24 小时", again.message().content());
+    void pendingConsultationNeverReopensJustBecauseTimePassed() {
+        var c=service.open(2L);long id=Long.parseLong(c.id());service.send(id,"首次咨询");
+        assertThrows(ChatRateLimitException.class,()->service.send(id,"重复"));clock.advance(Duration.ofHours(48));
+        assertThrows(ChatRateLimitException.class,()->service.send(id,"过期仍不可重复"));as(2L);service.send(id,"回复");
+        as(1L);service.send(id,"继续");service.send(id,"正常会话");
     }
 
     @Test
-    void oneSecondBeforeWindowStillReportsRemainingSecond() {
-        ConversationDetailVO opened = service.open(2L);
-        service.send(Long.valueOf(opened.id()), "第一条");
-        clock.advance(Duration.ofHours(24).minusSeconds(1));
-        ChatRateLimitException limited = assertThrows(ChatRateLimitException.class,
-                () -> service.send(Long.valueOf(opened.id()), "还差一秒"));
-        assertEquals(1, limited.limit().retryAfterSeconds());
+    void waitingConsultationHasNoMisleadingCountdown() {
+        var c=service.open(2L);long id=Long.parseLong(c.id());service.send(id,"首次咨询");
+        assertFalse(service.detail(id).sendLimit().allowed());assertEquals(0,service.detail(id).sendLimit().retryAfterSeconds());
     }
 
     @Test
@@ -128,7 +123,7 @@ class ChatServiceTest {
         assertEquals(0, service.listFriends(1, 20).total());
         as(1L);
         assertFalse(service.detail(Long.valueOf(opened.id())).friend());
-        assertThrows(ChatRateLimitException.class, () -> service.send(Long.valueOf(opened.id()), "删好友后立刻再发"));
+        assertEquals("已有会话继续交流", service.send(Long.valueOf(opened.id()), "已有会话继续交流").message().content());
     }
 
     @Test

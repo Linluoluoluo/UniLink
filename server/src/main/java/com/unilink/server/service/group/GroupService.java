@@ -41,6 +41,8 @@ public class GroupService {
     private final SchoolMapper schools;
     private final ChatNotifier notifier;
     private final Clock clock;
+    @Autowired private com.unilink.server.mapper.chat.ChatFlowMapper delivery;
+    @Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     @Autowired
     public GroupService(GroupMapper mapper, SchoolMapper schools, ChatNotifier notifier) {
@@ -207,7 +209,8 @@ public class GroupService {
         GroupMessageVO message = new GroupMessageVO(sid(messageId), sid(group.getId()), sid(me()),
                 self == null ? "我" : self.getNickname(), text, now);
         for (Long memberId : mapper.memberIds(schoolId, group.getId())) {
-            notifier.notifyUser(memberId, "group-message", message);
+            if(!Boolean.TRUE.equals(delivery.muted(schoolId,group.getId(),memberId))) notifier.notifyUser(memberId,"group-message",message);
+            if(memberId!=me()) workflows.notice(schoolId,memberId,"group-message",group.getId(),group.getName(),text);
         }
         return message;
     }

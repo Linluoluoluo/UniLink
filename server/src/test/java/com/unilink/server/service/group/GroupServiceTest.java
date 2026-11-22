@@ -54,6 +54,8 @@ class GroupServiceTest {
         school.setId(1L);
         when(schools.selectById(1L)).thenReturn(school);
         service = new GroupService(mapper, schools, mock(ChatNotifier.class), clock);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"workflows",mock(com.unilink.server.service.activity.ActivityService.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"delivery",mock(com.unilink.server.mapper.chat.ChatFlowMapper.class));
         lifecycle = new GroupLifecycle(mapper);
         for (int id = 1; id <= 51; id++) {
             mapper.add(user(id, id == 51 ? 1L : 1L, "成员" + id));

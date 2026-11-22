@@ -6,7 +6,7 @@
         <view class="owner-line"><text>{{ ownerName }}</text><text class="ul-tag">群主</text></view>
         <text class="ul-muted">{{ group.memberCount }}/{{ group.memberLimit }} 人 · {{ group.status === 'dormant' ? '休眠中，发言后回到列表' : '活跃' }}</text>
       </view>
-      <view class="actions">
+      <view class="actions"><button class="ul-secondary" @click="toggleMute">{{ muted ? '恢复群消息提醒' : '静音普通群消息' }}</button>
         <button v-if="group.owner" class="ul-secondary ul-danger" :disabled="busy" @click="disband">解散</button>
         <button v-else class="ul-secondary" :disabled="busy" @click="leave">退出</button>
       </view>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { request } from '@/utils/request'
 import { computed, nextTick, ref } from 'vue'
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import {
@@ -55,7 +56,8 @@ const meId = ref('')
 const anchor = ref('')
 const loading = ref(false)
 const sending = ref(false)
-const busy = ref(false)
+const busy = ref(false), muted = ref(false)
+async function toggleMute() { try { await request({ url: `/groups/${groupId}/mute`, method: 'PUT', data: { muted: !muted.value } }); muted.value = !muted.value } catch (e) { console.error(e) } }
 const ownerName = computed(() => group.value?.members.find(member => member.owner)?.nickname ?? '')
 let groupId = ''
 let alive = false
@@ -83,6 +85,7 @@ async function refresh() {
   loading.value = true
   try {
     group.value = await getGroup(groupId)
+    muted.value = await request<boolean>({ url: `/groups/${groupId}/mute` })
     const page = await listGroupMessages(groupId, {})
     messages.value = page.items
     const last = messages.value[messages.value.length - 1]

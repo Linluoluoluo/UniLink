@@ -11,7 +11,7 @@
         <text class="join-tip">{{ joinTip }}</text>
         <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || ended || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : ended ? '活动已结束' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
         <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || ended" @click="leave">{{ busy ? '处理中…' : ended ? '活动已结束' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
-        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
+        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">先咨询</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
       </view>
       <view class="ul-panel members-panel">
         <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
@@ -30,12 +30,14 @@
         </view>
       </view>
     </view>
+    <AttendanceActions v-if="post && post.joined && ended && post.status !== 'cancelled'" :post-id="post.id" :me-id="meId" :members="post.members" />
     <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import AttendanceActions from '@/components/AttendanceActions.vue'
 import ActivityActions from '@/components/ActivityActions.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
@@ -96,7 +98,7 @@ async function leave() {
   try { post.value = await leaveBuddy(id) } catch (error) { console.error(error); await load() }
   finally { busy.value = false }
 }
-function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}` }) }
+function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}${peerId === organizerId.value ? `&activityId=${id}` : ''}` }) }
 function openGroupName() { groupName.value = ''; naming.value = true }
 async function createGroup() {
   if (!id || groupBusy.value) return
@@ -109,14 +111,14 @@ async function createGroup() {
   finally { groupBusy.value = false }
 }
 function confirmAbsent(targetId: string) {
-  uni.showModal({ title: '确认缺席', content: '请根据实际到场情况标记。缺席判定生效后将自动结算。', success: result => { if (result.confirm) mark(targetId, 'absent') } })
+  uni.showModal({ title: '确认缺席', content: '请根据实际到场情况标记。报告后先核实，不直接计为缺席。', success: result => { if (result.confirm) mark(targetId, 'absent') } })
 }
 async function mark(targetId: string, result: 'attended' | 'absent') {
   if (busy.value) return
   busy.value = true
   try {
     const outcome = await markAttendance(id, targetId, result)
-    uni.showToast({ title: outcome.result === 'pending' ? '已记录，尚未满足缺席判定条件' : '已确认', icon: 'none' })
+    uni.showToast({ title: outcome.result === 'pending' ? '已报告，等待核实' : '已提交核实', icon: 'none' })
     await load()
   } catch (error) { console.error(error) }
   finally { busy.value = false }

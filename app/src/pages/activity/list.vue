@@ -25,14 +25,14 @@ import { ensureCampus } from '../buddy/guard'
 const activities = ref<ActivityItem[]>([]), notices = ref<ActivityNotice[]>([]), teams = ref<Team[]>([]), loading = ref(false), tab = ref('pending')
 const tabs = [{ key: 'pending', label: '待我处理' }, { key: 'upcoming', label: '即将开始' }, { key: 'history', label: '历史' }]
 const phaseLabel: Record<string, string> = { recruiting: '即将开始', ongoing: '进行中', ended: '已结束', cancelled: '已取消' }
-const taskKinds = ['change', 'transfer', 'invitation', 'report', 'consultation']
+const taskKinds = ['change', 'transfer', 'invitation', 'report', 'consultation', 'application']
 const pending = computed(() => notices.value.filter(n => n.state === 'pending' && taskKinds.includes(n.kind)))
 const other = computed(() => notices.value.filter(n => !taskKinds.includes(n.kind)))
 const filtered = computed(() => activities.value.filter(a => tab.value === 'upcoming' ? a.participation === 'joined' && ['recruiting', 'ongoing'].includes(a.phase) : a.participation !== 'joined' || ['ended', 'cancelled'].includes(a.phase)))
 async function load() { if (loading.value) return; loading.value = true; try { const user = await ensureCampus(); if (!user) return; [activities.value, notices.value] = await Promise.all([listActivities(), listNotices()]); teams.value = (await listTeams('joined', '', 1)).items } catch (e) { console.error(e) } finally { loading.value = false } }
 function openActivity(a: ActivityItem) { uni.navigateTo({ url: `/pages/${a.type === 'reunion' ? 'reunion' : 'buddy'}/detail?id=${a.id}` }) }
 function openTeam(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
-function openNotice(n: ActivityNotice) { const page = n.kind === 'change' || n.kind === 'transfer' ? 'activity/change' : n.kind === 'invitation' ? 'team/invitation' : n.kind === 'report' ? 'activity/report' : 'chat/consultation'; uni.navigateTo({ url: `/pages/${page}?id=${n.refId}` }) }
+function openNotice(n: ActivityNotice) { if (n.kind === 'application') { openTeam(n.refId); return } const page = n.kind === 'change' || n.kind === 'transfer' ? 'activity/change' : n.kind === 'invitation' ? 'team/invitation' : n.kind === 'report' ? 'activity/report' : 'chat/consultation'; uni.navigateTo({ url: `/pages/${page}?id=${n.refId}` }) }
 async function read(id: string) { try { await readNotice(id); await load() } catch (e) { console.error(e) } }
 onShow(load)
 </script><style scoped>@import '../buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:12px}</style>
