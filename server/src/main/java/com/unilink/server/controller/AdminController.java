@@ -3,8 +3,10 @@ package com.unilink.server.controller;
 import com.unilink.server.common.R;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.dto.ReviewReq;
+import com.unilink.server.dto.DemoMailboxAdminVO;
 import com.unilink.server.dto.VerificationVO;
 import com.unilink.server.service.AdminService;
+import com.unilink.server.service.DemoMailboxService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +22,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final DemoMailboxService demoMailboxService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, DemoMailboxService demoMailboxService) {
         this.adminService = adminService;
+        this.demoMailboxService = demoMailboxService;
+    }
+
+    @GetMapping("/demo-mailboxes")
+    public R<List<DemoMailboxAdminVO>> listDemoMailboxes() {
+        return R.ok(demoMailboxService.listAssignments());
     }
 
     @GetMapping("/verifications")

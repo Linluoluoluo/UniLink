@@ -6,7 +6,7 @@
       <text v-else class="welcome-desc">完成校园身份认证后即可使用全部功能</text>
     </view>
     <view class="cards">
-      <view class="card" :class="{ disabled: status === 'pending' }" @click="goEmailVerify">
+      <view v-if="!demoMode" class="card" :class="{ disabled: status === 'pending' }" @click="goEmailVerify">
         <text class="card-title">校园邮箱认证</text>
         <text class="card-desc">使用本校校园邮箱接收验证码，立即完成认证</text>
       </view>
@@ -26,6 +26,7 @@ import { useUserStore } from '@/stores/user'
 import { getToken } from '@/utils/request'
 
 const store = useUserStore()
+const demoMode = import.meta.env.VITE_DEMO_MAILPIT === 'true'
 const me = ref<AuthUser | null>(null)
 const status = computed(() => me.value?.authStatus ?? 'none')
 

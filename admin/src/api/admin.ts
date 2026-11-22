@@ -14,6 +14,16 @@ export interface VerificationRecord {
   createdAt: string
 }
 
+export interface DemoMailboxAssignment {
+  slot: number
+  email: string | null
+  nickname: string | null
+}
+
+export function listDemoMailboxes(): Promise<DemoMailboxAssignment[]> {
+  return request<DemoMailboxAssignment[]>({ url: '/admin/demo-mailboxes' })
+}
+
 export function listVerifications(status: string): Promise<VerificationRecord[]> {
   return request<VerificationRecord[]>({
     url: `/admin/verifications?status=${encodeURIComponent(status)}`,
