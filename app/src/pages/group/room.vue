@@ -147,9 +147,8 @@ function startPoll() {
   pollTimer = setInterval(async () => {
     if (!alive || socketOpen || !groupId) return
     const last = messages.value[messages.value.length - 1]
-    if (!last) return
     try {
-      const page = await listGroupMessages(groupId, { afterId: last.id })
+      const page = await listGroupMessages(groupId, last ? { afterId: last.id } : {})
       page.items.forEach(upsert)
     } catch (error) { console.error(error) }
   }, 3000)

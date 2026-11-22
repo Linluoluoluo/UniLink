@@ -9,4 +9,4 @@ const gate = ref<Gate | null>(null), labels: Record<string, string> = { new: 'é€
 async function load() { try { if (props.activityId) await request({ url: `/chat/consultations/${props.conversationId}/context`, method: 'POST', data: { postId: props.activityId } }); gate.value = await request<Gate>({ url: `/chat/consultations/${props.conversationId}` }) } catch (e) { console.error(e) } }
 async function respond(action: 'accept' | 'exit') { try { await request({ url: `/chat/consultations/${props.conversationId}/response`, method: 'POST', data: { action } }); await load(); emit('updated') } catch (e) { console.error(e) } }
 onMounted(load)
-</script><style scoped>.fields{display:flex;flex-direction:column;gap:10px}</style>
+</script><style scoped>@import '../pages/buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:10px}</style>

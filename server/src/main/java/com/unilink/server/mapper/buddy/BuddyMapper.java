@@ -8,6 +8,13 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface BuddyMapper extends BaseMapper<Post> {
+    @Insert("INSERT INTO workflow_audit(id,school_id,actor_id,kind,ref_id,reason,before_value,after_value,created_at) VALUES(#{id},#{s},#{user},'membership',#{post},'成员主动退出', 'joined','left',#{now})")
+    void recordExit(@Param("id")long id,@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE activity_response SET state='exited',updated_at=#{now} WHERE school_id=#{s} AND post_id=#{post} AND user_id=#{user} AND state='pending'")
+    void closeResponses(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE workflow_notice n JOIN activity_response r ON r.school_id=n.school_id AND r.change_id=n.ref_id AND r.user_id=n.user_id SET n.state='done',n.updated_at=#{now} WHERE r.school_id=#{s} AND r.post_id=#{post} AND r.user_id=#{user} AND n.kind IN ('change','transfer')")
+    void closeTasks(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+
     String FILTER = """
         FROM post p JOIN unilink_user u ON u.id=p.author_id AND u.school_id=p.school_id
         WHERE p.school_id=#{schoolId} AND p.type='buddy'

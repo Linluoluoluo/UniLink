@@ -7,4 +7,4 @@ const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10
 const date = computed(() => props.modelValue.slice(0, 10)), time = computed(() => props.modelValue.slice(11, 16))
 function pickDate(e: { detail: { value: string } }) { emit('update:modelValue', `${e.detail.value}T${time.value || '12:00'}:00`) }
 function pickTime(e: { detail: { value: string } }) { emit('update:modelValue', `${date.value || today()}T${e.detail.value}:00`) }
-</script><style scoped>.date-time{display:flex;align-items:center;gap:8px;flex-wrap:wrap}</style>
+</script><style scoped>@import '../pages/buddy/buddy-ui.css';.date-time{display:flex;align-items:center;gap:8px;flex-wrap:wrap}</style>

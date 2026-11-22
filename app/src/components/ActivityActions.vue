@@ -40,4 +40,4 @@ function change() { run(() => changeActivity(props.id, { startTime: start.value,
 function transfer() { const member = candidates.value[target.value]; if (member) run(() => transferActivity(props.id, member.userId, transferDeadline.value)) }
 function cancel() { if (!cancelReason.value.trim()) return uni.showToast({ title: '请填写取消原因', icon: 'none' }); uni.showModal({ title: '取消活动', content: '取消后会通知全部成员，是否继续？', success: r => { if (r.confirm) run(() => cancelActivity(props.id, cancelReason.value)) } }) }
 </script>
-<style scoped>.actions,.fields{display:flex;flex-direction:column;gap:12px}.fields{padding:12px 0}.actions button{margin:0}</style>
+<style scoped>@import '../pages/buddy/buddy-ui.css';.actions,.fields{display:flex;flex-direction:column;gap:12px}.fields{padding:12px 0}.actions button{margin:0}</style>

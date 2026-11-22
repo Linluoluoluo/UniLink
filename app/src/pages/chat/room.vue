@@ -12,7 +12,7 @@
         <button v-else class="ul-secondary ul-danger" :disabled="busy" @click="block">拉黑</button>
       </view>
     </view>
-    <ConsultationCard v-if="detail" :conversation-id="detail.id" :activity-id="activityId" :me-id="meId" @updated="refresh" />
+    <ConsultationCard v-if="detail" :key="`${detail.id}-${detail.sendLimit.allowed}`" :conversation-id="detail.id" :activity-id="activityId" :me-id="meId" @updated="refresh" />
     <view v-if="detail && detail.topics.length" class="ul-panel ice">
       <text class="ul-section-title">破冰卡</text>
       <text class="ul-muted">点一句填入输入框，按需编辑后发送。</text>
@@ -269,9 +269,8 @@ function startPoll() {
   pollTimer = setInterval(async () => {
     if (!alive || socketOpen || !detail.value) return
     const last = messages.value[messages.value.length - 1]
-    if (!last) return
     try {
-      const page = await listMessages(detail.value.id, { afterId: last.id })
+      const page = await listMessages(detail.value.id, last ? { afterId: last.id } : {})
       page.items.forEach(upsert)
     } catch (error) { console.error(error) }
   }, 3000)
@@ -298,14 +297,10 @@ function startTick() {
   tickTimer = setInterval(async () => {
     const current = detail.value
     if (!current || current.sendLimit.allowed || blockHint.value) return
-    const next = current.sendLimit.retryAfterSeconds - 1
-    if (next > 0) {
-      detail.value = { ...current, sendLimit: { ...current.sendLimit, retryAfterSeconds: next } }
-      return
-    }
     try { detail.value = await getConversation(current.id) } catch (error) { console.error(error) }
-  }, 1000)
+  }, 5000)
 }
+
 function stopTick() { if (tickTimer) clearInterval(tickTimer); tickTimer = undefined }
 function teardown() {
   alive = false

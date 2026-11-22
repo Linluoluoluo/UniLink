@@ -140,6 +140,7 @@ public class BuddyService {
         open(post);
         if (post.getAuthorId().equals(userId)) { throw new BizException(30303, "发起人不能退出自己发起的搭子局"); }
         if (mapper.removeMember(schoolId,id,userId) > 0) {
+            mapper.recordExit(IdWorker.getId(),schoolId,id,userId,now());mapper.closeResponses(schoolId,id,userId,now());mapper.closeTasks(schoolId,id,userId,now());
             post.setJoinedCount(post.getJoinedCount()-1); post.setStatus("recruiting");
             mapper.membership(schoolId,id,post.getJoinedCount(),post.getStatus(),now());
         }

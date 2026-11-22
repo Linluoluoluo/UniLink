@@ -121,6 +121,7 @@ public class ReunionService {
         open(post);
         if (post.getAuthorId().equals(userId)) { throw new BizException(MapErrorCode.ORGANIZER_CANNOT_LEAVE); }
         if (mapper.removeMember(schoolId, id, userId) > 0) {
+            mapper.recordExit(IdWorker.getId(),schoolId,id,userId,now());mapper.closeResponses(schoolId,id,userId,now());mapper.closeTasks(schoolId,id,userId,now());
             post.setJoinedCount(post.getJoinedCount() - 1); post.setStatus("recruiting");
             mapper.membership(schoolId, id, post.getJoinedCount(), post.getStatus(), now());
         }

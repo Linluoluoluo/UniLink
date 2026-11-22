@@ -7,4 +7,4 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: { weeklyHours?: number; d
 const hours = computed({ get: () => props.modelValue.weeklyHours ? String(props.modelValue.weeklyHours) : '', set: v => emit('update:modelValue', { ...props.modelValue, weeklyHours: v ? Number(v) : undefined }) })
 const weeks = computed({ get: () => props.modelValue.durationWeeks ? String(props.modelValue.durationWeeks) : '', set: v => emit('update:modelValue', { ...props.modelValue, durationWeeks: v ? Number(v) : undefined }) })
 const deadline = computed({ get: () => props.modelValue.recruitDeadline || '', set: v => emit('update:modelValue', { ...props.modelValue, recruitDeadline: v || undefined }) })
-</script><style scoped>.fields{display:flex;flex-direction:column;gap:10px}</style>
+</script><style scoped>@import '../pages/buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:10px}</style>

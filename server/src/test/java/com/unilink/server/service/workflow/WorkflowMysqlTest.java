@@ -109,4 +109,12 @@ class WorkflowMysqlTest {
   try(Connection c=DriverManager.getConnection(adminUrl,username,password);Statement statement=c.createStatement()){statement.executeUpdate("DROP DATABASE "+restore);}
  }
 
+ @Test void voluntaryExitRetainsHistoryAndClosesChangeTask(){
+  long id=post(3);join(id,3002);as(3001);activities.change(id,new ChangeReq(ActivityService.now().plusHours(3),ActivityService.now().plusHours(5),"室内馆",ActivityService.now().plusMinutes(30),"下雨"));
+  as(3002);buddy.leave(id);assertEquals(1,count("SELECT COUNT(*) FROM post_member WHERE post_id=? AND user_id=3002 AND state='left'",id));
+  assertEquals(0,count("SELECT COUNT(*) FROM workflow_notice WHERE user_id=3002 AND kind='change' AND state='pending'"));
+  buddy.join(id);assertEquals(1,count("SELECT COUNT(*) FROM post_member WHERE post_id=? AND user_id=3002",id));
+  assertEquals(1,count("SELECT COUNT(*) FROM workflow_audit WHERE kind='membership' AND actor_id=3002 AND ref_id=?",id));
+ }
+
 }

@@ -10,4 +10,4 @@ async function load() { try { records.value = (await request<Report[]>({ url: '/
 async function submit() { const m = props.members[index.value]; if (!m || busy.value || !explanation.value.trim()) return; busy.value = true; try { await request({ url: `/activities/${props.postId}/${m.userId === props.meId ? 'appeals' : 'reports'}`, method: 'POST', data: { targetId: m.userId, result: resultIndex.value ? 'absent' : 'attended', explanation: explanation.value.trim(), evidenceUrl: evidence.value.trim() } }); explanation.value = ''; evidence.value = ''; await load(); uni.showToast({ title: '已提交核实', icon: 'none' }) } catch (e) { console.error(e) } finally { busy.value = false } }
 function open(id: string) { uni.navigateTo({ url: `/pages/activity/report?id=${id}` }) }
 onMounted(load)
-</script><style scoped>.fields{display:flex;flex-direction:column;gap:14px}</style>
+</script><style scoped>@import '../pages/buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:14px}</style>

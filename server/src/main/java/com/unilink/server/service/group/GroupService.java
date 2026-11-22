@@ -101,6 +101,9 @@ public class GroupService {
         return persist(schoolId, buddyGroupName(requestedName, post.getTitle()), postId, buddyMembers);
     }
 
+    @Transactional public void mute(Long id,boolean muted) {long s=school();requireMember(s,id);delivery.mute(s,id,me(),muted);}
+    public boolean muted(Long id){long s=school();requireMember(s,id);return Boolean.TRUE.equals(delivery.muted(s,id,me()));}
+
     @Transactional
     public GroupDetailVO createFromTeam(Long teamId) {
         long s=school();var team=teams.lockTeam(s,teamId);

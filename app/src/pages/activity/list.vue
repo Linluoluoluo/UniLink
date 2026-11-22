@@ -1,5 +1,5 @@
 <template>
-  <view class="ul-page">
+  <view class="page ul-page">
     <text class="ul-title">我的活动</text><text class="ul-help">重要变化及时处理，其他消息集中查看。</text>
     <view class="ul-row"><button v-for="t in tabs" :key="t.key" class="ul-secondary" @click="tab = t.key">{{ t.label }}</button></view>
     <template v-if="tab === 'pending'">
