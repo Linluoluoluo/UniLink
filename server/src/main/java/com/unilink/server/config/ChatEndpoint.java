@@ -89,7 +89,7 @@ public class ChatEndpoint {
                 return;
             }
             chatService.bindSocketUser(userId);
-            SendResultVO result = chatService.send(node.path("conversationId").asLong(), node.path("content").asText(""));
+            SendResultVO result = chatService.send(node.path("conversationId").asLong(), node.path("content").asText(""),node.hasNonNull("clientId")?node.path("clientId").asText():null);
             reply(session, new Ack("ack", result));
         } catch (JsonProcessingException exception) {
             reply(session, new ErrorEnvelope("error", ErrorCode.BAD_REQUEST.getCode(), "消息格式错误", null));
