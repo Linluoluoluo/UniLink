@@ -81,7 +81,7 @@ public class ChatEndpoint {
             String type = node.path("type").asText();
             if ("group-send".equals(type)) {
                 chatService.bindSocketUser(userId);
-                GroupMessageVO message = groupService.send(node.path("groupId").asLong(), node.path("content").asText(""));
+                GroupMessageVO message = groupService.send(node.path("groupId").asLong(), node.path("content").asText(""),node.hasNonNull("clientId")?node.path("clientId").asText():null);
                 reply(session, new GroupAck("group-ack", message));
                 return;
             }
