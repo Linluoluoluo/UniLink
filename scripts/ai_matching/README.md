@@ -44,6 +44,15 @@ USER / INTENT / POST / ACTIVITY / KEYWORD
   - 生成用户、意向、帖子、异构图边和三类两两兼容样本；
   - 生成包含未来到达、耐心、接受概率和退出概率的 PPO 场景；
   - 将模型可见记录与模拟器隐藏变量分开保存，防止标签泄漏。
+- `unilink_matching/online_simulator.py`
+  - 用户按时段变化的泊松过程随机到达；
+  - 用户耐心、接受、忽略、响应延迟、退出和帖子合并确认均按隐藏概率发生；
+  - 每一步根据实时状态枚举合法的等待、创建、编辑和展示动作；
+  - 相同用户可以出现在多个候选组，正式选择后触发失效清理。
+- `unilink_matching/online_training.py`
+  - 直接从在线环境收集 rollout；
+  - 使用动态分层动作分布、GAE 和 PPO clipped objective 更新策略；
+  - 不需要提前生成固定 PPO 轨迹。
 
 ## 与最终标签方案的对应
 
@@ -65,6 +74,7 @@ conda activate RL
 python -m unittest discover -s tests -v
 python demo.py
 python generate_data.py --output generated/default
+python train_online.py --updates 8 --rollout-steps 96
 ```
 
 其他机器如果环境中还没有 PyTorch，再根据 `requirements.txt` 安装依赖。
@@ -91,6 +101,12 @@ python generate_data.py --output generated/default
 - `metadata.json`：随机种子、划分比例、字段顺序、数据量和数据集指纹。
 
 标签配置固化在 `data/final_label_schema.json`。活动目录、模型字段和状态机约束分别以最终表格的对应工作表为准。算法输入明细标记为舍弃的字段不会因高层建议表中的旧选择而重新进入模型。
+
+## 在线仿真训练
+
+`train_online.py` 会创建持续变化的校内用户池。基础到达率在每个 episode 随机采样，并按凌晨、午间和晚间时段调整。每位模拟用户拥有仅供环境使用的隐藏行为参数，策略只能观察等待时间、实体状态、候选组、曝光次数和供需状态。
+
+环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点默认保存到 `checkpoints/online_ppo.pt`，该目录不会提交到 Git。
 
 ## 生产接入边界
 

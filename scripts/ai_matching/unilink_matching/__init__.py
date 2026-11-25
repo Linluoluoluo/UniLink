@@ -8,6 +8,14 @@ from .models import (
     PairCompatibilityHeads,
     UniLinkMatchingModel,
 )
+from .online_simulator import (
+    ConcreteActionDistribution,
+    OnlineMatchingSimulator,
+    OnlineSimulatorConfig,
+    PolicyObservation,
+    SimAction,
+)
+from .online_training import OnlinePpoTrainer, OnlineTrainerConfig
 from .policy import HierarchicalAction, PolicyDecision, sample_action
 from .synthetic_data import GeneratedDataset, GeneratorConfig, SyntheticDataGenerator
 from .training import clipped_ppo_loss, generalized_advantage_estimate
@@ -22,8 +30,15 @@ __all__ = [
     "GeneratorConfig",
     "HierarchicalAction",
     "MaskedHierarchicalActorCritic",
+    "ConcreteActionDistribution",
+    "OnlineMatchingSimulator",
+    "OnlinePpoTrainer",
+    "OnlineSimulatorConfig",
+    "OnlineTrainerConfig",
     "PairCompatibilityHeads",
     "PolicyDecision",
+    "PolicyObservation",
+    "SimAction",
     "SyntheticDataGenerator",
     "UniLinkMatchingModel",
     "clipped_ppo_loss",
