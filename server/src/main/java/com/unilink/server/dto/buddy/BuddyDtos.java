@@ -10,13 +10,21 @@ public final class BuddyDtos {
     public record CreateReq(
             @NotBlank @Size(max = 80) String title,
             @Size(max = 2000) String content,
-            @NotBlank @Pattern(regexp = "meal|sport|study|carpool|other") String category,
+            @NotBlank @Pattern(regexp = "meal|sport|study|carpool|leisure|campus|other") String category,
             @NotNull LocalDateTime activityTime,
             @NotBlank @Size(max = 120) String locationText,
             @NotNull @Min(2) @Max(100) Integer capacity,
-            @Size(max = 80) String threshold, LocalDateTime endTime) {
+            @Size(max = 80) String threshold, LocalDateTime endTime,
+            @Size(max = 40) String activityProject,
+            @Min(2) @Max(100) Integer minimumPeople,
+            Boolean smartRecruitment,
+            LocalDateTime matchingDeadline,
+            @Size(max = 5) List<@NotBlank @Size(max = 20) String> keywords) {
         public CreateReq(String title,String content,String category,LocalDateTime activityTime,String locationText,Integer capacity,String threshold) {
-            this(title,content,category,activityTime,locationText,capacity,threshold,null);
+            this(title,content,category,activityTime,locationText,capacity,threshold,null,null,null,false,null,List.of());
+        }
+        public CreateReq(String title,String content,String category,LocalDateTime activityTime,String locationText,Integer capacity,String threshold,LocalDateTime endTime) {
+            this(title,content,category,activityTime,locationText,capacity,threshold,endTime,null,null,false,null,List.of());
         }
     }
 
@@ -35,7 +43,9 @@ public final class BuddyDtos {
             LocalDateTime activityTime, String locationText, int capacity, int joinedCount,
             String threshold, String status, String authorNickname, int authorSuccessCount,
             int authorNoShowCount, boolean pinned, boolean joined, boolean organizer,
-            boolean hidden, String moderationReason, LocalDateTime confirmDeadline, LocalDateTime endTime, List<MemberVO> members) { }
+            boolean hidden, String moderationReason, LocalDateTime confirmDeadline, LocalDateTime endTime, List<MemberVO> members,
+            String activityProject, int minimumPeople, boolean smartRecruitment,
+            LocalDateTime matchingDeadline, boolean organizerWillingness, List<String> keywords) { }
 
     public record ProfileVO(String userId, String nickname, int successCount, int noShowCount,
             int score, boolean exemptAvailable, String exemptMonth) { }

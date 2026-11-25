@@ -27,6 +27,12 @@ public final class BuddyModels {
         private Integer capacity;
         private Integer joinedCount;
         private String threshold;
+        private String activityProject;
+        private Integer minimumPeople;
+        private Boolean smartRecruitment;
+        private LocalDateTime matchingDeadline;
+        private Boolean organizerWillingness;
+        private String matchKeywords;
         private String status;
         private Boolean hidden;
         private String moderationReason;

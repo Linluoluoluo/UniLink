@@ -21,6 +21,7 @@ public class BuddyService {
     private final Clock clock;
     private final int confirmDays;
     @Autowired private com.unilink.server.service.activity.AttendanceService attendance;
+    @Autowired(required = false) private BuddyMatchingService matching;
 
     @Autowired
     public BuddyService(BuddyMapper mapper, SchoolMapper schools,
@@ -79,7 +80,7 @@ public class BuddyService {
         if (!Set.of("active", "mine", "participating").contains(mode)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知列表类型");
         }
-        if (category != null && !category.isBlank() && !Set.of("meal","sport","study","carpool","other").contains(category)) {
+        if (category != null && !category.isBlank() && !Set.of("meal","sport","study","carpool","leisure","campus","other").contains(category)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知活动类型");
         }
         return listForSchool(schoolId, mode, category, page, size);
@@ -108,10 +109,29 @@ public class BuddyService {
         post.setActivityTime(req.activityTime());
         post.setActivityEndTime(req.endTime()==null ? req.activityTime().plusHours(2):req.endTime());
         if(!post.getActivityEndTime().isAfter(post.getActivityTime())) throw new BizException(ErrorCode.BAD_REQUEST,"结束时间必须晚于开始时间"); post.setLocationText(req.locationText().trim());
+        int minimumPeople = req.minimumPeople() == null ? 2 : req.minimumPeople();
+        if (minimumPeople > req.capacity()) throw new BizException(ErrorCode.BAD_REQUEST,"最少人数不能大于人数上限");
+        boolean smartRecruitment = Boolean.TRUE.equals(req.smartRecruitment());
+        if (req.activityProject() != null && !req.activityProject().isBlank()) {
+            BuddyActivityCatalog.requireProject(req.category(),req.activityProject());
+        }
+        if (smartRecruitment) {
+            BuddyActivityCatalog.requireProject(req.category(),req.activityProject());
+            BuddyActivityCatalog.requireKeywords(req.keywords());
+        }
+        LocalDateTime matchingDeadline = req.matchingDeadline()==null ? req.activityTime():req.matchingDeadline();
+        if (smartRecruitment && (!matchingDeadline.isAfter(time) || matchingDeadline.isAfter(req.activityTime()))) {
+            throw new BizException(ErrorCode.BAD_REQUEST,"智能招募截止时间须晚于现在且不晚于活动开始时间");
+        }
         post.setCapacity(req.capacity()); post.setJoinedCount(1); post.setThreshold(req.threshold() == null ? "" : req.threshold().trim());
+        post.setActivityProject(req.activityProject()==null ? null:req.activityProject().trim());
+        post.setMinimumPeople(minimumPeople); post.setSmartRecruitment(smartRecruitment);
+        post.setMatchingDeadline(matchingDeadline); post.setOrganizerWillingness(true);
+        post.setMatchKeywords(BuddyMatchingJson.writeStrings(req.keywords()==null ? List.of():req.keywords().stream().map(String::trim).toList()));
         post.setStatus("recruiting"); post.setHidden(false); post.setVisibilityMode("normal");
         mapper.insert(post);
         mapper.addMember(IdWorker.getId(),schoolId,post.getId(),author.getId(),time);
+        if (smartRecruitment && matching != null) matching.refreshSchool(schoolId);
         return toVO(post,true);
     }
 
@@ -170,7 +190,9 @@ public class BuddyService {
                 post.getLocationText(),post.getCapacity(),post.getJoinedCount(),post.getThreshold(),com.unilink.server.service.activity.ActivityService.phase(post,time),
                 author == null ? "已注销用户" : author.getNickname(),author == null ? 0 : author.getSuccessCount(),
                 author == null ? 0 : author.getNoShowCount(),author != null && score(author)>=10,joined,me.equals(post.getAuthorId()),
-                Boolean.TRUE.equals(post.getHidden()),post.getModerationReason(),com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays),com.unilink.server.service.activity.ActivityService.end(post),memberVOs);
+                Boolean.TRUE.equals(post.getHidden()),post.getModerationReason(),com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays),com.unilink.server.service.activity.ActivityService.end(post),memberVOs,
+                post.getActivityProject(),post.getMinimumPeople()==null ? 2:post.getMinimumPeople(),Boolean.TRUE.equals(post.getSmartRecruitment()),
+                post.getMatchingDeadline(),Boolean.TRUE.equals(post.getOrganizerWillingness()),BuddyMatchingJson.readStrings(post.getMatchKeywords()));
     }
 
     public ProfileVO me() { return profileVO(requireProfile(mapper.profile(school(),UserContext.requireUserId()))); }
