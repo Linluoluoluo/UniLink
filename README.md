@@ -10,7 +10,7 @@ UniLink/
 ├── server/       # 服务端：Java 17 + Spring Boot 3.5 + MyBatis-Plus + MySQL 8
 ├── admin/        # 后台管理前端：Vue3 + Vite + TS + Element Plus（端口 5174）
 ├── functions.md  # 功能清单与验收标准（唯一需求来源）
-├── AGENTS.md     # 项目守则（所有人 + AI 助手必读，含分支/提交/规范约定）
+├── AGENTS.md     # 项目守则（所有人 + AI 助手必读）
 └── README.md     # 本文件
 ```
 
@@ -18,56 +18,118 @@ UniLink/
 
 | 工具 | 版本 | 说明 |
 | --- | --- | --- |
-| Node.js | 22.x（npm 11） | app 端构建 |
-| JDK | 17 | server 端（Maven 已指向 JDK 17） |
+| Node.js | 22.x（npm 11） | app / admin 构建 |
+| JDK | 17 | server 端 |
 | Maven | 3.9.x | server 端构建 |
-| MySQL | 8.x | 本地开发库，库名 `unilink` |
-| HBuilderX | 最新 | 真机运行安卓 / iOS / 鸿蒙时使用；日常 H5 联调用浏览器即可 |
+| MySQL | 8.x | 数据库名 `unilink` |
+| Docker + Compose | 当前稳定版 | Ubuntu 上运行测试收件箱 |
+| Tailscale | 当前稳定版 | 唯一保留的跨设备联调路线 |
 
-## 快速开始
+## 运行：仅使用 Tailscale 路线
 
-### server（先启动数据库：本地 MySQL 建库 `unilink`；首次使用先创建 `server/src/main/resources/application-local.yml` 写入本机 MySQL 密码——该文件已被 gitignore 不会提交，模板见 `server/README.md`）
+> Tailscale 本身不提供邮箱。项目使用 **Mailpit 测试收件箱**接收验证码，Tailscale 只负责让手机、开发电脑和 Ubuntu 服务器安全互通。
 
-```powershell
-cd server
-mvn spring-boot:run "-Dspring-boot.run.profiles=local"
-# 健康检查：GET http://localhost:8080/api/health
+### 1. Ubuntu 服务器
+
+先让服务器加入 tailnet：
+
+```bash
+sudo tailscale up
+tailscale status
+tailscale ip -4
 ```
 
-### app（H5 联调，浏览器即可）
+首次启用四个独立测试收件箱时，在仓库根目录执行：
+
+```bash
+docker network create unilink-dev
+bash deploy/setup-mailpit-demo.sh
+docker compose --env-file deploy/.env.local -f deploy/mailpit-demo.compose.yml up -d
+docker compose --env-file deploy/.env.local -f deploy/mailpit-demo.compose.yml ps
+```
+
+`docker network create` 只需执行一次；若提示网络已存在，直接继续。以后重启收件箱只需再次执行两条 `docker compose` 命令。
+
+按服务器现有部署方式启动后端，确认 `http://127.0.0.1:8080/api/health` 可访问，再启用 tailnet 内的 HTTPS 入口：
+
+```bash
+./scripts/network/enable-tailscale-serve.sh
+```
+
+记下命令输出的 `https://<服务器名>.<tailnet>.ts.net` 地址。后端容器必须加入 `unilink-dev` Docker 网络，并加载 `deploy/.env.local` 中的 `DEMO_MAILPIT_*` 与 `TAILSCALE_IP` 配置，才能向四个独立收件箱投递验证码。
+
+### 2. Windows 开发电脑
+
+Windows 和 Ubuntu 登录同一个 tailnet。在 `app/.env.local` 写入：
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_PROXY_TARGET=https://<服务器名>.<tailnet>.ts.net
+VITE_DEMO_MAILPIT=true
+```
+
+然后启动 H5：
 
 ```powershell
 cd app
 npm install
-npm run dev:h5        # 日常开发（浏览器自动打开）
-npm run build:h5       # 构建自测（提 PR 前必须通过）
+npm run dev:h5
 ```
 
-真机 / 三端打包：用 HBuilderX 导入 `app/` 目录（详见 uni-app 官方文档）；`npm run dev:app` 也可配合 HBuilderX 使用。
+需要让同一 tailnet 中的手机打开 H5 时，改用：
 
-服务器与开发电脑 / 手机不在同一网络时，使用 Tailscale（推荐）、ZeroTier 或公网 HTTPS 的配置见
-[`docs/remote-network.md`](docs/remote-network.md)。地址通过 `app/.env.local` 切换，业务代码不硬编码服务器 IP。
+```powershell
+npm run dev:h5 -- --host 0.0.0.0
+```
 
-### admin（后台管理前端，先启动 server）
+后台管理端在 `admin/.env.local` 填同一个 `VITE_PROXY_TARGET`，再启动：
 
 ```powershell
 cd admin
 npm install
 npm run dev
-# 打开 http://localhost:5174 ，管理员账号 admin@unilink.local + 邮箱验证码登录
 ```
 
-## 协作流程（详见 AGENTS.md，此处速览）
+### 3. 打开收件箱并查看验证码
 
-1. `git checkout main && git pull` 同步主线
-2. 拉自己的功能分支：`git checkout -b feat/05-auth`（编号对应 functions.md 的功能）
-3. 同时完成 app 端、server 端与 admin 后台界面改动（三端缺一不可，详见 AGENTS.md 第 3 节）；本地自测（`mvn test` / app 与 admin 的 lint、type-check、build）
-4. push 分支并发 PR 到 `main`，写明改动与对照 functions.md 验收标准的自测结果
-5. 队长 review 合并；**禁止直接 push main**
+1. 确保手机或电脑上的 Tailscale 已连接到同一 tailnet。
+2. 首次使用时，在登录页点「没有账号？去注册」，再点「领取内网测试邮箱并发送验证码」。
+3. 页面会显示邮箱、收件箱地址、用户名和密码；复制收件箱地址，在浏览器打开。
+4. 使用页面显示的用户名 `mailbox` 和对应密码登录 Mailpit，打开最新邮件查看 6 位验证码。
+5. 后续登录时输入同一个 `demoN@unilink.test` 邮箱并点「发送验证码」，再回到该收件箱刷新。
+
+四个收件箱地址为 `http://<Ubuntu 的 Tailscale IPv4>:8026` 至 `:8029`。如果登录页仍显示普通邮箱框而没有「领取」按钮，检查 `app/.env.local` 是否包含 `VITE_DEMO_MAILPIT=true`，然后完全停止并重新执行 `npm run dev:h5`。
+
+更详细的排错见 [`docs/05-email-mailpit.md`](docs/05-email-mailpit.md) 和 [`docs/remote-network.md`](docs/remote-network.md)。
+
+## 提交前检查
+
+```powershell
+cd server
+mvn compile
+mvn test
+
+cd ../app
+npm run lint
+npm run type-check
+npm run build:h5
+
+cd ../admin
+npm run lint
+npm run type-check
+npm run build
+```
+
+## 协作流程（详见 AGENTS.md）
+
+1. 从最新 `main` 拉取功能分支，分支名遵循 `feat/<功能编号>-<模块名>` 或 `fix/<功能编号>-<问题>`。
+2. 同一功能同时完成 app、server 和 admin 对应部分。
+3. 对照 `functions.md` 验收并执行三端检查。
+4. 使用 Conventional Commits 提交，推送功能分支并发 PR；禁止直接 push `main`。
 
 ## 关键红线（完整版见 AGENTS.md）
 
-- 所有内容查询强制 `schoolId` 隔离
-- 树洞前台接口不得返回真实身份
-- 密钥与隐私数据不入库（`.env`、`application-local.yml` 已被 gitignore）
-- 数据库结构变更只走 Flyway 迁移，合入 main 后的迁移不再修改
+- 所有内容查询强制 `schoolId` 隔离。
+- 树洞前台接口不得返回真实身份。
+- 密钥与隐私数据不入库。
+- 数据库结构变更只走 Flyway，已合入迁移不再修改。
