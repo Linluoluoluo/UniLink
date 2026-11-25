@@ -22,3 +22,35 @@
 .dialog-heading { margin-bottom: 20px; }.dialog-heading h3 { margin: 0 0 8px; color: #50617d; font-size: 20px; }.dialog-heading p { margin: 0; color: #77879f; font-size: 12px; }.dialog-description { padding: 17px; border-radius: 11px; background: #f8f9fc; color: #7e8ca4; font-size: 12px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }.dialog-section { margin: 25px 0 12px; color: #697892; font-size: 13px; }
 @media (max-width: 1100px) { .manage-header { flex-direction: column; gap: 10px; }.manage-toolbar { padding-top: 0; }.metric-card { padding: 18px; gap: 12px; }.metric-icon { width: 35px; height: 35px; border-radius: 11px; font-size: 18px; }.metric-value { font-size: 22px; } }
 @media (max-width: 760px) { .metric-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }.table-panel { padding: 16px; }.manage-title { font-size: 23px; }.manage-toolbar { flex-wrap: wrap; }.table-heading { flex-wrap: wrap; } }
+
+/* Quiet operations desk · relaxed variant */
+.manage-page { color: var(--unilink-admin-text); --el-color-primary: var(--unilink-admin-primary); }
+.manage-header { margin-top: 8px; margin-bottom: 22px; }
+.manage-eyebrow { color: var(--unilink-admin-primary); }
+.manage-title { color: #26362f; }
+.manage-subtitle { color: var(--unilink-admin-muted); }
+.metric-grid { gap: 0; padding: 16px 8px; border-radius: 14px; background: var(--unilink-admin-surface); box-shadow: 0 8px 26px rgba(30, 56, 45, .05); }
+.metric-card { gap: 15px; padding: 2px 18px; border: 0; border-right: 1px solid var(--unilink-admin-border); border-radius: 0; background: transparent; }
+.metric-card:last-child { border-right: 0; }
+.metric-icon { background: var(--unilink-admin-primary-soft); color: var(--unilink-admin-primary); }
+.metric-icon.green { color: var(--unilink-admin-blue); background: #e7ecfa; }
+.metric-icon.amber { color: var(--unilink-admin-amber); background: #f8ecdd; }
+.metric-label { color: var(--unilink-admin-muted); }
+.metric-value { color: #34483f; }
+.metric-card:nth-child(2) .metric-value { color: var(--unilink-admin-blue); }
+.metric-card:nth-child(3) .metric-value { color: var(--unilink-admin-amber); }
+.metric-description { color: #94a098; }
+.table-panel { padding: 25px 26px; border: 0; border-radius: 15px; box-shadow: 0 8px 28px rgba(30, 56, 45, .05); }
+.table-heading h2 { color: #3f5148; }
+.table-heading span { color: #8c9892; }
+.manage-page .el-table { --el-table-border-color: #e8ece9; --el-table-header-bg-color: var(--unilink-admin-surface-soft); --el-table-header-text-color: #68766f; --el-table-text-color: #53625b; --el-table-row-hover-bg-color: #f7faf8; }
+.table-footer { border-top-color: var(--unilink-admin-border); }
+.table-footer p, .row-note { color: #75827b; }
+.person-avatar { color: var(--unilink-admin-primary); background: var(--unilink-admin-primary-soft); }
+.row-title { color: #42554b; }
+.row-number { color: var(--unilink-admin-blue); }
+.dialog-heading h3 { color: #33483e; }
+.dialog-heading p, .dialog-description { color: #64756c; }
+.dialog-description { background: var(--unilink-admin-surface-soft); }
+.dialog-section { color: #52645b; }
+@media (max-width: 760px) { .metric-grid { gap: 0; padding: 8px 16px; }.metric-card { padding: 14px 2px; border-right: 0; border-bottom: 1px solid var(--unilink-admin-border); }.metric-card:last-child { border-bottom: 0; } }
