@@ -6,101 +6,146 @@
 
 ```
 UniLink/
-├── app/          # 移动端：uni-app + Vue3 + TypeScript + Pinia
+├── app/          # 移动端：uni-app + Vue 3 + TypeScript + Pinia
 ├── server/       # 服务端：Java 17 + Spring Boot 3.5 + MyBatis-Plus + MySQL 8
-├── admin/        # 后台管理前端：Vue3 + Vite + TS + Element Plus（端口 5174）
+├── admin/        # 后台管理前端：Vue 3 + Vite + Element Plus（端口 5174）
 ├── functions.md  # 功能清单与验收标准（唯一需求来源）
-├── AGENTS.md     # 项目守则（所有人 + AI 助手必读）
+├── AGENTS.md     # 项目守则
 └── README.md     # 本文件
 ```
 
 ## 环境要求
 
-| 工具 | 版本 | 说明 |
+| 工具 | 版本 | 用途 |
 | --- | --- | --- |
-| Node.js | 22.x（npm 11） | app / admin 构建 |
-| JDK | 17 | server 端 |
-| Maven | 3.9.x | server 端构建 |
-| MySQL | 8.x | 数据库名 `unilink` |
-| Docker + Compose | 当前稳定版 | Ubuntu 上运行测试收件箱 |
-| Tailscale | 当前稳定版 | 唯一保留的跨设备联调路线 |
+| Node.js | 22.x（npm 11） | app / admin |
+| JDK | 17 | server |
+| Maven | 3.9.x | server 构建与启动 |
+| MySQL | 8.x | 本地数据库 `unilink` |
+| Tailscale | 当前稳定版 | 让手机和其他电脑访问本机服务 |
+| Mailpit | 当前稳定版 Windows amd64 | 本机接收验证码邮件，无需 Docker |
 
-## 运行：仅使用 Tailscale 路线
+## 本机启动：仅走 Tailscale 路线
 
-> Tailscale 本身不提供邮箱。项目使用 **Mailpit 测试收件箱**接收验证码，Tailscale 只负责让手机、开发电脑和 Ubuntu 服务器安全互通。
+所有进程都运行在当前 Windows 电脑上，不依赖 Linux 主机：
 
-### 1. Ubuntu 服务器
+```text
+其他 tailnet 设备
+  ├─ http://<本机 Tailscale IP>:5173  → app H5 → 本机后端 127.0.0.1:8080
+  ├─ http://<本机 Tailscale IP>:5174  → admin  → 本机后端 127.0.0.1:8080
+  └─ http://<本机 Tailscale IP>:8025  → Mailpit 验证码收件箱
+```
 
-先让服务器加入 tailnet：
+### 0. 首次准备
 
-```bash
-sudo tailscale up
+确认 Tailscale 已登录，并记下本机 IP。若普通 PowerShell 提示访问被拒绝，请改用管理员 PowerShell：
+
+```powershell
 tailscale status
 tailscale ip -4
 ```
 
-首次启用四个独立测试收件箱时，在仓库根目录执行：
+当前开发机的 Tailscale IP 是 `100.78.4.119`。IP 变化时，以 `tailscale ip -4` 的实际输出为准。
 
-```bash
-docker network create unilink-dev
-bash deploy/setup-mailpit-demo.sh
-docker compose --env-file deploy/.env.local -f deploy/mailpit-demo.compose.yml up -d
-docker compose --env-file deploy/.env.local -f deploy/mailpit-demo.compose.yml ps
+MySQL 中创建数据库（只执行一次）：
+
+```sql
+CREATE DATABASE unilink DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-`docker network create` 只需执行一次；若提示网络已存在，直接继续。以后重启收件箱只需再次执行两条 `docker compose` 命令。
+按 [`server/README.md`](server/README.md) 创建不入库的 `server/src/main/resources/application-local.yml`，填写本机 MySQL 账号和密码。
 
-按服务器现有部署方式启动后端，确认 `http://127.0.0.1:8080/api/health` 可访问，再启用 tailnet 内的 HTTPS 入口：
+从 [Mailpit Releases](https://github.com/axllent/mailpit/releases) 下载最新的 `mailpit-windows-amd64.zip`，解压为 `C:\Tools\Mailpit\mailpit.exe`。
 
-```bash
-./scripts/network/enable-tailscale-serve.sh
-```
+项目本机配置已统一为：
 
-记下命令输出的 `https://<服务器名>.<tailnet>.ts.net` 地址。后端容器必须加入 `unilink-dev` Docker 网络，并加载 `deploy/.env.local` 中的 `DEMO_MAILPIT_*` 与 `TAILSCALE_IP` 配置，才能向四个独立收件箱投递验证码。
-
-### 2. Windows 开发电脑
-
-Windows 和 Ubuntu 登录同一个 tailnet。在 `app/.env.local` 写入：
+`app/.env.local`
 
 ```dotenv
 VITE_API_BASE_URL=
-VITE_PROXY_TARGET=https://<服务器名>.<tailnet>.ts.net
-VITE_DEMO_MAILPIT=true
+VITE_PROXY_TARGET=http://127.0.0.1:8080
+VITE_DEMO_MAILPIT=false
 ```
 
-然后启动 H5：
+`admin/.env.local`
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_PROXY_TARGET=http://127.0.0.1:8080
+```
+
+### 1. 终端一：启动验证码收件箱
 
 ```powershell
-cd app
-npm install
-npm run dev:h5
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\UniLink" | Out-Null
+$env:MP_UI_AUTH = 'admin:change-this-password'
+C:\Tools\Mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
 ```
 
-需要让同一 tailnet 中的手机打开 H5 时，改用：
+保持终端运行。网页收件箱为 `http://<本机 Tailscale IP>:8025`，用户名为 `admin`，密码是上面设置的 `MP_UI_AUTH` 密码。SMTP 只监听 `127.0.0.1:1025`，tailnet 中其他设备不能直接向 SMTP 投递邮件。
+
+### 2. 终端二：启动后端
 
 ```powershell
-npm run dev:h5 -- --host 0.0.0.0
+cd C:\Documents\2026_second_half\UniLink\server
+$env:SERVER_ADDRESS = '127.0.0.1'
+$env:AUTH_DEV_RETURN_CODE = 'false'
+$env:DEMO_MAILPIT_ENABLED = 'false'
+$env:SPRING_MAIL_HOST = '127.0.0.1'
+$env:SPRING_MAIL_PORT = '1025'
+$env:APP_MAIL_FROM = 'noreply@unilink.local'
+mvn.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-后台管理端在 `admin/.env.local` 填同一个 `VITE_PROXY_TARGET`，再启动：
+验证：
 
 ```powershell
-cd admin
-npm install
-npm run dev
+curl.exe http://127.0.0.1:8080/api/health
 ```
 
-### 3. 打开收件箱并查看验证码
+应返回 `code: 0` 和 `status: UP`。
 
-1. 确保手机或电脑上的 Tailscale 已连接到同一 tailnet。
-2. 首次使用时，在登录页点「没有账号？去注册」，再点「领取内网测试邮箱并发送验证码」。
-3. 页面会显示邮箱、收件箱地址、用户名和密码；复制收件箱地址，在浏览器打开。
-4. 使用页面显示的用户名 `mailbox` 和对应密码登录 Mailpit，打开最新邮件查看 6 位验证码。
-5. 后续登录时输入同一个 `demoN@unilink.test` 邮箱并点「发送验证码」，再回到该收件箱刷新。
+### 3. 终端三：启动 app H5
 
-四个收件箱地址为 `http://<Ubuntu 的 Tailscale IPv4>:8026` 至 `:8029`。如果登录页仍显示普通邮箱框而没有「领取」按钮，检查 `app/.env.local` 是否包含 `VITE_DEMO_MAILPIT=true`，然后完全停止并重新执行 `npm run dev:h5`。
+```powershell
+cd C:\Documents\2026_second_half\UniLink\app
+npm.cmd install
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+npm.cmd run dev:h5 -- --host $tailscaleIp
+```
 
-更详细的排错见 [`docs/05-email-mailpit.md`](docs/05-email-mailpit.md) 和 [`docs/remote-network.md`](docs/remote-network.md)。
+本机或同一 tailnet 中的设备打开：
+
+```text
+http://100.78.4.119:5173
+```
+
+### 4. 终端四：启动 admin
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\admin
+npm.cmd install
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+npm.cmd run dev -- --host $tailscaleIp
+```
+
+访问：
+
+```text
+http://100.78.4.119:5174
+```
+
+### 5. 查看登录验证码
+
+1. 在 app 或 admin 输入邮箱并点击发送验证码。
+2. 浏览器打开 `http://100.78.4.119:8025`。
+3. 使用 `admin` 和启动 Mailpit 时设置的密码登录。
+4. 打开最新的「UniLink 验证码」邮件，复制 6 位验证码。
+
+当前使用的是一个本机共享测试收件箱，因此 `VITE_DEMO_MAILPIT=false`；不需要领取 `demo1@unilink.test` 等独立邮箱。注册时可使用普通测试邮箱，所有邮件都会被本机 Mailpit 截获，不会发到真实邮箱。
+
+详细邮件配置见 [`docs/05-email-mailpit.md`](docs/05-email-mailpit.md)，Tailscale 访问与排错见 [`docs/remote-network.md`](docs/remote-network.md)。
 
 ## 提交前检查
 
@@ -122,12 +167,12 @@ npm run build
 
 ## 协作流程（详见 AGENTS.md）
 
-1. 从最新 `main` 拉取功能分支，分支名遵循 `feat/<功能编号>-<模块名>` 或 `fix/<功能编号>-<问题>`。
+1. 从最新 `main` 拉取功能分支。
 2. 同一功能同时完成 app、server 和 admin 对应部分。
 3. 对照 `functions.md` 验收并执行三端检查。
-4. 使用 Conventional Commits 提交，推送功能分支并发 PR；禁止直接 push `main`。
+4. 使用 Conventional Commits 提交，通过 PR 合入；禁止直接 push `main`。
 
-## 关键红线（完整版见 AGENTS.md）
+## 关键红线
 
 - 所有内容查询强制 `schoolId` 隔离。
 - 树洞前台接口不得返回真实身份。

@@ -1,85 +1,85 @@
-# Tailscale 跨设备联调
+# Windows 本机 Tailscale 联调
 
-UniLink 只保留 Tailscale 作为跨设备联调路线。Tailscale Serve 将 Ubuntu 本机的 Spring Boot 服务以 tailnet 内可访问的 HTTPS 地址提供给开发电脑和手机；它不会把服务公开到互联网。
+本文只描述一种路线：server、app、admin、MySQL 和 Mailpit 全部运行在同一台 Windows 开发机上，其他设备通过 Tailscale 访问。
 
-## 1. Ubuntu 启动 API 入口
+## 服务边界
 
-```bash
-sudo tailscale up
-tailscale status
-curl http://127.0.0.1:8080/api/health
-./scripts/network/enable-tailscale-serve.sh
-```
+| 服务 | 监听地址 | 谁可以访问 |
+| --- | --- | --- |
+| Spring Boot | `127.0.0.1:8080` | 仅本机 Vite 代理 |
+| Mailpit SMTP | `127.0.0.1:1025` | 仅本机后端 |
+| app H5 | `<Tailscale IP>:5173` | 同一 tailnet 的设备 |
+| admin | `<Tailscale IP>:5174` | 同一 tailnet 的设备 |
+| Mailpit Web | `<Tailscale IP>:8025` | 同一 tailnet 的设备，且需要密码 |
 
-最后一条命令会输出类似地址：
+这种配置不会使用 Linux 主机，也不会把开发服务绑定到所有网卡。
+
+## 启动顺序
+
+1. 启动 Tailscale，执行 `tailscale status` 和 `tailscale ip -4`。
+2. 启动 MySQL。
+3. 启动 Mailpit。
+4. 启动 Spring Boot。
+5. 启动 app H5 和 admin。
+
+完整命令见根目录 [`README.md`](../README.md)。
+
+## 其他设备访问
+
+手机或另一台电脑必须登录同一个 tailnet。以本机当前地址 `100.78.4.119` 为例：
 
 ```text
-https://unilink-server.example-tailnet.ts.net
+app:     http://100.78.4.119:5173
+admin:   http://100.78.4.119:5174
+mailpit: http://100.78.4.119:8025
 ```
 
-检查入口：
+IP 变化后执行：
 
-```bash
-./scripts/network/check-api.sh https://unilink-server.example-tailnet.ts.net/api
+```powershell
+tailscale ip -4
+```
+
+然后使用新地址重新启动 Vite 和 Mailpit。
+
+## 真机安装包直连后端（可选）
+
+H5 开发通过 Vite 代理访问后端，不需要直接开放 8080。只有 Android / iOS / 鸿蒙安装包需要直连 API 时，才在管理员 PowerShell 中执行：
+
+```powershell
+tailscale serve --bg http://127.0.0.1:8080
 tailscale serve status
 ```
 
-## 2. H5 与 admin 开发联调
-
-开发电脑也要登录同一个 tailnet。`app/.env.local`：
+将命令输出的 HTTPS 地址写入真机构建配置：
 
 ```dotenv
-VITE_API_BASE_URL=
-VITE_PROXY_TARGET=https://unilink-server.example-tailnet.ts.net
-VITE_DEMO_MAILPIT=true
-```
-
-`admin/.env.local`：
-
-```dotenv
-VITE_API_BASE_URL=
-VITE_PROXY_TARGET=https://unilink-server.example-tailnet.ts.net
-```
-
-修改环境文件后必须重启 Vite：
-
-```powershell
-cd app
-npm run dev:h5
-```
-
-```powershell
-cd admin
-npm run dev
-```
-
-手机需要直接打开开发电脑上的 H5 时，开发电脑和手机都连接 Tailscale，然后执行：
-
-```powershell
-cd app
-npm run dev:h5 -- --host 0.0.0.0
-```
-
-手机浏览器打开 `http://<Windows 的 Tailscale IPv4>:5173`。
-
-## 3. 真机包
-
-真机包不能使用 Vite 代理。在 `app/.env.local` 改为：
-
-```dotenv
-VITE_API_BASE_URL=https://unilink-server.example-tailnet.ts.net/api
+VITE_API_BASE_URL=https://<本机名称>.<tailnet>.ts.net/api
 VITE_PROXY_TARGET=
-VITE_DEMO_MAILPIT=true
+VITE_DEMO_MAILPIT=false
 ```
 
-重新构建并安装；手机必须保持 Tailscale 连接。
+停止入口：
 
-## 4. 排错顺序
+```powershell
+tailscale serve --https=443 off
+```
 
-1. Ubuntu 执行 `curl http://127.0.0.1:8080/api/health`。
-2. Ubuntu 执行 `tailscale status` 与 `tailscale serve status`。
-3. 开发电脑执行 `curl.exe https://<服务器名>.<tailnet>.ts.net/api/health`。
-4. 检查开发电脑和手机是否登录同一 tailnet。
-5. 修改 `.env.local` 后完全停止并重启 Vite；真机配置变化后重新打包。
+## 排错
 
-不要提交 `.env.local`、Tailscale auth key、测试邮箱密码或真实数据库密码。
+按顺序检查：
+
+```powershell
+tailscale status
+curl.exe http://127.0.0.1:8080/api/health
+Test-NetConnection 100.78.4.119 -Port 5173
+Test-NetConnection 100.78.4.119 -Port 5174
+Test-NetConnection 100.78.4.119 -Port 8025
+```
+
+- 5173 / 5174 不通：确认启动命令包含 `--host $tailscaleIp`，并允许 Node.js 通过 Windows 防火墙的专用网络。
+- 8025 不通：确认 Mailpit 的 `--listen` 使用当前 Tailscale IP，并允许 `mailpit.exe` 通过专用网络。
+- 页面能打开但 API 失败：确认后端 8080 健康检查成功，且 `.env.local` 的 `VITE_PROXY_TARGET` 是 `http://127.0.0.1:8080`。
+- 修改 `.env.local` 后必须完全停止并重启 Vite。
+
+不要提交 `.env.local`、数据库密码、Mailpit 登录密码或 Tailscale auth key。
