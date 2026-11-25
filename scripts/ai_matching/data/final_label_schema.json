@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "1.0.0",
+  "sourceWorkbookSha256": "2281fef194cb4dc38065ad330d14cc99d945f01712ec53b603420833d2d4c058",
+  "sourceRanges": {
+    "activityCatalog": "活动目录!A2:G64",
+    "matchingFields": "匹配字段!A2:G71",
+    "algorithmInputs": "算法输入明细!A2:I241"
+  },
+  "decisionPrecedence": [
+    "活动目录决定一级和二级活动枚举",
+    "算法输入明细决定进入模型的字段",
+    "匹配字段和算法输入明细中的约束行共同决定状态机",
+    "同一字段冲突时，算法输入明细的舍弃优先于匹配字段的保留建议"
+  ],
+  "activityCatalog": {
+    "吃饭": ["食堂约饭", "校外聚餐", "探店", "夜宵", "下午茶或咖啡"],
+    "运动": ["羽毛球", "篮球", "足球", "乒乓球", "排球", "跑步", "健身", "骑行", "游泳", "射箭", "武术"],
+    "学习自习": ["期末复习", "考研备考", "课程作业", "语言学习", "共同阅读", "学科答疑"],
+    "出行拼车": ["高铁站接驳", "机场接驳", "汽车站接驳", "校区之间出行", "市区出行", "返校出行"],
+    "休闲娱乐": ["桌游", "看电影", "逛展", "摄影", "散步", "唱歌", "跳舞", "画画", "练琴"],
+    "校园活动": ["听讲座", "参加社团活动", "志愿活动", "参观校园", "运动会", "招聘会"]
+  },
+  "keywordPools": {
+    "吃饭": ["聊天", "尝鲜", "庆祝", "快速用餐", "拍照", "小范围", "轻松交流"],
+    "运动": ["新手", "练发球", "双打", "对抗", "轻松", "规律训练", "赛前练习", "互相指导"],
+    "学习自习": ["安静复习", "互相答疑", "番茄钟", "冲刺", "背单词", "刷题", "共同阅读", "资料共享"],
+    "出行拼车": ["少量行李", "提前沟通", "准时出发", "可分摊", "同行照应", "临近出发"],
+    "休闲娱乐": ["新手友好", "拍照", "轻松聊天", "周末", "小范围", "体验为主", "共同创作"],
+    "校园活动": ["结伴参加", "活动交流", "志愿服务", "现场学习", "共同报名", "会后交流"]
+  },
+  "modelInputs": {
+    "common": [
+      "activityCategory",
+      "activityProject",
+      "timeWindows",
+      "minimumPeople",
+      "maximumPeople",
+      "deadline",
+      "organizerWillingness",
+      "keywords",
+      "entityStatus",
+      "schoolEligibility",
+      "identityEligibility"
+    ],
+    "derivedTime": ["overlapMinutes", "nearestGapMinutes", "fuzzyTimeScore"],
+    "derivedCandidate": [
+      "projectExactScore",
+      "keywordSimilarity",
+      "capacityCompatible",
+      "organizerAvailable",
+      "candidateSupplyDemandRatio",
+      "bestGroupScore",
+      "topTwoGroupScoreGap"
+    ],
+    "systemState": [
+      "waitingMinutes",
+      "minutesUntilDeadline",
+      "minutesUntilActivity",
+      "currentMemberCount",
+      "minimumPeopleGap",
+      "remainingCapacity",
+      "candidateExposureCount",
+      "minutesSinceLastCandidateAction",
+      "recalledCandidateCount",
+      "activeCandidateGroupCount",
+      "sameProjectIntentCount",
+      "openPostRecruitmentGap"
+    ]
+  },
+  "excludedModelFields": [
+    "location",
+    "campus",
+    "region",
+    "distance",
+    "carpoolOrigin",
+    "carpoolDestination",
+    "carpoolDepartureWindow",
+    "dietaryRequirement",
+    "foodSafetyConstraint",
+    "feeType",
+    "budget",
+    "equipmentCondition",
+    "venueStatus",
+    "sportIntensity",
+    "sportPlayStyle",
+    "studyStyle",
+    "communicationPreference",
+    "selfReportedSkillLevel",
+    "mbti",
+    "zodiac",
+    "appearanceScore",
+    "romanceIntent",
+    "inferredMentalState",
+    "majorOrCollegeBonus",
+    "predictedNoShowProbability",
+    "realtimeLocation",
+    "fullClassSchedule"
+  ],
+  "candidateGroup": {
+    "maxPostsPerCandidateGroup": 3,
+    "deduplicateUserSeats": true,
+    "allowMultipleIntents": true,
+    "allowMultiplePosts": true,
+    "allowUserInMultipleCandidateGroups": true,
+    "detailsVisibleBeforeSelection": true,
+    "postMergeRequiresEveryOwner": true,
+    "postMergeCreatesNewActivity": true,
+    "preserveSourcePostIds": true
+  },
+  "ppo": {
+    "actions": ["WAIT", "CREATE_GROUP", "EDIT_GROUP", "SHOW_GROUP"],
+    "waitMinutes": [5, 30, 120],
+    "editOperations": ["ADD", "REMOVE"],
+    "actionMaskRules": [
+      "sameSchool",
+      "notBlocked",
+      "entityActive",
+      "userNotCommitted",
+      "entityNotDuplicate",
+      "postNotMerged",
+      "postCountWithinLimit",
+      "candidateGroupVersionMatches",
+      "notRecentlyExposed"
+    ],
+    "reward": {
+      "firstFormalSelection": 1.0,
+      "formalGroupEstablished": 2.0,
+      "postMergeSuccess": 1.5,
+      "createGroupCost": -0.02,
+      "editGroupCost": -0.01,
+      "showGroupCost": -0.03,
+      "waitCostPerMinute": -0.001,
+      "duplicateExposurePenalty": -0.25,
+      "candidateInvalidationPenalty": -0.2,
+      "mergeRejectionOrConflictPenalty": -0.3
+    }
+  },
+  "simulationHiddenFields": [
+    "arrivalStep",
+    "patienceSteps",
+    "baseAcceptanceProbability",
+    "responseDelaySteps",
+    "exitProbability",
+    "postOwnerMergeAcceptanceProbability"
+  ],
+  "conflictResolutions": [
+    {
+      "field": "existingOrNewGroupAuthorization",
+      "resolution": "excluded",
+      "reason": "高层匹配字段已舍弃该开关，统一候选引擎不再分两条授权路线"
+    },
+    {
+      "field": "feeEquipmentAndSportPreferences",
+      "resolution": "excluded",
+      "reason": "算法输入明细已统一标为舍弃，短关键词和私聊承接长尾要求"
+    },
+    {
+      "field": "matchingDeadline",
+      "resolution": "included",
+      "reason": "算法输入明细保留最晚确定时间和智能招募截止，用于有效性与等待状态"
+    }
+  ]
+}

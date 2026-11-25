@@ -39,6 +39,11 @@ USER / INTENT / POST / ACTIVITY / KEYWORD
 - `unilink_matching/training.py`
   - GAE；
   - PPO clipped objective、价值损失和熵奖励。
+- `unilink_matching/synthetic_data.py`
+  - 读取固化后的最终标签配置；
+  - 生成用户、意向、帖子、异构图边和三类两两兼容样本；
+  - 生成包含未来到达、耐心、接受概率和退出概率的 PPO 场景；
+  - 将模型可见记录与模拟器隐藏变量分开保存，防止标签泄漏。
 
 ## 与最终标签方案的对应
 
@@ -59,6 +64,7 @@ cd scripts/ai_matching
 conda activate RL
 python -m unittest discover -s tests -v
 python demo.py
+python generate_data.py --output generated/default
 ```
 
 其他机器如果环境中还没有 PyTorch，再根据 `requirements.txt` 安装依赖。
@@ -71,6 +77,20 @@ python demo.py
 4. 多帖子候选组、用户去重、展示详情、发布者确认和正式合并的状态机演示。
 
 该演示只使用小规模随机张量，不是长耗时训练任务。
+
+## 模拟数据输出
+
+`generate_data.py` 默认生成以下文件：
+
+- `users.jsonl`：同校范围、身份资格、活动偏好和可为空的历史反馈；
+- `entities.jsonl`：意向与帖子、固定二级项目、一个或多个时间窗、人数、截止时间、组织意愿和 1–5 个关键词；
+- `pair_samples.jsonl`：意向—意向、意向—帖子、帖子—帖子兼容样本及六维模型特征；
+- `graph.json`：用户、意向、帖子、活动项目和关键词节点及其关系；
+- `simulator_hidden.jsonl`：仅供模拟器使用的耐心、接受概率、响应延迟、退出概率和帖子合并接受概率；
+- `ppo_scenarios.jsonl`：分学校的实体到达事件、动作集合、奖励和候选组约束；
+- `metadata.json`：随机种子、划分比例、字段顺序、数据量和数据集指纹。
+
+标签配置固化在 `data/final_label_schema.json`。活动目录、模型字段和状态机约束分别以最终表格的对应工作表为准。算法输入明细标记为舍弃的字段不会因高层建议表中的旧选择而重新进入模型。
 
 ## 生产接入边界
 

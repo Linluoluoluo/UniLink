@@ -3,4 +3,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 checkpoints/
+generated/
+!data/
+!data/final_label_schema.json
 
