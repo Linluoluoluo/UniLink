@@ -67,3 +67,50 @@
 @media (max-width: 760px) { .post-grid { grid-template-columns: minmax(0, 1fr); }.banner-art { width: 170px; }.art-ticket { width: 88px; height: 105px; }.ticket-pin { left: 0; } }
 @media (max-width: 360px) { .ul-grid-two { grid-template-columns: minmax(0, 1fr); }.toggle-choice { min-width: 0; }.section-heading .ul-help { line-height: 1.7; } }
 @media (prefers-reduced-motion: reduce) { .ul-page * { transition: none !important; } }
+
+/* UniLink Campus Atlas theme */
+.page.ul-page { color: var(--ul-text, #17251e); }
+.ul-eyebrow { color: var(--ul-primary, #247258); }
+.ul-title { color: var(--ul-text, #17251e); }
+.ul-subtitle, .ul-muted, .ul-help { color: var(--ul-text-soft, #627168); }
+.ul-panel { background: var(--ul-surface, #fff); border-color: var(--ul-border, #e1e7e2); box-shadow: 0 10px 32px rgba(35, 68, 54, .055); }
+.ul-primary { background: var(--ul-primary, #247258); box-shadow: 0 7px 18px rgba(36, 114, 88, .18); }
+.ul-secondary { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-color: #cce3d5; }
+.ul-primary[disabled] { color: #f7faf8; background: #cbd8d1; }
+.ul-secondary[disabled] { color: #91a99d; background: #f1f4f2; }
+.ul-primary:focus-visible, .ul-secondary:focus-visible, .ul-chip:focus-visible { outline-color: #93cdb5; }
+.ul-tag { color: var(--ul-blue, #4d83d1); background: var(--ul-blue-soft, #e2ebfb); }
+.ul-tag--green { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); }
+.ul-tag--amber { color: #9b6d16; background: var(--ul-sun-soft, #fff0c9); }
+.ul-tag--gray { color: #6e7973; background: #eef1ef; }
+.ul-avatar { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); }
+.ul-progress { background: #e8ede9; }
+.ul-progress-fill { background: linear-gradient(90deg, var(--ul-primary, #247258), #67b695); }
+.ul-label { color: #34463d; }
+.ul-input { color: var(--ul-text, #17251e); background: #fbfcfa; border-color: var(--ul-border, #e1e7e2); }
+.ul-input:focus-within { border-color: #73b398; background: #fff; box-shadow: 0 0 0 3px rgba(36, 114, 88, .08); }
+.ul-chip { color: #637168; background: #fff; border-color: var(--ul-border, #e1e7e2); }
+.ul-chip.is-active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-color: #a9d1be; }
+.ul-state-symbol { color: var(--ul-blue, #4d83d1); background: var(--ul-blue-soft, #e2ebfb); }
+.ul-state-title { color: #3e5147; }
+.ul-danger { color: #b45449; background: #fff0ed; border-color: #f0cbc5; }
+.campus-banner { background: linear-gradient(125deg, var(--ul-primary-soft, #dcefe4) 0 58%, var(--ul-sun-soft, #fff0c9)); }
+.banner-title { color: #215d49; }
+.banner-copy, .banner-tags { color: #587469; }
+.art-ticket { border-color: rgba(255,255,255,.9); background: var(--ul-coral-soft, #ffe5de); box-shadow: 0 14px 30px rgba(45, 91, 71, .1); }
+.ticket-capsule { background: var(--ul-blue-soft, #e2ebfb); }
+.tabs { background: #e8ede9; }
+.tabs .selected { color: var(--ul-primary, #247258); box-shadow: 0 3px 10px rgba(35, 68, 54, .07); }
+.post-card { position: relative; overflow: hidden; }
+.post-card::before { content: ''; position: absolute; top: 20px; bottom: 20px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--ul-coral, #eb745f); }
+.post-card:nth-child(2n)::before { background: var(--ul-blue, #4d83d1); }
+.category-symbol { background: var(--ul-coral-soft, #ffe5de); }
+.post-card:nth-child(2n) .category-symbol { background: var(--ul-blue-soft, #e2ebfb); }
+.post-title { color: #263b31; }
+.post-meta, .author-name { color: #607369; }
+.capacity-number, .card-link { color: var(--ul-primary, #247258); }
+.post-footer { border-top-color: #edf1ee; }
+.step-number { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); }
+.required { color: var(--ul-coral, #eb745f); }
+.toggle-choice.is-active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-color: #9bc9b5; }
+@media (hover: hover) { .ul-primary:not([disabled]):hover { background: var(--ul-primary-strong, #1b624a); box-shadow: 0 8px 22px rgba(36, 114, 88, .24); } .ul-secondary:not([disabled]):hover { background: #d2e9dc; } .ul-chip:hover { border-color: #99c8b4; } .post-card:hover { border-color: #b7d5c7; box-shadow: 0 12px 34px rgba(35, 79, 59, .09); } }

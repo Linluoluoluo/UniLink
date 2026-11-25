@@ -333,15 +333,15 @@ onUnload(teardown)
 .actions button, .composer-row .ul-primary { min-height: 38px; padding: 0 14px; font-size: 12px; }
 .ice { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .ice .ul-chip { height: auto; min-height: 38px; white-space: normal; text-align: left; }
-.thread { height: 480px; padding: 16px; box-sizing: border-box; background: #fff; border: 1px solid #e8ecf4; border-radius: 22px; }
+.thread { height: 480px; padding: 16px; box-sizing: border-box; background: #fff; border: 1px solid var(--ul-border, #e1e7e2); border-radius: 22px; box-shadow: 0 10px 32px rgba(35, 68, 54, .05); }
 .older { margin: 0 auto 12px; min-height: 36px; }
-.empty { padding: 28px 0; text-align: center; color: #8b97ad; }
-.bubble { display: flex; flex-direction: column; width: fit-content; max-width: 78%; margin: 10px 0; padding: 12px 14px; border-radius: 16px; background: #f4f6fb; }
-.bubble.mine { margin-left: auto; background: #e7ebff; }
-.who { font-size: 11px; color: #7d8aa3; }
+.empty { padding: 28px 0; text-align: center; color: var(--ul-text-soft, #627168); }
+.bubble { display: flex; flex-direction: column; width: fit-content; max-width: 78%; margin: 10px 0; padding: 12px 14px; border-radius: 16px 16px 16px 5px; color: #34463d; background: var(--ul-surface-soft, #f0f4f0); }
+.bubble.mine { margin-left: auto; border-radius: 16px 16px 5px; color: #1e5140; background: var(--ul-primary-soft, #dcefe4); }
+.who { font-size: 11px; color: #6e7f76; }
 .content { white-space: pre-wrap; overflow-wrap: anywhere; }
-.limit { display: block; margin-bottom: 8px; color: #a97725; font-size: 12px; }
+.limit { display: block; margin-bottom: 8px; color: #9b6d16; font-size: 12px; }
 .composer-row .ul-input { flex: 1; }
-.composer { position: sticky; bottom: 0; padding-bottom: 8px; background: #f8f8f8; }
+.composer { position: sticky; bottom: 0; padding: 10px 0 8px; background: var(--ul-bg, #f7f8f3); }
 @media (max-width: 600px) { .header { flex-direction: column; align-items: stretch; } .thread { height: 420px; } }
 </style>

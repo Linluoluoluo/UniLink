@@ -94,4 +94,42 @@ onShow(ensureAuthed)
 .nickname-panel { display: flex; align-items: center; justify-content: space-between; gap: 30px; }.nickname-panel .ul-subtitle { font-size: 12px; }.nickname-row { display: flex; gap: 10px; width: 47%; min-width: 0; }.nickname-row .ul-input { flex: 1; min-width: 0; }.nickname-row .ul-secondary { flex-shrink: 0; padding: 0 16px; font-size: 12px; }.home-footnote { text-align: center; color: #b0b8c9; font-size: 10px; }
 @media (max-width: 720px) { .home-grid { grid-template-columns: minmax(0, 1fr); }.nickname-panel { flex-direction: column; align-items: stretch; gap: 18px; }.nickname-row { width: 100%; } }
 @media (max-width: 600px) { .welcome-panel { padding: 28px 23px; }.welcome-title { font-size: 26px; }.welcome-panel .ul-eyebrow { font-size: 9px; letter-spacing: 1px; }.welcome-avatar { width: 70px; height: 70px; font-size: 29px; border-radius: 24px; border-width: 5px; }.welcome-copy { font-size: 12px; }.profile-tags { margin-top: 18px; }.welcome-panel { gap: 10px; }.buddy-entry { padding: 25px; }.brand-copy { font-size: 9px; }.logout-link { font-size: 10px; }.welcome-avatar { display: none; } }
+
+/* Campus Atlas · vibrant home */
+.brand-mark { background: linear-gradient(145deg, var(--ul-primary, #247258), #3e9271 58%, var(--ul-coral, #eb745f)); box-shadow: 0 8px 18px rgba(36, 114, 88, .18); }
+.brand-name { color: var(--ul-text, #17251e); }
+.brand-copy { color: var(--ul-text-soft, #627168); }
+.logout-link { color: #809087; }
+.welcome-panel { position: relative; overflow: hidden; background: linear-gradient(125deg, var(--ul-primary-soft, #dcefe4) 0 62%, var(--ul-sun-soft, #fff0c9)); box-shadow: inset 0 0 0 1px rgba(36, 114, 88, .06); }
+.welcome-panel::after { content: ''; position: absolute; right: -38px; top: -48px; width: 160px; height: 160px; border-radius: 50%; background: rgba(77, 131, 209, .1); }
+.welcome-title { color: #205b47; }
+.welcome-copy { color: #557267; }
+.school-tag { color: #4f6f62; background: rgba(255,255,255,.72); }
+.welcome-avatar { z-index: 1; color: #fff; background: linear-gradient(145deg, var(--ul-coral, #eb745f), var(--ul-sun, #e8ad3f)); border-color: rgba(255,255,255,.82); box-shadow: 0 15px 30px rgba(65, 94, 79, .12); }
+.avatar-dot { background: var(--ul-blue, #4d83d1); border-color: #f1f5ec; }
+.home-grid { gap: 18px; }
+.home-grid > .ul-panel { position: relative; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; }
+.home-grid > .ul-panel::before { content: ''; position: absolute; top: 22px; bottom: 22px; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--ul-primary, #247258); }
+.map-entry { order: -20; min-height: 210px; justify-content: center; background: linear-gradient(125deg, var(--ul-blue-soft, #e2ebfb), #f7fbff 60%, var(--ul-primary-soft, #dcefe4)); }
+.map-entry::before { background: var(--ul-blue, #4d83d1) !important; }
+.map-entry .ul-primary { background: var(--ul-blue, #4d83d1); box-shadow: 0 7px 18px rgba(77, 131, 209, .18); }
+.buddy-entry::before, .chat-entry::before { background: var(--ul-coral, #eb745f) !important; }
+.buddy-entry .ul-primary, .chat-entry .ul-primary { background: var(--ul-coral, #eb745f); box-shadow: 0 7px 18px rgba(235, 116, 95, .18); }
+.reunion-entry::before { background: var(--ul-sun, #e8ad3f) !important; }
+.reunion-entry .ul-primary { background: #c68d27; box-shadow: 0 7px 18px rgba(198, 141, 39, .17); }
+.team-entry::before { background: var(--ul-blue, #4d83d1) !important; }
+.team-entry .ul-primary { background: var(--ul-blue, #4d83d1); box-shadow: 0 7px 18px rgba(77, 131, 209, .18); }
+.group-entry::before { background: #6bb493 !important; }
+.treehole-entry { background: linear-gradient(125deg, #173b36, #244f52 62%, #263b57); border-color: #335d57; }
+.treehole-entry::before { background: var(--ul-coral, #eb745f) !important; }
+.treehole-entry .ul-primary { background: var(--ul-coral, #eb745f); box-shadow: 0 7px 18px rgba(235, 116, 95, .2); }
+.entry-arrow { color: var(--ul-primary, #247258); }
+.entry-title { color: #2f463a; }
+.entry-copy { color: #687b71; }
+.entry-icons text { background: var(--ul-surface-soft, #f0f4f0); }
+.map-entry .entry-icons text { background: rgba(255,255,255,.72); }
+.nickname-panel { border-top: 3px solid var(--ul-primary, #247258); }
+.home-footnote { color: #8d9a93; }
+@media (hover: hover) { .home-grid > .ul-panel:hover { transform: translateY(-2px); box-shadow: 0 15px 38px rgba(35, 79, 59, .09); } }
+@media (max-width: 600px) { .map-entry { min-height: 0; }.home-grid > .ul-panel::before { top: 18px; bottom: 18px; } }
 </style>

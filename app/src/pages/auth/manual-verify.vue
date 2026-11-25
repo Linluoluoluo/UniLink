@@ -58,7 +58,7 @@ async function onSubmit() {
   align-items: center;
   width: 100%;
   height: 480rpx;
-  background-color: #ffffff;
+  background-color: var(--ul-surface, #ffffff);
   border-radius: 20rpx;
   overflow: hidden;
 }
@@ -78,13 +78,13 @@ async function onSubmit() {
 
 .photo-placeholder-text {
   font-size: 26rpx;
-  color: #8a8f99;
+  color: var(--ul-text-soft, #627168);
 }
 
 .hint {
   display: block;
   margin-top: 16rpx;
   font-size: 22rpx;
-  color: #a08c5c;
+  color: #9b6d16;
 }
 </style>

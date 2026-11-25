@@ -119,13 +119,13 @@ function goRegister() {
 .app-name {
   font-size: 56rpx;
   font-weight: bold;
-  color: #4a6cf7;
+  color: var(--ul-primary, #247258);
 }
 
 .app-desc {
   margin-top: 12rpx;
   font-size: 26rpx;
-  color: #8a8f99;
+  color: var(--ul-text-soft, #627168);
 }
 
 .form {
@@ -143,8 +143,9 @@ function goRegister() {
   gap: 10rpx;
   margin: 20rpx 0;
   padding: 24rpx;
-  border-radius: 16rpx;
-  background: #eef3ff;
+  border: 1px solid #cce2d5;
+  border-radius: 20rpx;
+  background: var(--ul-primary-soft, #dcefe4);
   overflow-wrap: anywhere;
 }
 
