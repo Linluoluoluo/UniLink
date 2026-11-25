@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -74,6 +75,7 @@ class OnlinePpoTrainer:
         transitions: list[RolloutTransition] = []
         reward_total = 0.0
         action_counts = {name: 0 for name in MaskedHierarchicalActorCritic.ACTION_TYPES}
+        event_counts: dict[str, int] = {}
         latest_info: dict[str, Any] = {}
         self.policy.eval()
         for _ in range(self.config.rollout_steps):
@@ -82,7 +84,13 @@ class OnlinePpoTrainer:
                 output = policy_forward(self.policy, device_observation)
                 distribution = ConcreteActionDistribution(output, device_observation)
                 action_index, action, log_probability, _ = distribution.sample(deterministic=False)
+            metrics_before = self.environment.metrics.as_dict()
             next_observation, reward, done, latest_info = self.environment.step(action)
+            metrics_after = latest_info.get("metrics", {})
+            for name in set(metrics_before) | set(metrics_after):
+                delta = int(metrics_after.get(name, 0)) - int(metrics_before.get(name, 0))
+                if delta > 0:
+                    event_counts[name] = event_counts.get(name, 0) + delta
             transitions.append(
                 RolloutTransition(
                     observation=self.observation,
@@ -106,6 +114,7 @@ class OnlinePpoTrainer:
         rollout_summary = {
             "reward": reward_total,
             "actionCounts": action_counts,
+            "eventCounts": event_counts,
             "environment": latest_info,
         }
         return transitions, next_value, rollout_summary
@@ -177,7 +186,10 @@ class OnlinePpoTrainer:
             "approximateKl": average(kl_values),
         }
 
-    def train(self) -> list[dict[str, Any]]:
+    def train(
+        self,
+        on_update: Callable[[dict[str, Any]], None] | None = None,
+    ) -> list[dict[str, Any]]:
         for update in range(self.config.updates):
             transitions, next_value, rollout = self._collect_rollout()
             rewards = torch.tensor([[transition.reward] for transition in transitions], dtype=torch.float32)
@@ -200,13 +212,16 @@ class OnlinePpoTrainer:
                 "update": update + 1,
                 "rolloutReward": rollout["reward"],
                 "actionCounts": rollout["actionCounts"],
+                "eventCounts": rollout["eventCounts"],
                 "environment": rollout["environment"],
                 **losses,
             }
             self.history.append(record)
+            if on_update is not None:
+                on_update(record)
         return self.history
 
-    def save_checkpoint(self, path: Path) -> None:
+    def save_checkpoint(self, path: Path, run_metadata: dict[str, Any] | None = None) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
@@ -214,6 +229,7 @@ class OnlinePpoTrainer:
                 "optimizerStateDict": self.optimizer.state_dict(),
                 "trainerConfig": asdict(self.config),
                 "simulatorConfig": asdict(self.environment.config),
+                "runMetadata": run_metadata or {},
                 "history": self.history,
             },
             path,

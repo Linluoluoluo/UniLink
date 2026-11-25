@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 checkpoints/
 generated/
+training_runs/
 !data/
 !data/final_label_schema.json
 

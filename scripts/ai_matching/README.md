@@ -74,7 +74,7 @@ conda activate RL
 python -m unittest discover -s tests -v
 python demo.py
 python generate_data.py --output generated/default
-python train_online.py --updates 8 --rollout-steps 96
+python train_online.py --train-id baseline-001 --updates 8 --rollout-steps 96 --log-every 1
 ```
 
 其他机器如果环境中还没有 PyTorch，再根据 `requirements.txt` 安装依赖。
@@ -106,7 +106,18 @@ python train_online.py --updates 8 --rollout-steps 96
 
 `train_online.py` 会创建持续变化的校内用户池。基础到达率在每个 episode 随机采样，并按凌晨、午间和晚间时段调整。每位模拟用户拥有仅供环境使用的隐藏行为参数，策略只能观察等待时间、实体状态、候选组、曝光次数和供需状态。
 
-环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点默认保存到 `checkpoints/online_ppo.pt`，该目录不会提交到 Git。
+环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点和日志默认保存在对应的 `training_runs/<train-id>/` 目录，该目录不会提交到 Git。
+
+### 训练进度与日志
+
+不传 `--train-id` 时，程序按北京时间和随机种子生成，例如 `train-20261125-173000-s20261125`。每次训练写入独立目录：
+
+```text
+training_runs/<train-id>/train.log
+training_runs/<train-id>/checkpoint.pt
+```
+
+`train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、候选组、loss、entropy、KL 和累计耗时。同一个显式 `train-id` 不允许覆盖已有运行。
 
 ## 生产接入边界
 

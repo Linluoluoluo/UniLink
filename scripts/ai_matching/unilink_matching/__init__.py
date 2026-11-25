@@ -16,6 +16,7 @@ from .online_simulator import (
     SimAction,
 )
 from .online_training import OnlinePpoTrainer, OnlineTrainerConfig
+from .training_logging import TrainingRunLogger, default_train_id, unique_train_id, validate_train_id
 from .policy import HierarchicalAction, PolicyDecision, sample_action
 from .synthetic_data import GeneratedDataset, GeneratorConfig, SyntheticDataGenerator
 from .training import clipped_ppo_loss, generalized_advantage_estimate
@@ -40,9 +41,13 @@ __all__ = [
     "PolicyObservation",
     "SimAction",
     "SyntheticDataGenerator",
+    "TrainingRunLogger",
     "UniLinkMatchingModel",
     "clipped_ppo_loss",
     "generalized_advantage_estimate",
     "sample_action",
+    "default_train_id",
+    "unique_train_id",
+    "validate_train_id",
 ]
 
