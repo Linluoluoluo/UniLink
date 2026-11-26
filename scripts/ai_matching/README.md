@@ -48,7 +48,8 @@ USER / INTENT / POST / ACTIVITY / KEYWORD
   - 用户按时段变化的泊松过程随机到达；
   - 用户耐心、接受、忽略、响应延迟、退出和帖子合并确认均按隐藏概率发生；
   - 每一步根据实时状态枚举合法的等待、创建、编辑和展示动作；
-  - 相同用户可以出现在多个候选组，正式选择后触发失效清理。
+  - 相同用户可以出现在多个候选组，正式选择后触发失效清理；
+  - 用有效组数量、活跃需求覆盖率和成员集合多样性的势能差塑造奖励。
 - `unilink_matching/online_model.py`
   - 每次在线决策都从实时 `USER / INTENT / POST / ACTIVITY / KEYWORD` 图运行两层 HGT；
   - 三类兼容度头的输出融合进实体候选表示，并用可见标签增加辅助损失；
@@ -90,7 +91,7 @@ conda activate RL
 python -m unittest discover -s tests -v
 python demo.py
 python generate_data.py --output generated/default
-python benchmark_action_distribution.py
+python benchmark_action_distribution.py --output training_runs/stress/active-demand-32-64-128.json
 python train_online.py --train-id baseline-001 --updates 8 --rollout-steps 96 --log-every 1
 python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt --seeds 100 --eval-id baseline-001-100seed
 ```
@@ -128,6 +129,27 @@ python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt 
 
 环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点和日志默认保存在对应的 `training_runs/<train-id>/` 目录，该目录不会提交到 Git。
 
+### 多候选组奖励
+
+候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：
+
+- 有效组数量：有效组至少包含 2 个实体和 2 个去重用户，目标数量随活跃需求数动态变化，上限为候选组窗口大小；
+- 活跃需求覆盖率：统计被至少一个有效候选组覆盖的去重意向/帖子；
+- 成员集合多样性：使用候选组实体集合间平均 Jaccard 距离。
+
+成员集合完全相同的候选组只计为一个有效组，因此复制候选组不能刷数量或覆盖奖励；近似重复组会因多样性低而少得奖励。创建单例组只有操作成本，把它编辑成有效组后才会产生正向势能增量。三个系数固化在 `data/final_label_schema.json`。
+
+### 32/64/128 活跃需求压力测试
+
+`benchmark_action_distribution.py` 默认构造 10 个候选组、24 个候选用户以及 32/64/128 个活跃意向或帖子的最坏全合法动作窗口。每档分别测量：
+
+- Actor-only 前向；
+- 分层具体动作分布；
+- HGT + 兼容度头 + Set Transformer + PPO 的完整决策；
+- P50/P95 延迟、具体动作数和 P95 吞吐量。
+
+默认 CPU P95 预算为 100 ms，任一档超过预算时脚本以非零状态退出；可用 `--p95-budget-ms` 调整。默认每档预热 10 次、正式测量 50 次，JSON 结果可通过 `--output` 保存。
+
 ### 训练进度与日志
 
 不传 `--train-id` 时，程序按北京时间和随机种子生成，例如 `train-20261125-173000-s20261125`。每次训练写入独立目录：
@@ -137,7 +159,7 @@ training_runs/<train-id>/train.log
 training_runs/<train-id>/checkpoint.pt
 ```
 
-`train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、候选组、loss、entropy、KL 和累计耗时。同一个显式 `train-id` 不允许覆盖已有运行。
+`train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、活跃/有效候选组、候选组塑形奖励 `cgR`、loss、兼容度辅助损失、entropy、KL 和累计耗时。同一个显式 `train-id` 不允许覆盖已有运行。
 
 ### 正式评估
 

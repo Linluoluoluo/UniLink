@@ -132,7 +132,10 @@
       "waitCostPerMinute": -0.001,
       "duplicateExposurePenalty": -0.25,
       "candidateInvalidationPenalty": -0.2,
-      "mergeRejectionOrConflictPenalty": -0.3
+      "mergeRejectionOrConflictPenalty": -0.3,
+      "candidateGroupQuantityPotential": 0.4,
+      "candidateGroupCoveragePotential": 0.2,
+      "candidateGroupDiversityPotential": 0.3
     }
   },
   "simulationHiddenFields": [

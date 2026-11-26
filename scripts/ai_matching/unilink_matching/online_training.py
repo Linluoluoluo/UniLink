@@ -81,6 +81,7 @@ class OnlinePpoTrainer:
         action_counts = {name: 0 for name in MaskedHierarchicalActorCritic.ACTION_TYPES}
         event_counts: dict[str, int] = {}
         latest_info: dict[str, Any] = {}
+        candidate_group_reward_total = 0.0
         self.policy.eval()
         for _ in range(self.config.rollout_steps):
             device_observation = self.observation.to(self.device)
@@ -91,6 +92,7 @@ class OnlinePpoTrainer:
             metrics_before = self.environment.metrics.as_dict()
             next_observation, reward, done, latest_info = self.environment.step(action)
             metrics_after = latest_info.get("metrics", {})
+            candidate_group_reward_total += float(latest_info.get("candidateGroupReward", 0.0))
             for name in set(metrics_before) | set(metrics_after):
                 delta = int(metrics_after.get(name, 0)) - int(metrics_before.get(name, 0))
                 if delta > 0:
@@ -115,6 +117,10 @@ class OnlinePpoTrainer:
             else:
                 next_output = policy_forward(self.policy, self.observation.to(self.device))
                 next_value = next_output.value.detach().cpu()
+        latest_info = {
+            **latest_info,
+            "candidateGroupReward": candidate_group_reward_total,
+        }
         rollout_summary = {
             "reward": reward_total,
             "actionCounts": action_counts,

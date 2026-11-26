@@ -105,6 +105,26 @@ class PendingResponse:
 
 
 @dataclass(frozen=True)
+class CandidateGroupPotential:
+    viable_group_count: int
+    desired_group_count: int
+    quantity_score: float
+    coverage_score: float
+    diversity_score: float
+    total: float
+
+    def as_dict(self) -> dict[str, float | int]:
+        return {
+            "viableGroupCount": self.viable_group_count,
+            "desiredGroupCount": self.desired_group_count,
+            "quantityScore": self.quantity_score,
+            "coverageScore": self.coverage_score,
+            "diversityScore": self.diversity_score,
+            "total": self.total,
+        }
+
+
+@dataclass(frozen=True)
 class SimAction:
     action_type: int
     wait_duration_index: int | None = None
@@ -807,6 +827,64 @@ class OnlineMatchingSimulator:
         )
         return tuple(group.group_id for group in groups[: self.config.maximum_group_candidates])
 
+    def _candidate_group_potential(self) -> CandidateGroupPotential:
+        active_entity_ids = {
+            entity_id for entity_id in self.entities if self._is_entity_selectable(entity_id)
+        }
+        desired_group_count = min(
+            self.config.maximum_group_candidates,
+            max(1, math.ceil(len(active_entity_ids) / 3.0)),
+        )
+        unique_signatures: dict[frozenset[str], str] = {}
+        for group in self.core.groups.values():
+            if group.status != GroupStatus.ACTIVE:
+                continue
+            signature = frozenset(
+                entity_id
+                for entity_id in group.entity_ids
+                if entity_id in active_entity_ids
+            )
+            if len(signature) < 2:
+                continue
+            user_ids = {
+                user_id
+                for entity_id in signature
+                for user_id in self.core.entities[entity_id].user_ids
+            }
+            if len(user_ids) < 2:
+                continue
+            unique_signatures.setdefault(signature, group.group_id)
+
+        signatures = tuple(unique_signatures)
+        viable_group_count = len(signatures)
+        quantity_score = min(1.0, viable_group_count / desired_group_count)
+        covered_entities = set().union(*signatures) if signatures else set()
+        coverage_score = len(covered_entities) / max(1, len(active_entity_ids))
+        if viable_group_count < 2:
+            diversity_score = 0.0
+        else:
+            distances = [
+                1.0 - len(left & right) / max(1, len(left | right))
+                for left_index, left in enumerate(signatures)
+                for right in signatures[left_index + 1 :]
+            ]
+            diversity_score = sum(distances) / len(distances)
+
+        reward_config = self.schema["ppo"]["reward"]
+        total = (
+            reward_config["candidateGroupQuantityPotential"] * quantity_score
+            + reward_config["candidateGroupCoveragePotential"] * coverage_score
+            + reward_config["candidateGroupDiversityPotential"] * diversity_score
+        )
+        return CandidateGroupPotential(
+            viable_group_count=viable_group_count,
+            desired_group_count=desired_group_count,
+            quantity_score=quantity_score,
+            coverage_score=coverage_score,
+            diversity_score=diversity_score,
+            total=total,
+        )
+
     def _candidate_user_ids(self, group_ids: tuple[str, ...]) -> tuple[str, ...]:
         relevant: list[str] = []
         seen: set[str] = set()
@@ -1320,6 +1398,7 @@ class OnlineMatchingSimulator:
         if action.signature() not in legal_signatures:
             raise ValueError(f"action is not legal in the current state: {action.as_dict()}")
 
+        potential_before = self._candidate_group_potential()
         reward = 0.0
         operation_minutes = self.config.base_step_minutes
         if action.action_type == 0:
@@ -1366,7 +1445,11 @@ class OnlineMatchingSimulator:
         else:
             raise ValueError(f"unknown action type: {action.action_type}")
 
+        potential_after_action = self._candidate_group_potential()
+        candidate_group_reward = potential_after_action.total - potential_before.total
+        reward += candidate_group_reward
         reward += self._advance_minutes(operation_minutes)
+        current_potential = self._candidate_group_potential()
         done = self.current_step >= self.config.episode_steps
         observation = self.observe()
         info = {
@@ -1377,6 +1460,9 @@ class OnlineMatchingSimulator:
                 group.status == GroupStatus.ACTIVE for group in self.core.groups.values()
             ),
             "pendingResponses": len(self.pending_responses),
+            "candidateGroupReward": candidate_group_reward,
+            "candidateGroupPotentialAfterAction": potential_after_action.as_dict(),
+            "candidateGroupPotential": current_potential.as_dict(),
             "metrics": self.metrics.as_dict(),
         }
         return observation, float(reward), done, info

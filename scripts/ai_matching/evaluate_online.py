@@ -205,6 +205,11 @@ def run_episode(
     max_active_users = environment.active_user_count
     max_active_entities = len(environment.entities)
     max_active_groups = 0
+    max_viable_groups = 0
+    viable_group_total = 0.0
+    diversity_total = 0.0
+    coverage_total = 0.0
+    candidate_group_reward_total = 0.0
     info: dict[str, Any] = {"metrics": {}}
     done = False
     while not done:
@@ -237,6 +242,13 @@ def run_episode(
             sum(environment._is_entity_selectable(item) for item in environment.entities),
         )
         max_active_groups = max(max_active_groups, int(info["activeCandidateGroups"]))
+        potential = info["candidateGroupPotential"]
+        viable_group_count = int(potential["viableGroupCount"])
+        max_viable_groups = max(max_viable_groups, viable_group_count)
+        viable_group_total += viable_group_count
+        diversity_total += float(potential["diversityScore"])
+        coverage_total += float(potential["coverageScore"])
+        candidate_group_reward_total += float(info["candidateGroupReward"])
 
     metrics = info["metrics"]
     arrivals = int(metrics.get("arrivals", 0))
@@ -265,6 +277,11 @@ def run_episode(
         "maxActiveUsers": max_active_users,
         "maxActiveEntities": max_active_entities,
         "maxActiveGroups": max_active_groups,
+        "maxViableGroups": max_viable_groups,
+        "meanViableGroups": viable_group_total / max(1, decisions),
+        "meanCandidateGroupDiversity": diversity_total / max(1, decisions),
+        "meanCandidateGroupCoverage": coverage_total / max(1, decisions),
+        "candidateGroupReward": candidate_group_reward_total,
         "inferenceMillisecondsPerDecision": inference_seconds * 1000.0 / max(1, decisions),
         **{f"actions.{name}": action_counts.get(name, 0) for name in MaskedHierarchicalActorCritic.ACTION_TYPES},
     }
@@ -316,6 +333,11 @@ SCALAR_FIELDS = (
     "maxActiveUsers",
     "maxActiveEntities",
     "maxActiveGroups",
+    "maxViableGroups",
+    "meanViableGroups",
+    "meanCandidateGroupDiversity",
+    "meanCandidateGroupCoverage",
+    "candidateGroupReward",
     "inferenceMillisecondsPerDecision",
 )
 

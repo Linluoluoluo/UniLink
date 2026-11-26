@@ -150,6 +150,61 @@ class OnlineSimulatorTest(unittest.TestCase):
         )
         self.assertFalse(torch.allclose(before["set"], policy.group_encoder.output[0].weight))
 
+    def test_candidate_group_potential_rewards_distinct_viable_groups_only(self) -> None:
+        environment = OnlineMatchingSimulator(
+            self.simulator_config(initial_users_min=6, initial_users_max=6)
+        )
+        environment.reset()
+        entity_ids = list(environment.entities)[:4]
+        first, _ = environment.core.create_group(entity_ids[0])
+        environment.core.edit_group(
+            first.group_id,
+            "ADD",
+            entity_ids[1],
+            expected_version=first.version,
+        )
+        one_group = environment._candidate_group_potential()
+
+        second, _ = environment.core.create_group(entity_ids[2])
+        environment.core.edit_group(
+            second.group_id,
+            "ADD",
+            entity_ids[3],
+            expected_version=second.version,
+        )
+        two_groups = environment._candidate_group_potential()
+        self.assertEqual(one_group.viable_group_count, 1)
+        self.assertEqual(two_groups.viable_group_count, 2)
+        self.assertGreater(two_groups.diversity_score, 0.0)
+        self.assertGreater(two_groups.total, one_group.total)
+
+        duplicate, _ = environment.core.create_group(entity_ids[0])
+        environment.core.edit_group(
+            duplicate.group_id,
+            "ADD",
+            entity_ids[1],
+            expected_version=duplicate.version,
+        )
+        duplicated = environment._candidate_group_potential()
+        self.assertEqual(duplicated.viable_group_count, 2)
+        self.assertAlmostEqual(duplicated.total, two_groups.total)
+
+    def test_editing_singleton_into_viable_group_emits_shaping_reward(self) -> None:
+        environment = OnlineMatchingSimulator(
+            self.simulator_config(initial_users_min=6, initial_users_max=6)
+        )
+        observation = environment.reset()
+        create = next(action for action in observation.actions if action.name == "CREATE_GROUP")
+        observation, _, _, _ = environment.step(create)
+        edit = next(
+            action
+            for action in observation.actions
+            if action.name == "EDIT_GROUP" and action.operation_index == 0
+        )
+        _, _, _, info = environment.step(edit)
+        self.assertGreater(info["candidateGroupReward"], 0.0)
+        self.assertGreaterEqual(info["candidateGroupPotentialAfterAction"]["viableGroupCount"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
