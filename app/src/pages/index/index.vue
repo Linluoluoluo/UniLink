@@ -2,7 +2,6 @@
   <view class="page ul-page home-page">
     <view class="ul-row home-top">
       <view class="brand"><text class="brand-mark">U</text><view><text class="brand-name">UniLink</text><text class="brand-copy">本校搭子与科研组队</text></view></view>
-      <button class="logout-link" @click="onLogout">退出</button>
     </view>
 
     <CoreProductNav active="discover" :student="me?.identity !== 'alumni'" />
@@ -53,27 +52,20 @@
       <button class="secondary-entry" @click="goGroup"><text class="secondary-icon">♧</text><view><text>群聊</text><text>活动结束后继续同行</text></view><text>→</text></button>
     </view>
 
-    <PunctualityCard v-if="me?.authStatus === 'approved' && me.schoolId !== null" ref="punctualityCard" />
-
-    <view class="ul-panel nickname-panel"><view><text class="ul-section-title">个人展示昵称</text><text class="ul-subtitle">实名只用于后台核验，前台始终展示昵称。</text></view><view class="nickname-row"><input v-model="nicknameInput" class="ul-input" placeholder="输入你的新昵称"><button class="ul-secondary" :disabled="saving" @click="onSaveNickname">{{ saving ? '保存中…' : '保存' }}</button></view></view>
     <text class="home-footnote">UniLink · 先找到同伴，再一起出发</text>
   </view>
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
-import PunctualityCard from '@/components/PunctualityCard.vue'
 import { nameInitial } from '@/api/buddy'
 import { useUserStore } from '@/stores/user'
 import { getToken } from '@/utils/request'
 
 const store = useUserStore()
 const me = ref(store.me)
-const nicknameInput = ref('')
-const saving = ref(false)
-const punctualityCard = ref<InstanceType<typeof PunctualityCard> | null>(null)
 function openActivities() { uni.navigateTo({ url: '/pages/activity/list' }) }
 function goBuddy() { uni.navigateTo({ url: '/pages/buddy/list' }) }
 function goMap() { uni.navigateTo({ url: '/pages/map/list' }) }
@@ -113,34 +105,9 @@ async function ensureAuthed() {
       return
     }
     me.value = user
-    nicknameInput.value = user.nickname
-    await nextTick()
-    await punctualityCard.value?.refresh()
   } catch (e) {
     console.error(e)
   }
-}
-
-async function onSaveNickname() {
-  if (!nicknameInput.value.trim()) {
-    uni.showToast({ title: '昵称不能为空', icon: 'none' })
-    return
-  }
-  saving.value = true
-  try {
-    await store.updateMeNickname(nicknameInput.value.trim())
-    me.value = store.me
-    uni.showToast({ title: '已保存', icon: 'none' })
-  } catch (e) {
-    console.error(e)
-  } finally {
-    saving.value = false
-  }
-}
-
-function onLogout() {
-  store.logout()
-  uni.reLaunch({ url: '/pages/auth/login' })
 }
 
 onShow(ensureAuthed)

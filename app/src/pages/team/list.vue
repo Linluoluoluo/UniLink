@@ -74,7 +74,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
 import { beijingTime, listCompetitions, listTeams, statusLabel, type Competition, type Team, type TeamGap, type TeamMode } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
@@ -121,6 +121,9 @@ function open(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` 
 function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
 function openGaps(team: Team) { return team.gaps.filter(gap => gapRemaining(gap) > 0) }
 
+onLoad(options => {
+  if (options?.mode && tabs.some(tab => tab.value === options.mode)) mode.value = options.mode as TeamMode
+})
 onShow(async () => {
   try {
     const user = await ensureCampus()

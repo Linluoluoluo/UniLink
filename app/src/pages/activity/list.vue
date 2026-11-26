@@ -1,6 +1,6 @@
 <template>
   <view class="page ul-page activity-page">
-    <CoreProductNav active="activity" />
+    <CoreProductNav active="activity" :student="student" />
     <view class="ul-page-header activity-header"><view><text class="ul-eyebrow">MY CAMPUS PLAN</text><text class="ul-title">我的活动与待办</text><text class="ul-subtitle">按时间查看接下来要做什么，变更、邀请和反馈集中处理。</text></view><button class="ul-secondary refresh-action" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '↻ 刷新' }}</button></view>
     <view class="activity-summary">
       <view><text>待我处理</text><strong>{{ pending.length }}</strong></view>
@@ -12,7 +12,7 @@
       <view v-if="pending.length" class="timeline-list">
         <view v-for="n in pending" :key="n.id" class="timeline-item task-item"><view class="timeline-marker">!</view><view class="timeline-content"><text class="timeline-kicker">需要你的确认</text><text class="timeline-title">{{ n.title }}</text><text class="timeline-copy">{{ n.message }}</text><button class="ul-primary timeline-action" @click="openNotice(n)">查看并处理 →</button></view></view>
       </view>
-      <view v-else-if="!loading" class="ul-panel ul-state"><text class="ul-state-symbol">✓</text><text class="ul-state-title">暂时没有待办</text><text class="ul-muted">新的活动变更、岗位邀请或赴约反馈会出现在这里。</text></view>
+      <view v-else-if="!loading" class="ul-panel ul-state"><text class="ul-state-symbol">✓</text><text class="ul-state-title">暂时没有待办</text><text class="ul-muted">{{ student ? '新的活动变更、岗位邀请或赴约反馈会出现在这里。' : '新的活动变更或赴约反馈会出现在这里。' }}</text></view>
     </template>
     <template v-else>
       <view v-if="filtered.length || visibleTeams.length" class="timeline-list">
@@ -26,22 +26,23 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
 import { listActivities, listNotices, readNotice, type ActivityItem, type ActivityNotice } from '@/api/activity'
 import { listTeams, type Team } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
-const activities = ref<ActivityItem[]>([]), notices = ref<ActivityNotice[]>([]), teams = ref<Team[]>([]), loading = ref(false), tab = ref('pending')
+const activities = ref<ActivityItem[]>([]), notices = ref<ActivityNotice[]>([]), teams = ref<Team[]>([]), loading = ref(false), tab = ref('pending'), student = ref(true)
 const tabs = [{ key: 'pending', label: '待我处理' }, { key: 'upcoming', label: '即将开始' }, { key: 'history', label: '历史' }]
 const phaseLabel: Record<string, string> = { recruiting: '即将开始', ongoing: '进行中', ended: '已结束', cancelled: '已取消' }
 const taskKinds = ['change', 'transfer', 'invitation', 'report', 'consultation', 'application']
-const pending = computed(() => notices.value.filter(n => n.state === 'pending' && taskKinds.includes(n.kind)))
-const other = computed(() => notices.value.filter(n => !taskKinds.includes(n.kind)))
+const visibleNotices = computed(() => student.value ? notices.value : notices.value.filter(n => !['invitation', 'application'].includes(n.kind)))
+const pending = computed(() => visibleNotices.value.filter(n => n.state === 'pending' && taskKinds.includes(n.kind)))
+const other = computed(() => visibleNotices.value.filter(n => !taskKinds.includes(n.kind)))
 const upcomingCount = computed(() => activities.value.filter(a => a.participation === 'joined' && ['recruiting', 'ongoing'].includes(a.phase)).length + teams.value.filter(t => t.status !== 'cancelled').length)
 const historyCount = computed(() => activities.value.filter(a => a.participation !== 'joined' || ['ended', 'cancelled'].includes(a.phase)).length + teams.value.filter(t => t.status === 'cancelled').length)
 const visibleTeams = computed(() => teams.value.filter(t => tab.value === 'history' ? t.status === 'cancelled' : t.status !== 'cancelled'))
 const filtered = computed(() => activities.value.filter(a => tab.value === 'upcoming' ? a.participation === 'joined' && ['recruiting', 'ongoing'].includes(a.phase) : a.participation !== 'joined' || ['ended', 'cancelled'].includes(a.phase)))
-async function load() { if (loading.value) return; loading.value = true; try { const user = await ensureCampus(); if (!user) return; [activities.value, notices.value] = await Promise.all([listActivities(), listNotices()]); teams.value = (await listTeams('joined', '', 1)).items } catch (e) { console.error(e) } finally { loading.value = false } }
+async function load() { if (loading.value) return; loading.value = true; try { const user = await ensureCampus(); if (!user) return; student.value = user.identity === 'student'; [activities.value, notices.value] = await Promise.all([listActivities(), listNotices()]); teams.value = student.value ? (await listTeams('joined', '', 1)).items : [] } catch (e) { console.error(e) } finally { loading.value = false } }
 function openActivity(a: ActivityItem) { uni.navigateTo({ url: `/pages/${a.type === 'reunion' ? 'reunion' : 'buddy'}/detail?id=${a.id}` }) }
 function openTeam(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
 function monthDay(value: string) { return value.slice(5, 10).replace('-', '/') }
@@ -49,6 +50,7 @@ function clockTime(value: string) { return value.slice(11, 16) }
 function activityTypeLabel(value: string) { return value === 'reunion' ? '回校局' : '找搭子' }
 function openNotice(n: ActivityNotice) { if (n.kind === 'application') { openTeam(n.refId); return } const page = n.kind === 'change' || n.kind === 'transfer' ? 'activity/change' : n.kind === 'invitation' ? 'team/invitation' : n.kind === 'report' ? 'activity/report' : 'chat/consultation'; uni.navigateTo({ url: `/pages/${page}?id=${n.refId}` }) }
 async function read(id: string) { try { await readNotice(id); await load() } catch (e) { console.error(e) } }
+onLoad(options => { if (options?.tab && tabs.some(item => item.key === options.tab)) tab.value = options.tab })
 onShow(load)
 </script>
 

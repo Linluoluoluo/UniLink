@@ -1,5 +1,5 @@
 <template>
-  <view class="core-nav" aria-label="核心功能导航">
+  <view class="core-nav" :style="{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }" aria-label="核心功能导航">
     <button
       v-for="item in visibleItems"
       :key="item.key"
@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-type NavKey = 'discover' | 'buddy' | 'team' | 'activity'
+type NavKey = 'discover' | 'buddy' | 'team' | 'activity' | 'profile'
 
 interface NavItem {
   key: NavKey
@@ -32,9 +32,10 @@ const items: NavItem[] = [
   { key: 'discover', label: '发现', icon: '⌂', url: '/pages/index/index' },
   { key: 'buddy', label: '找搭子', icon: '◎', url: '/pages/buddy/list' },
   { key: 'team', label: '组队', icon: '◇', url: '/pages/team/list' },
-  { key: 'activity', label: '待办', icon: '✓', url: '/pages/activity/list' },
+  { key: 'activity', label: '活动', icon: '◷', url: '/pages/activity/list' },
+  { key: 'profile', label: '我的', icon: '♙', url: '/pages/profile/index' },
 ]
-const visibleItems = computed(() => props.student ? items : items.filter(item => item.key === 'discover' || item.key === 'activity'))
+const visibleItems = computed(() => props.student ? items : items.filter(item => ['discover', 'activity', 'profile'].includes(item.key)))
 
 function open(item: NavItem) {
   if (item.key === props.active) return
@@ -52,7 +53,6 @@ function open(item: NavItem) {
   top: 10px;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   width: min(100%, 620px);
   margin: 0 auto;
