@@ -6,6 +6,7 @@
 				"navigationBarTitleText": "首页"
 			}
 		},
+		{ "path": "pages/profile/index", "style": { "navigationBarTitleText": "我的" } },
 		
         { "path": "pages/activity/list", "style": { "navigationBarTitleText": "我的活动" } },
         { "path": "pages/activity/report", "style": { "navigationBarTitleText": "赴约核实" } },
