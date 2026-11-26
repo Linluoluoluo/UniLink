@@ -23,7 +23,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--minibatch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--entropy-initial", type=float, default=0.01)
+    parser.add_argument("--entropy-final", type=float, default=0.001)
     parser.add_argument("--episode-steps", type=int, default=288)
+    parser.add_argument("--eval-seeds", type=int, default=4)
+    parser.add_argument("--eval-seed-start", type=int, default=20300001)
+    parser.add_argument("--decode-temperature", type=float, default=0.8)
+    parser.add_argument("--decode-top-k", type=int, default=2)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument(
         "--model",
@@ -68,6 +74,12 @@ def main() -> None:
             epochs_per_update=args.epochs,
             minibatch_size=args.minibatch_size,
             learning_rate=args.learning_rate,
+            entropy_coefficient=args.entropy_initial,
+            entropy_coefficient_final=args.entropy_final,
+            evaluation_seed_count=args.eval_seeds,
+            evaluation_seed_start=args.eval_seed_start,
+            decode_temperature=args.decode_temperature,
+            decode_top_k=args.decode_top_k,
             device=args.device,
         ),
     )
@@ -78,6 +90,7 @@ def main() -> None:
         log_every=args.log_every,
     ) as logger:
         checkpoint_path = args.checkpoint or logger.checkpoint_path
+        best_checkpoint_path = logger.run_dir / "best-checkpoint.pt"
         if checkpoint_path.exists():
             raise FileExistsError(f"refusing to overwrite checkpoint: {checkpoint_path}")
         run_config = {
@@ -86,22 +99,59 @@ def main() -> None:
             "epochs": args.epochs,
             "minibatchSize": args.minibatch_size,
             "learningRate": args.learning_rate,
+            "entropyInitial": args.entropy_initial,
+            "entropyFinal": args.entropy_final,
             "episodeSteps": args.episode_steps,
+            "evaluationSeeds": args.eval_seeds,
+            "evaluationSeedStart": args.eval_seed_start,
+            "decodeTemperature": args.decode_temperature,
+            "decodeTopK": args.decode_top_k,
             "device": args.device,
             "seed": args.seed,
             "model": args.model,
         }
         logger.start(run_config, checkpoint_path)
         started_at = time.perf_counter()
+        best_score = -float("inf")
+        best_update = 0
 
         def report(record):
+            nonlocal best_score, best_update
             logger.update(record, time.perf_counter() - started_at)
+            evaluation = record.get("heldoutEvaluation")
+            if evaluation is None:
+                return
+            score = float(evaluation["reward"])
+            if score <= best_score:
+                return
+            best_score = score
+            best_update = int(record["update"])
+            trainer.save_checkpoint(
+                best_checkpoint_path,
+                run_metadata={
+                    "trainId": train_id,
+                    "bestUpdate": best_update,
+                    "bestHeldoutReward": best_score,
+                    "decodeMode": evaluation["decodeMode"],
+                    "decodeTemperature": args.decode_temperature,
+                    "decodeTopK": args.decode_top_k,
+                },
+            )
+            logger.best(best_update, best_score, best_checkpoint_path)
 
         try:
             history = trainer.train(on_update=report)
             trainer.save_checkpoint(
                 checkpoint_path,
-                run_metadata={"trainId": train_id, "logPath": str(logger.log_path.resolve())},
+                run_metadata={
+                    "trainId": train_id,
+                    "logPath": str(logger.log_path.resolve()),
+                    "bestCheckpointPath": str(best_checkpoint_path.resolve())
+                    if best_update > 0
+                    else None,
+                    "bestUpdate": best_update or None,
+                    "bestHeldoutReward": best_score if best_update > 0 else None,
+                },
             )
             logger.finish(history, time.perf_counter() - started_at, checkpoint_path)
         except Exception as error:

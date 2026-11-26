@@ -49,6 +49,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--progress-every", type=int, default=10)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument("--skip-random", action="store_true")
+    parser.add_argument("--decode-temperature", type=float, default=0.8)
+    parser.add_argument("--decode-top-k", type=int, default=2)
     return parser.parse_args()
 
 
@@ -185,6 +187,8 @@ def run_episode(
     policy_name: str,
     trained_policy: torch.nn.Module,
     device: torch.device,
+    decode_temperature: float,
+    decode_top_k: int,
 ) -> dict[str, Any]:
     needs_graph = policy_name == "trained" and isinstance(trained_policy, OnlineGraphMatchingPolicy)
     config = OnlineSimulatorConfig(
@@ -198,6 +202,8 @@ def run_episode(
     observation = environment.reset(seed=seed)
     heuristic = RuleHeuristicPolicy()
     action_rng = random.Random(seed + 880301)
+    policy_generator = torch.Generator(device=device.type)
+    policy_generator.manual_seed(seed + 99173)
     total_reward = 0.0
     decisions = 0
     inference_seconds = 0.0
@@ -220,7 +226,11 @@ def run_episode(
                 output = policy_forward(trained_policy, device_observation)
                 _, action, _, _ = ConcreteActionDistribution(
                     output, device_observation
-                ).sample(deterministic=True)
+                ).sample(
+                    temperature=decode_temperature,
+                    top_k=decode_top_k,
+                    generator=policy_generator,
+                )
         elif policy_name == "heuristic":
             action = heuristic.select(environment, observation)
         elif policy_name == "random":
@@ -298,8 +308,10 @@ def initialize_worker(checkpoint_path: str) -> None:
     _WORKER_POLICY = load_policy(_WORKER_CHECKPOINT, torch.device("cpu"))
 
 
-def evaluate_seed_in_worker(task: tuple[int, tuple[str, ...]]) -> list[dict[str, Any]]:
-    seed, policy_names = task
+def evaluate_seed_in_worker(
+    task: tuple[int, tuple[str, ...], float, int]
+) -> list[dict[str, Any]]:
+    seed, policy_names, decode_temperature, decode_top_k = task
     if _WORKER_CHECKPOINT is None or _WORKER_POLICY is None:
         raise RuntimeError("evaluation worker was not initialized")
     return [
@@ -309,6 +321,8 @@ def evaluate_seed_in_worker(task: tuple[int, tuple[str, ...]]) -> list[dict[str,
             policy_name,
             _WORKER_POLICY,
             torch.device("cpu"),
+            decode_temperature,
+            decode_top_k,
         )
         for policy_name in policy_names
     ]
@@ -376,6 +390,8 @@ def main() -> None:
         raise ValueError("progress-every must be positive")
     if args.workers < 1:
         raise ValueError("workers must be positive")
+    if args.decode_temperature <= 0 or args.decode_top_k < 1:
+        raise ValueError("invalid constrained decoding configuration")
     if args.device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA was requested but is not available")
     torch.set_num_threads(1)
@@ -388,10 +404,14 @@ def main() -> None:
     started = time.perf_counter()
     print(
         f"Evaluation | checkpoint={args.checkpoint.resolve()} | seeds={args.seeds} | "
-        f"policies={','.join(policy_names)}"
+        f"policies={','.join(policy_names)} | "
+        f"decode=T{args.decode_temperature:.2f}/top-{args.decode_top_k}"
     )
     if args.workers > 1 and args.device == "cpu":
-        tasks = [(seed, tuple(policy_names)) for seed in seeds]
+        tasks = [
+            (seed, tuple(policy_names), args.decode_temperature, args.decode_top_k)
+            for seed in seeds
+        ]
         with ProcessPoolExecutor(
             max_workers=args.workers,
             initializer=initialize_worker,
@@ -414,6 +434,8 @@ def main() -> None:
                         policy_name,
                         trained_policy,
                         device,
+                        args.decode_temperature,
+                        args.decode_top_k,
                     )
                 )
             if index == 1 or index % args.progress_every == 0 or index == len(seeds):
@@ -434,6 +456,11 @@ def main() -> None:
         "independentSeeds": args.seeds,
         "episodeMinutes": checkpoint["simulatorConfig"]["episode_steps"]
         * checkpoint["simulatorConfig"]["base_step_minutes"],
+        "trainedDecode": {
+            "mode": "seeded_temperature_top_k",
+            "temperature": args.decode_temperature,
+            "topK": args.decode_top_k,
+        },
         "heuristicUsesHiddenBehavior": False,
         "policies": {name: aggregate(records_by_policy[name]) for name in policy_names},
         "trainedMinusHeuristic": {

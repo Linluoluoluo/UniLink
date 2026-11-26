@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -33,8 +33,13 @@ class OnlineTrainerConfig:
     clip_ratio: float = 0.2
     value_coefficient: float = 0.5
     entropy_coefficient: float = 0.01
+    entropy_coefficient_final: float = 0.001
     max_gradient_norm: float = 0.5
     compatibility_loss_coefficient: float = 0.1
+    evaluation_seed_count: int = 0
+    evaluation_seed_start: int = 20300001
+    decode_temperature: float = 0.8
+    decode_top_k: int = 2
     device: str = "cpu"
 
     def validate(self) -> None:
@@ -44,6 +49,12 @@ class OnlineTrainerConfig:
             raise ValueError("learning_rate must be positive")
         if self.compatibility_loss_coefficient < 0:
             raise ValueError("compatibility_loss_coefficient cannot be negative")
+        if self.entropy_coefficient < 0 or self.entropy_coefficient_final < 0:
+            raise ValueError("entropy coefficients cannot be negative")
+        if self.evaluation_seed_count < 0:
+            raise ValueError("evaluation_seed_count cannot be negative")
+        if self.decode_temperature <= 0 or self.decode_top_k < 1:
+            raise ValueError("invalid constrained decoding configuration")
         if not 0 < self.gamma <= 1 or not 0 <= self.gae_lambda <= 1:
             raise ValueError("invalid discount configuration")
 
@@ -71,7 +82,13 @@ class OnlinePpoTrainer:
         self.config = config
         self.device = torch.device(config.device)
         self.policy.to(self.device)
-        self.optimizer = torch.optim.AdamW(self.policy.parameters(), lr=config.learning_rate)
+        optimizer_options: dict[str, Any] = {}
+        if self.device.type == "cuda":
+            optimizer_options["fused"] = True
+            torch.set_float32_matmul_precision("high")
+        self.optimizer = torch.optim.AdamW(
+            self.policy.parameters(), lr=config.learning_rate, **optimizer_options
+        )
         self.observation = environment.reset()
         self.history: list[dict[str, Any]] = []
 
@@ -149,11 +166,57 @@ class OnlinePpoTrainer:
         compatibility_loss = self._compatibility_loss(output, observation)
         return log_probability, entropy, output.value[0], compatibility_loss
 
+    @staticmethod
+    def _slice_policy_output(output: PolicyOutput, index: int) -> PolicyOutput:
+        updates: dict[str, Tensor | None] = {}
+        for field in fields(output):
+            value = getattr(output, field.name)
+            updates[field.name] = value[index : index + 1] if value is not None else None
+        return replace(output, **updates)
+
+    def _evaluate_batch(
+        self, transitions: list[RolloutTransition]
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        forward_observations = getattr(self.policy, "forward_observations", None)
+        if forward_observations is None:
+            evaluated = [self._evaluate_transition(transition) for transition in transitions]
+            return (
+                torch.stack([item[0] for item in evaluated]),
+                torch.stack([item[1] for item in evaluated]),
+                torch.stack([item[2] for item in evaluated]),
+                torch.stack([item[3] for item in evaluated]).mean(),
+            )
+
+        observations = [transition.observation for transition in transitions]
+        output = forward_observations(observations)
+        log_probabilities: list[Tensor] = []
+        entropies: list[Tensor] = []
+        for index, transition in enumerate(transitions):
+            sliced = self._slice_policy_output(output, index)
+            distribution = ConcreteActionDistribution(sliced, transition.observation)
+            log_probability, entropy = distribution.evaluate(transition.action_index)
+            log_probabilities.append(log_probability)
+            entropies.append(entropy)
+        if output.compatibility_logits is None or output.compatibility_targets is None:
+            compatibility_loss = output.value.new_zeros(())
+        else:
+            valid = torch.cat([item.entity_mask for item in observations], dim=0).to(self.device)
+            compatibility_loss = F.binary_cross_entropy_with_logits(
+                output.compatibility_logits[valid], output.compatibility_targets[valid]
+            )
+        return (
+            torch.stack(log_probabilities),
+            torch.stack(entropies),
+            output.value,
+            compatibility_loss,
+        )
+
     def _update_policy(
         self,
         transitions: list[RolloutTransition],
         advantages: Tensor,
         returns: Tensor,
+        entropy_coefficient: float,
     ) -> dict[str, float]:
         old_log_probabilities = torch.stack(
             [transition.old_log_probability for transition in transitions]
@@ -173,11 +236,10 @@ class OnlinePpoTrainer:
             permutation = indexes[torch.randperm(len(indexes))]
             for start in range(0, len(permutation), self.config.minibatch_size):
                 batch_indexes = permutation[start : start + self.config.minibatch_size].tolist()
-                evaluated = [self._evaluate_transition(transitions[index]) for index in batch_indexes]
-                new_log_probability = torch.stack([item[0] for item in evaluated])
-                entropy = torch.stack([item[1] for item in evaluated])
-                values = torch.stack([item[2] for item in evaluated])
-                compatibility_loss = torch.stack([item[3] for item in evaluated]).mean()
+                batch_transitions = [transitions[index] for index in batch_indexes]
+                new_log_probability, entropy, values, compatibility_loss = self._evaluate_batch(
+                    batch_transitions
+                )
                 batch_tensor = torch.tensor(batch_indexes, device=self.device, dtype=torch.long)
                 loss = clipped_ppo_loss(
                     new_log_probability,
@@ -188,13 +250,13 @@ class OnlinePpoTrainer:
                     entropy,
                     clip_ratio=self.config.clip_ratio,
                     value_coefficient=self.config.value_coefficient,
-                    entropy_coefficient=self.config.entropy_coefficient,
+                    entropy_coefficient=entropy_coefficient,
                 )
                 total_loss = (
                     loss.total
                     + self.config.compatibility_loss_coefficient * compatibility_loss
                 )
-                self.optimizer.zero_grad()
+                self.optimizer.zero_grad(set_to_none=True)
                 total_loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.policy.parameters(), self.config.max_gradient_norm)
                 self.optimizer.step()
@@ -217,11 +279,94 @@ class OnlinePpoTrainer:
             "compatibilityLoss": average(compatibility_losses),
         }
 
+    def _heldout_evaluation(self) -> dict[str, Any] | None:
+        if self.config.evaluation_seed_count == 0:
+            return None
+        episode_rewards: list[float] = []
+        selection_rates: list[float] = []
+        formal_groups: list[int] = []
+        viable_group_means: list[float] = []
+        diversity_means: list[float] = []
+        action_counts = {name: 0 for name in MaskedHierarchicalActorCritic.ACTION_TYPES}
+        long_waits = 0
+        self.policy.eval()
+        for seed in range(
+            self.config.evaluation_seed_start,
+            self.config.evaluation_seed_start + self.config.evaluation_seed_count,
+        ):
+            simulator_values = {
+                **asdict(self.environment.config),
+                "seed": seed,
+                "build_graph_observations": hasattr(self.policy, "forward_observation"),
+            }
+            environment = OnlineMatchingSimulator(type(self.environment.config)(**simulator_values))
+            observation = environment.reset(seed=seed)
+            generator = torch.Generator(device=self.device.type)
+            generator.manual_seed(seed + 99173)
+            episode_reward = 0.0
+            viable_total = 0.0
+            diversity_total = 0.0
+            decisions = 0
+            info: dict[str, Any] = {"metrics": {}}
+            done = False
+            while not done:
+                with torch.inference_mode():
+                    device_observation = observation.to(self.device)
+                    output = policy_forward(self.policy, device_observation)
+                    _, action, _, _ = ConcreteActionDistribution(
+                        output, device_observation
+                    ).sample(
+                        temperature=self.config.decode_temperature,
+                        top_k=self.config.decode_top_k,
+                        generator=generator,
+                    )
+                observation, reward, done, info = environment.step(action)
+                episode_reward += reward
+                decisions += 1
+                action_counts[action.name] += 1
+                potential = info["candidateGroupPotential"]
+                viable_total += float(potential["viableGroupCount"])
+                diversity_total += float(potential["diversityScore"])
+            metrics = info["metrics"]
+            arrivals = max(1, int(metrics.get("arrivals", 0)))
+            episode_rewards.append(episode_reward)
+            selection_rates.append(int(metrics.get("formalSelections", 0)) / arrivals)
+            formal_groups.append(int(metrics.get("formalGroups", 0)))
+            viable_group_means.append(viable_total / max(1, decisions))
+            diversity_means.append(diversity_total / max(1, decisions))
+            long_waits += int(metrics.get("actionableLongWaits", 0))
+
+        def average(values: list[float] | list[int]) -> float:
+            return float(sum(values) / max(1, len(values)))
+
+        total_actions = sum(action_counts.values())
+        return {
+            "seedStart": self.config.evaluation_seed_start,
+            "seedCount": self.config.evaluation_seed_count,
+            "decodeMode": "seeded_temperature_top_k",
+            "temperature": self.config.decode_temperature,
+            "topK": self.config.decode_top_k,
+            "reward": average(episode_rewards),
+            "selectionRate": average(selection_rates),
+            "formalGroups": average(formal_groups),
+            "meanViableGroups": average(viable_group_means),
+            "meanCandidateGroupDiversity": average(diversity_means),
+            "waitShare": action_counts["WAIT"] / max(1, total_actions),
+            "actionableLongWaits": long_waits,
+            "actionCounts": action_counts,
+        }
+
     def train(
         self,
         on_update: Callable[[dict[str, Any]], None] | None = None,
     ) -> list[dict[str, Any]]:
         for update in range(self.config.updates):
+            progress = update / max(1, self.config.updates - 1)
+            entropy_coefficient = (
+                self.config.entropy_coefficient
+                + progress
+                * (self.config.entropy_coefficient_final - self.config.entropy_coefficient)
+            )
             transitions, next_value, rollout = self._collect_rollout()
             rewards = torch.tensor([[transition.reward] for transition in transitions], dtype=torch.float32)
             values = torch.stack([transition.value for transition in transitions]).unsqueeze(1)
@@ -238,15 +383,20 @@ class OnlinePpoTrainer:
                 transitions,
                 advantages.squeeze(1),
                 returns.squeeze(1),
+                entropy_coefficient,
             )
+            heldout_evaluation = self._heldout_evaluation()
             record = {
                 "update": update + 1,
                 "rolloutReward": rollout["reward"],
                 "actionCounts": rollout["actionCounts"],
                 "eventCounts": rollout["eventCounts"],
                 "environment": rollout["environment"],
+                "entropyCoefficient": entropy_coefficient,
                 **losses,
             }
+            if heldout_evaluation is not None:
+                record["heldoutEvaluation"] = heldout_evaluation
             self.history.append(record)
             if on_update is not None:
                 on_update(record)

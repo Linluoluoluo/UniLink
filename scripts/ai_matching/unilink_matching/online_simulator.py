@@ -290,16 +290,48 @@ class ConcreteActionDistribution:
             self.show_user_mask[show_group_tensor, show_user_tensor] = True
 
     @staticmethod
-    def _distribution(logits: Tensor, mask: Tensor) -> torch.distributions.Categorical:
+    def _distribution(
+        logits: Tensor,
+        mask: Tensor,
+        *,
+        temperature: float = 1.0,
+        top_k: int | None = None,
+    ) -> torch.distributions.Categorical:
         if not bool(mask.any()):
             raise ValueError("factorized action branch has no valid option")
+        if temperature <= 0:
+            raise ValueError("temperature must be positive")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be positive when provided")
+        constrained_mask = mask.clone()
+        valid_count = int(mask.sum().item())
+        if top_k is not None and top_k < valid_count:
+            masked_logits = logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
+            retained = torch.topk(masked_logits, k=top_k).indices
+            constrained_mask.zero_()
+            constrained_mask[retained] = True
         return torch.distributions.Categorical(
-            logits=logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
+            logits=(logits / temperature).masked_fill(
+                ~constrained_mask, torch.finfo(logits.dtype).min
+            )
         )
 
     @staticmethod
-    def _pick(distribution: torch.distributions.Categorical, deterministic: bool) -> Tensor:
-        return distribution.logits.argmax() if deterministic else distribution.sample()
+    def _pick(
+        distribution: torch.distributions.Categorical,
+        deterministic: bool,
+        generator: torch.Generator | None = None,
+    ) -> Tensor:
+        if deterministic:
+            return distribution.logits.argmax()
+        if generator is None:
+            return distribution.sample()
+        return torch.multinomial(
+            distribution.probs,
+            num_samples=1,
+            replacement=True,
+            generator=generator,
+        ).squeeze(0)
 
     def _operation_logits(self, group_index: int) -> Tensor:
         if self.output.group_operation_logits is not None:
@@ -447,39 +479,66 @@ class ConcreteActionDistribution:
             entropy = entropy + type_probabilities[3] * conditional_entropy
         return entropy
 
-    def sample(self, deterministic: bool = False) -> tuple[int, SimAction, Tensor, Tensor]:
-        type_distribution = self._distribution(self.output.action_type_logits[0], self.type_mask)
-        action_type = int(self._pick(type_distribution, deterministic).item())
+    def sample(
+        self,
+        deterministic: bool = False,
+        *,
+        temperature: float = 1.0,
+        top_k: int | None = None,
+        generator: torch.Generator | None = None,
+    ) -> tuple[int, SimAction, Tensor, Tensor]:
+        """从合法动作树采样。
+
+        ``temperature`` 与 ``top_k`` 会逐层应用，因此非法动作永远不会被重新放入
+        候选集合；传入固定种子的 ``generator`` 可得到可复现但非 argmax 的解码。
+        """
+
+        distribution_args = {"temperature": temperature, "top_k": top_k}
+        type_distribution = self._distribution(
+            self.output.action_type_logits[0], self.type_mask, **distribution_args
+        )
+        action_type = int(self._pick(type_distribution, deterministic, generator).item())
         wait_index = group_index = operation_index = entity_index = user_index = None
         if action_type == 0:
-            branch = self._distribution(self.output.wait_duration_logits[0], self.wait_mask)
-            wait_index = int(self._pick(branch, deterministic).item())
+            branch = self._distribution(
+                self.output.wait_duration_logits[0], self.wait_mask, **distribution_args
+            )
+            wait_index = int(self._pick(branch, deterministic, generator).item())
         elif action_type == 1:
-            branch = self._distribution(self.output.entity_pointer_logits[0], self.create_entity_mask)
-            entity_index = int(self._pick(branch, deterministic).item())
+            branch = self._distribution(
+                self.output.entity_pointer_logits[0], self.create_entity_mask, **distribution_args
+            )
+            entity_index = int(self._pick(branch, deterministic, generator).item())
         elif action_type == 2:
             group_distribution = self._distribution(
-                self.output.group_pointer_logits[0], self.edit_group_mask
+                self.output.group_pointer_logits[0], self.edit_group_mask, **distribution_args
             )
-            group_index = int(self._pick(group_distribution, deterministic).item())
+            group_index = int(self._pick(group_distribution, deterministic, generator).item())
             operation_distribution = self._distribution(
-                self._operation_logits(group_index), self.edit_operation_mask[group_index]
+                self._operation_logits(group_index),
+                self.edit_operation_mask[group_index],
+                **distribution_args,
             )
-            operation_index = int(self._pick(operation_distribution, deterministic).item())
+            operation_index = int(
+                self._pick(operation_distribution, deterministic, generator).item()
+            )
             entity_distribution = self._distribution(
                 self._edit_entity_logits(group_index, operation_index),
                 self.edit_entity_mask[group_index, operation_index],
+                **distribution_args,
             )
-            entity_index = int(self._pick(entity_distribution, deterministic).item())
+            entity_index = int(self._pick(entity_distribution, deterministic, generator).item())
         elif action_type == 3:
             group_distribution = self._distribution(
-                self.output.group_pointer_logits[0], self.show_group_mask
+                self.output.group_pointer_logits[0], self.show_group_mask, **distribution_args
             )
-            group_index = int(self._pick(group_distribution, deterministic).item())
+            group_index = int(self._pick(group_distribution, deterministic, generator).item())
             user_distribution = self._distribution(
-                self._show_user_logits(group_index), self.show_user_mask[group_index]
+                self._show_user_logits(group_index),
+                self.show_user_mask[group_index],
+                **distribution_args,
             )
-            user_index = int(self._pick(user_distribution, deterministic).item())
+            user_index = int(self._pick(user_distribution, deterministic, generator).item())
         parameters = (
             action_type,
             wait_index,
@@ -884,6 +943,41 @@ class OnlineMatchingSimulator:
             diversity_score=diversity_score,
             total=total,
         )
+
+    def _has_actionable_demand(self) -> bool:
+        """是否至少存在一对可以组成候选组的活跃需求。
+
+        该判断只用于奖励塑形，不参与动作掩码：即使满足条件，30/120 分钟等待
+        仍然是合法动作，策略可以在确有必要时承担惩罚后选择等待。
+        """
+
+        threshold = float(
+            self.schema["ppo"]["softConstraintThresholds"][
+                "actionableDemandCompatibility"
+            ]
+        )
+        selectable = [
+            self.entities[entity_id]
+            for entity_id in self.entities
+            if self._is_entity_selectable(entity_id)
+        ]
+        for left_index, left in enumerate(selectable):
+            for right in selectable[left_index + 1 :]:
+                if left.owner_user_id == right.owner_user_id:
+                    continue
+                if tuple(sorted((left.owner_user_id, right.owner_user_id))) in self.blocked_pairs:
+                    continue
+                combined_users = {
+                    *left.current_member_ids,
+                    *right.current_member_ids,
+                    left.owner_user_id,
+                    right.owner_user_id,
+                }
+                if len(combined_users) > min(left.maximum_people, right.maximum_people):
+                    continue
+                if self._entity_compatibility(left, right) >= threshold:
+                    return True
+        return False
 
     def _candidate_user_ids(self, group_ids: tuple[str, ...]) -> tuple[str, ...]:
         relevant: list[str] = []
@@ -1399,12 +1493,27 @@ class OnlineMatchingSimulator:
             raise ValueError(f"action is not legal in the current state: {action.as_dict()}")
 
         potential_before = self._candidate_group_potential()
+        actionable_demand_before = (
+            potential_before.viable_group_count == 0 and self._has_actionable_demand()
+        )
         reward = 0.0
+        actionable_long_wait_penalty = 0.0
         operation_minutes = self.config.base_step_minutes
         if action.action_type == 0:
             assert action.wait_duration_index is not None
             operation_minutes = MaskedHierarchicalActorCritic.WAIT_MINUTES[action.wait_duration_index]
             reward += self.schema["ppo"]["reward"]["waitCostPerMinute"] * operation_minutes
+            long_wait_minutes = int(
+                self.schema["ppo"]["softConstraintThresholds"]["longWaitMinutes"]
+            )
+            if actionable_demand_before and operation_minutes >= long_wait_minutes:
+                actionable_long_wait_penalty = (
+                    self.schema["ppo"]["reward"]["actionableLongWaitPenaltyPer30Minutes"]
+                    * operation_minutes
+                    / 30.0
+                )
+                reward += actionable_long_wait_penalty
+                self.metrics.increment("actionableLongWaits")
             self.metrics.increment("waitActions")
         elif action.action_type == 1:
             assert action.entity_id is not None
@@ -1460,6 +1569,8 @@ class OnlineMatchingSimulator:
                 group.status == GroupStatus.ACTIVE for group in self.core.groups.values()
             ),
             "pendingResponses": len(self.pending_responses),
+            "actionableDemandBeforeAction": actionable_demand_before,
+            "actionableLongWaitPenalty": actionable_long_wait_penalty,
             "candidateGroupReward": candidate_group_reward,
             "candidateGroupPotentialAfterAction": potential_after_action.as_dict(),
             "candidateGroupPotential": current_potential.as_dict(),

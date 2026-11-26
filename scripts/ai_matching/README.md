@@ -57,6 +57,8 @@ USER / INTENT / POST / ACTIVITY / KEYWORD
 - `unilink_matching/online_training.py`
   - 直接从在线环境收集 rollout；
   - 使用动态分层动作分布、兼容度辅助损失、GAE 和 PPO clipped objective 更新整套模型；
+  - 将一个 minibatch 的异构图拼成无跨图边的 disjoint graph，一次完成 HGT/兼容度头/Set Transformer 的 GPU 前向与反向；
+  - 每轮用固定留出种子做可复现的温度 + top-k 评估，并按留出奖励保存最佳 checkpoint；
   - 不需要提前生成固定 PPO 轨迹。
 
 具体动作概率采用条件分解，不再把所有组合摊平成一个大分类：
@@ -92,8 +94,8 @@ python -m unittest discover -s tests -v
 python demo.py
 python generate_data.py --output generated/default
 python benchmark_action_distribution.py --output training_runs/stress/active-demand-32-64-128.json
-python train_online.py --train-id baseline-001 --updates 8 --rollout-steps 96 --log-every 1
-python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt --seeds 100 --eval-id baseline-001-100seed
+python train_online.py --train-id graph-001 --updates 8 --rollout-steps 96 --eval-seeds 4 --entropy-initial 0.01 --entropy-final 0.001 --decode-temperature 0.8 --decode-top-k 2 --log-every 1
+python evaluate_online.py --checkpoint training_runs/graph-001/best-checkpoint.pt --seeds 100 --eval-id graph-001-100seed --decode-temperature 0.8 --decode-top-k 2
 ```
 
 其他机器如果环境中还没有 PyTorch，再根据 `requirements.txt` 安装依赖。
@@ -139,6 +141,24 @@ python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt 
 
 成员集合完全相同的候选组只计为一个有效组，因此复制候选组不能刷数量或覆盖奖励；近似重复组会因多样性低而少得奖励。创建单例组只有操作成本，把它编辑成有效组后才会产生正向势能增量。三个系数固化在 `data/final_label_schema.json`。
 
+### 长等待软约束
+
+当状态中没有有效候选组，但至少存在一对来自不同用户、未拉黑、容量可容纳且兼容度不低于 0.5 的活跃需求时，选择 30/120 分钟等待会额外产生每 30 分钟 `-0.15` 的塑形惩罚。这个判断只进入奖励：三种等待时长的 mask 始终保持可用，不会在训练或部署时用规则强行屏蔽长等待。
+
+### 熵退火、留出评估与约束解码
+
+训练默认把 entropy 系数从 `0.01` 线性退火到 `0.001`。每个 update 完成后，使用同一组固定留出种子和固定采样器种子执行完整 episode，因此不同 update 的指标可以直接比较且可重复。推理不再使用纯 argmax，而是在动作树的每一层先保留合法 top-2，再以温度 0.8 采样；Action Mask 仍然优先应用，非法动作不会因 top-k 而恢复。
+
+每个训练目录同时保存：
+
+```text
+training_runs/<train-id>/train.log
+training_runs/<train-id>/checkpoint.pt
+training_runs/<train-id>/best-checkpoint.pt
+```
+
+`checkpoint.pt` 是最后一轮状态，`best-checkpoint.pt` 是固定留出集平均奖励最高的一轮，正式评估和部署优先使用后者。
+
 ### 32/64/128 活跃需求压力测试
 
 `benchmark_action_distribution.py` 默认构造 10 个候选组、24 个候选用户以及 32/64/128 个活跃意向或帖子的最坏全合法动作窗口。每档分别测量：
@@ -157,15 +177,16 @@ python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt 
 ```text
 training_runs/<train-id>/train.log
 training_runs/<train-id>/checkpoint.pt
+training_runs/<train-id>/best-checkpoint.pt
 ```
 
-`train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、活跃/有效候选组、候选组塑形奖励 `cgR`、loss、兼容度辅助损失、entropy、KL 和累计耗时。同一个显式 `train-id` 不允许覆盖已有运行。
+`train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、活跃/有效候选组、候选组塑形奖励 `cgR`、loss、兼容度辅助损失、entropy 及其当前系数、KL，以及固定留出集的奖励/选择率/等待占比。留出奖励刷新最佳值时会立即记录 `Best` 行并覆盖保存 `best-checkpoint.pt`。同一个显式 `train-id` 不允许覆盖已有运行。
 
 ### 正式评估
 
 `evaluate_online.py` 默认使用互不重复的留出种子，对比三种策略：
 
-- checkpoint 的确定性策略；
+- checkpoint 的固定种子温度 + top-k 约束采样策略；
 - 只使用产品可见字段的规则启发式策略；
 - 先均匀选择动作类型、再均匀选择合法具体动作的随机策略。
 

@@ -93,12 +93,20 @@ class TrainingRunLogger:
             f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']} "
             f"model={config.get('model', 'legacy')}"
         )
+        self.write(
+            "Schedule | "
+            f"entropy={config.get('entropyInitial', 0.01):.4f}->"
+            f"{config.get('entropyFinal', 0.001):.4f} | "
+            f"heldout={config.get('evaluationSeeds', 0)} fixed seeds | "
+            f"decode=T{config.get('decodeTemperature', 0.8):.2f}/top-"
+            f"{config.get('decodeTopK', 2)}"
+        )
         self.write(f"Log | {self.log_path.resolve()}")
         self.write(f"Checkpoint | {checkpoint_path.resolve()}")
         self.write("-" * 96)
         self.write(
             "update      reward/avg10    events(S/G/M)  actions(W/C/E/S)  users/groups/viable  "
-            "cgR    loss/compat/entropy/KL        elapsed"
+            "cgR    loss/compat/H/coef/KL       eval(R/S/W)       elapsed"
         )
 
     def update(self, record: dict[str, Any], elapsed_seconds: float) -> None:
@@ -111,6 +119,14 @@ class TrainingRunLogger:
         events = record.get("eventCounts", {})
         actions = record.get("actionCounts", {})
         environment = record.get("environment", {})
+        evaluation = record.get("heldoutEvaluation", {})
+        evaluation_text = (
+            f"{float(evaluation['reward']):>6.2f}/"
+            f"{float(evaluation['selectionRate']) * 100:>4.1f}%/"
+            f"{float(evaluation['waitShare']) * 100:>4.1f}%"
+            if evaluation
+            else "     -/    -/    -"
+        )
         self.write(
             f"[{update:04d}/{self.total_updates:04d}] "
             f"{reward:>7.3f}/{average_reward:>7.3f}  "
@@ -128,8 +144,16 @@ class TrainingRunLogger:
             f"{float(record['loss']):>7.4f}/"
             f"{float(record.get('compatibilityLoss', 0.0)):>6.3f}/"
             f"{float(record['entropy']):>6.3f}/"
+            f"{float(record.get('entropyCoefficient', 0.0)):>5.3f}/"
             f"{float(record['approximateKl']):>7.4f}  "
+            f"{evaluation_text}  "
             f"{format_duration(elapsed_seconds)}"
+        )
+
+    def best(self, update: int, reward: float, checkpoint_path: Path) -> None:
+        self.write(
+            f"Best | update={update:04d} heldoutReward={reward:.3f} | "
+            f"{checkpoint_path.resolve()}"
         )
 
     def finish(self, history: list[dict[str, Any]], elapsed_seconds: float, checkpoint_path: Path) -> None:

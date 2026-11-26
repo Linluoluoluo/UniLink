@@ -111,6 +111,10 @@
     "actions": ["WAIT", "CREATE_GROUP", "EDIT_GROUP", "SHOW_GROUP"],
     "waitMinutes": [5, 30, 120],
     "editOperations": ["ADD", "REMOVE"],
+    "softConstraintThresholds": {
+      "actionableDemandCompatibility": 0.5,
+      "longWaitMinutes": 30
+    },
     "actionMaskRules": [
       "sameSchool",
       "notBlocked",
@@ -130,6 +134,7 @@
       "editGroupCost": -0.01,
       "showGroupCost": -0.03,
       "waitCostPerMinute": -0.001,
+      "actionableLongWaitPenaltyPer30Minutes": -0.15,
       "duplicateExposurePenalty": -0.25,
       "candidateInvalidationPenalty": -0.2,
       "mergeRejectionOrConflictPenalty": -0.3,
