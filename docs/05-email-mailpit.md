@@ -8,7 +8,7 @@ Tailscale 不提供邮箱。UniLink 使用运行在当前 Windows 电脑上的 M
 
 1. 打开 [Mailpit Releases](https://github.com/axllent/mailpit/releases)。
 2. 下载最新的 `mailpit-windows-amd64.zip`。
-3. 解压为 `C:\Tools\Mailpit\mailpit.exe`。
+3. 解压为 `C:\Application\mailpit\mailpit.exe`。
 
 Mailpit 默认提供 SMTP 1025 和 Web UI 8025；本项目显式限制 SMTP 为本机回环地址，并把 Web UI 绑定到 Tailscale IP。
 
@@ -20,7 +20,7 @@ Mailpit 默认提供 SMTP 1025 和 Web UI 8025；本项目显式限制 SMTP 为�
 $tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\UniLink" | Out-Null
 $env:MP_UI_AUTH = 'admin:change-this-password'
-C:\Tools\Mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
+& 'C:\Application\mailpit\mailpit.exe' --smtp '127.0.0.1:1025' --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
 ```
 
 不要关闭此终端。邮件保存在 `%LOCALAPPDATA%\UniLink\mailpit.db`，重启 Mailpit 后仍保留。
@@ -30,6 +30,7 @@ C:\Tools\Mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen "${tailscaleIp}:8025
 在启动 Spring Boot 的同一个 PowerShell 中设置：
 
 ```powershell
+cd C:\Documents\2026_second_half\UniLink\server
 $env:SERVER_ADDRESS = '127.0.0.1'
 $env:AUTH_DEV_RETURN_CODE = 'false'
 $env:DEMO_MAILPIT_ENABLED = 'false'
@@ -58,7 +59,26 @@ VITE_DEMO_MAILPIT=false
 
 `VITE_DEMO_MAILPIT=false` 是正确配置：注册页使用普通邮箱输入框，所有收件人邮件仍会被 Mailpit 捕获。
 
-## 5. 查看验证码
+## 5. 启动管理员后台
+
+新开 PowerShell：
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\admin
+npm.cmd install
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+npm.cmd run dev -- --host $tailscaleIp
+```
+
+`npm.cmd install` 只需在首次运行或依赖变化后执行。启动后，本机或同一 tailnet 中的设备打开：
+
+```text
+http://100.78.4.119:5174
+```
+
+管理员邮箱使用 `admin@unilink.local`。点击发送验证码后，在 Mailpit 网页收件箱查看邮件。
+
+## 6. 查看验证码
 
 1. 在 app 或 admin 输入测试邮箱并点击发送验证码。
 2. 本机或同一 tailnet 设备打开 `http://<本机 Tailscale IP>:8025`。
@@ -71,7 +91,7 @@ VITE_DEMO_MAILPIT=false
 http://100.78.4.119:8025
 ```
 
-## 6. 常见问题
+## 7. 常见问题
 
 - 页面无法访问：执行 `tailscale ip -4`，确认 Mailpit 的 `--listen` 使用同一个 IP。
 - 后端提示邮件服务未配置：确认环境变量是在启动 Maven 的同一个终端中设置的。

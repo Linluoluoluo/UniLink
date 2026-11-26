@@ -55,7 +55,7 @@ CREATE DATABASE unilink DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 
 按 [`server/README.md`](server/README.md) 创建不入库的 `server/src/main/resources/application-local.yml`，填写本机 MySQL 账号和密码。
 
-从 [Mailpit Releases](https://github.com/axllent/mailpit/releases) 下载最新的 `mailpit-windows-amd64.zip`，解压为 `C:\Tools\Mailpit\mailpit.exe`。
+从 [Mailpit Releases](https://github.com/axllent/mailpit/releases) 下载最新的 `mailpit-windows-amd64.zip`，解压为 `C:\Application\mailpit\mailpit.exe`。
 
 项目本机配置已统一为：
 
@@ -80,7 +80,7 @@ VITE_PROXY_TARGET=http://127.0.0.1:8080
 $tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\UniLink" | Out-Null
 $env:MP_UI_AUTH = 'admin:change-this-password'
-C:\Tools\Mailpit\mailpit.exe --smtp 127.0.0.1:1025 --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
+& 'C:\Application\mailpit\mailpit.exe' --smtp '127.0.0.1:1025' --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
 ```
 
 保持终端运行。网页收件箱为 `http://<本机 Tailscale IP>:8025`，用户名为 `admin`，密码是上面设置的 `MP_UI_AUTH` 密码。SMTP 只监听 `127.0.0.1:1025`，tailnet 中其他设备不能直接向 SMTP 投递邮件。
