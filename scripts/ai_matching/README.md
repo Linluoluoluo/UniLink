@@ -49,10 +49,26 @@ USER / INTENT / POST / ACTIVITY / KEYWORD
   - 用户耐心、接受、忽略、响应延迟、退出和帖子合并确认均按隐藏概率发生；
   - 每一步根据实时状态枚举合法的等待、创建、编辑和展示动作；
   - 相同用户可以出现在多个候选组，正式选择后触发失效清理。
+- `unilink_matching/online_model.py`
+  - 每次在线决策都从实时 `USER / INTENT / POST / ACTIVITY / KEYWORD` 图运行两层 HGT；
+  - 三类兼容度头的输出融合进实体候选表示，并用可见标签增加辅助损失；
+  - 每个候选组的成员集合经 Set Transformer 编码后交给 PPO 指针头。
 - `unilink_matching/online_training.py`
   - 直接从在线环境收集 rollout；
-  - 使用动态分层动作分布、GAE 和 PPO clipped objective 更新策略；
+  - 使用动态分层动作分布、兼容度辅助损失、GAE 和 PPO clipped objective 更新整套模型；
   - 不需要提前生成固定 PPO 轨迹。
+
+具体动作概率采用条件分解，不再把所有组合摊平成一个大分类：
+
+```text
+动作类型
+├─ WAIT → 等待时长
+├─ CREATE_GROUP → 实体
+├─ EDIT_GROUP → 候选组 → 添加/移除 → 实体
+└─ SHOW_GROUP → 候选组 → 用户
+```
+
+PPO 使用各层条件概率之和作为联合 log-probability，并用熵的链式法则计算精确联合熵。动态合法性掩码仍来自同一套业务状态机。
 
 ## 与最终标签方案的对应
 
@@ -74,7 +90,9 @@ conda activate RL
 python -m unittest discover -s tests -v
 python demo.py
 python generate_data.py --output generated/default
+python benchmark_action_distribution.py
 python train_online.py --train-id baseline-001 --updates 8 --rollout-steps 96 --log-every 1
+python evaluate_online.py --checkpoint training_runs/baseline-001/checkpoint.pt --seeds 100 --eval-id baseline-001-100seed
 ```
 
 其他机器如果环境中还没有 PyTorch，再根据 `requirements.txt` 安装依赖。
@@ -106,6 +124,8 @@ python train_online.py --train-id baseline-001 --updates 8 --rollout-steps 96 --
 
 `train_online.py` 会创建持续变化的校内用户池。基础到达率在每个 episode 随机采样，并按凌晨、午间和晚间时段调整。每位模拟用户拥有仅供环境使用的隐藏行为参数，策略只能观察等待时间、实体状态、候选组、曝光次数和供需状态。
 
+新训练默认使用 `--model graph`，即完整的 HGT + 兼容度头 + Set Transformer + PPO。只有在复现实验或加载早期 PPO-only 架构时才使用 `--model legacy`。已经生成的 `baseline-001` 属于 legacy checkpoint；它的正式评估不能反向证明图模型效果，完整图模型需要另起 train-id 重新训练。
+
 环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点和日志默认保存在对应的 `training_runs/<train-id>/` 目录，该目录不会提交到 Git。
 
 ### 训练进度与日志
@@ -118,6 +138,16 @@ training_runs/<train-id>/checkpoint.pt
 ```
 
 `train.log` 与终端正常训练输出完全一致。`--log-every 5` 表示每 5 次 update 打印一行；首轮和最后一轮始终打印。表头使用 ASCII，避免 Windows 终端乱码。`events(S/G/M)` 分别表示正式选择、正式成局和帖子合并，`actions(W/C/E/S)` 分别表示等待、创建、编辑和展示。每行同时显示当前奖励、近 10 轮平均奖励、活跃用户、候选组、loss、entropy、KL 和累计耗时。同一个显式 `train-id` 不允许覆盖已有运行。
+
+### 正式评估
+
+`evaluate_online.py` 默认使用互不重复的留出种子，对比三种策略：
+
+- checkpoint 的确定性策略；
+- 只使用产品可见字段的规则启发式策略；
+- 先均匀选择动作类型、再均匀选择合法具体动作的随机策略。
+
+规则启发式会根据活动项目、模糊时间兼容、关键词、人数、等待时长、截止时间和候选组状态执行“建组—加人—展示”，不会读取模拟器隐藏的接受概率、忽略概率、耐心或退出概率。结果写入 `training_runs/evaluations/<eval-id>/report.json` 和逐 episode 的 `episodes.csv`，包含均值、标准差、95% 置信区间、分位数及逐种子配对差异。CPU 默认并行使用最多 4 个进程；需要串行复现时传 `--workers 1`。
 
 ## 生产接入边界
 

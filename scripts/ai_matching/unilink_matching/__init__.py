@@ -15,6 +15,7 @@ from .online_simulator import (
     PolicyObservation,
     SimAction,
 )
+from .online_model import OnlineGraphMatchingPolicy
 from .online_training import OnlinePpoTrainer, OnlineTrainerConfig
 from .training_logging import TrainingRunLogger, default_train_id, unique_train_id, validate_train_id
 from .policy import HierarchicalAction, PolicyDecision, sample_action
@@ -33,6 +34,7 @@ __all__ = [
     "MaskedHierarchicalActorCritic",
     "ConcreteActionDistribution",
     "OnlineMatchingSimulator",
+    "OnlineGraphMatchingPolicy",
     "OnlinePpoTrainer",
     "OnlineSimulatorConfig",
     "OnlineTrainerConfig",

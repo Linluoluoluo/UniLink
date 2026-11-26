@@ -17,7 +17,9 @@ import torch
 from torch import Tensor
 
 from .environment import CandidateGroupEnvironment, Entity, EntityKind, GroupStatus
+from .graph import HeterogeneousGraph
 from .models import MaskedHierarchicalActorCritic, PolicyOutput
+from .online_model import ONLINE_NODE_TYPES, ONLINE_RELATIONS, OnlineGraphInput
 from .synthetic_data import load_default_schema
 
 
@@ -35,8 +37,10 @@ class OnlineSimulatorConfig:
     maximum_entity_candidates: int = 32
     maximum_group_candidates: int = 10
     maximum_user_candidates: int = 24
+    maximum_group_entities: int = 10
     embedding_dim: int = 128
     repeat_show_cooldown_steps: int = 6
+    build_graph_observations: bool = True
 
     def validate(self) -> None:
         if self.base_step_minutes < 1:
@@ -51,6 +55,7 @@ class OnlineSimulatorConfig:
             self.maximum_entity_candidates,
             self.maximum_group_candidates,
             self.maximum_user_candidates,
+            self.maximum_group_entities,
         ) < 1:
             raise ValueError("candidate limits must be positive")
         if self.embedding_dim < 104:
@@ -156,6 +161,7 @@ class PolicyObservation:
     entity_ids: tuple[str, ...]
     user_ids: tuple[str, ...]
     actions: tuple[SimAction, ...]
+    graph_input: OnlineGraphInput | None
 
     def to(self, device: torch.device | str) -> "PolicyObservation":
         return PolicyObservation(
@@ -173,152 +179,314 @@ class PolicyObservation:
             entity_ids=self.entity_ids,
             user_ids=self.user_ids,
             actions=self.actions,
+            graph_input=self.graph_input.to(device) if self.graph_input is not None else None,
         )
 
 
 class ConcreteActionDistribution:
-    """把分层策略头与动态合法动作集合组合成一个严格归一化分布。"""
+    """按动作树因子化采样，不构造或归一化扁平的具体动作全集。"""
 
     def __init__(self, output: PolicyOutput, observation: PolicyObservation) -> None:
         if output.action_type_logits.shape[0] != 1:
             raise ValueError("online simulation currently expects batch size 1")
+        self.output = output
+        self.observation = observation
         self.actions = observation.actions
         if not self.actions:
             raise ValueError("at least one concrete action is required")
-        action_type_logits = output.action_type_logits[0]
-        type_present = torch.zeros_like(action_type_logits, dtype=torch.bool)
-        for action in self.actions:
-            type_present[action.action_type] = True
-        type_log_probability = torch.log_softmax(
-            action_type_logits.masked_fill(~type_present, torch.finfo(action_type_logits.dtype).min), dim=0
+        device = output.action_type_logits.device
+        self.type_mask = torch.zeros_like(output.action_type_logits[0], dtype=torch.bool)
+        self.wait_mask = torch.zeros_like(output.wait_duration_logits[0], dtype=torch.bool)
+        self.create_entity_mask = torch.zeros_like(output.entity_pointer_logits[0], dtype=torch.bool)
+        group_count = output.group_pointer_logits.shape[1]
+        entity_count = output.entity_pointer_logits.shape[1]
+        user_count = output.user_pointer_logits.shape[1]
+        operation_count = output.operation_logits.shape[1]
+        self.edit_group_mask = torch.zeros(group_count, dtype=torch.bool, device=device)
+        self.edit_operation_mask = torch.zeros(
+            group_count, operation_count, dtype=torch.bool, device=device
         )
-
-        scores: list[Tensor] = []
-        for action in self.actions:
-            score = type_log_probability[action.action_type]
-            same_type = [candidate for candidate in self.actions if candidate.action_type == action.action_type]
+        self.edit_entity_mask = torch.zeros(
+            group_count, operation_count, entity_count, dtype=torch.bool, device=device
+        )
+        self.show_group_mask = torch.zeros(group_count, dtype=torch.bool, device=device)
+        self.show_user_mask = torch.zeros(
+            group_count, user_count, dtype=torch.bool, device=device
+        )
+        self._index_by_parameters: dict[tuple[int | None, ...], int] = {}
+        type_indexes: list[int] = []
+        wait_indexes: list[int] = []
+        create_entity_indexes: list[int] = []
+        edit_group_indexes: list[int] = []
+        edit_operation_indexes: list[int] = []
+        edit_entity_indexes: list[int] = []
+        show_group_indexes: list[int] = []
+        show_user_indexes: list[int] = []
+        for action_index, action in enumerate(self.actions):
+            type_indexes.append(action.action_type)
             if action.action_type == 0:
-                valid_wait = torch.zeros_like(output.wait_duration_logits[0], dtype=torch.bool)
-                for candidate in same_type:
-                    assert candidate.wait_duration_index is not None
-                    valid_wait[candidate.wait_duration_index] = True
-                wait_log_probability = torch.log_softmax(
-                    output.wait_duration_logits[0].masked_fill(
-                        ~valid_wait, torch.finfo(output.wait_duration_logits.dtype).min
-                    ),
-                    dim=0,
-                )
                 assert action.wait_duration_index is not None
-                score = score + wait_log_probability[action.wait_duration_index]
+                wait_indexes.append(action.wait_duration_index)
             elif action.action_type == 1:
-                valid_entity = torch.zeros_like(output.entity_pointer_logits[0], dtype=torch.bool)
-                for candidate in same_type:
-                    assert candidate.entity_index is not None
-                    valid_entity[candidate.entity_index] = True
-                entity_log_probability = torch.log_softmax(
-                    output.entity_pointer_logits[0].masked_fill(
-                        ~valid_entity, torch.finfo(output.entity_pointer_logits.dtype).min
-                    ),
-                    dim=0,
-                )
                 assert action.entity_index is not None
-                score = score + entity_log_probability[action.entity_index]
+                create_entity_indexes.append(action.entity_index)
             elif action.action_type == 2:
-                valid_group = torch.zeros_like(output.group_pointer_logits[0], dtype=torch.bool)
-                for candidate in same_type:
-                    assert candidate.group_index is not None
-                    valid_group[candidate.group_index] = True
-                group_log_probability = torch.log_softmax(
-                    output.group_pointer_logits[0].masked_fill(
-                        ~valid_group, torch.finfo(output.group_pointer_logits.dtype).min
-                    ),
-                    dim=0,
-                )
                 assert action.group_index is not None and action.operation_index is not None
-                score = score + group_log_probability[action.group_index]
-
-                group_actions = [candidate for candidate in same_type if candidate.group_index == action.group_index]
-                valid_operation = torch.zeros_like(output.operation_logits[0], dtype=torch.bool)
-                for candidate in group_actions:
-                    assert candidate.operation_index is not None
-                    valid_operation[candidate.operation_index] = True
-                operation_log_probability = torch.log_softmax(
-                    output.operation_logits[0].masked_fill(
-                        ~valid_operation, torch.finfo(output.operation_logits.dtype).min
-                    ),
-                    dim=0,
-                )
-                score = score + operation_log_probability[action.operation_index]
-
-                operation_actions = [
-                    candidate
-                    for candidate in group_actions
-                    if candidate.operation_index == action.operation_index
-                ]
-                valid_entity = torch.zeros_like(output.entity_pointer_logits[0], dtype=torch.bool)
-                for candidate in operation_actions:
-                    assert candidate.entity_index is not None
-                    valid_entity[candidate.entity_index] = True
-                entity_log_probability = torch.log_softmax(
-                    output.entity_pointer_logits[0].masked_fill(
-                        ~valid_entity, torch.finfo(output.entity_pointer_logits.dtype).min
-                    ),
-                    dim=0,
-                )
                 assert action.entity_index is not None
-                score = score + entity_log_probability[action.entity_index]
+                edit_group_indexes.append(action.group_index)
+                edit_operation_indexes.append(action.operation_index)
+                edit_entity_indexes.append(action.entity_index)
             elif action.action_type == 3:
-                valid_group = torch.zeros_like(output.group_pointer_logits[0], dtype=torch.bool)
-                for candidate in same_type:
-                    assert candidate.group_index is not None
-                    valid_group[candidate.group_index] = True
-                group_log_probability = torch.log_softmax(
-                    output.group_pointer_logits[0].masked_fill(
-                        ~valid_group, torch.finfo(output.group_pointer_logits.dtype).min
-                    ),
-                    dim=0,
-                )
-                assert action.group_index is not None
-                score = score + group_log_probability[action.group_index]
-                group_actions = [candidate for candidate in same_type if candidate.group_index == action.group_index]
-                valid_user = torch.zeros_like(output.user_pointer_logits[0], dtype=torch.bool)
-                for candidate in group_actions:
-                    assert candidate.user_index is not None
-                    valid_user[candidate.user_index] = True
-                user_log_probability = torch.log_softmax(
-                    output.user_pointer_logits[0].masked_fill(
-                        ~valid_user, torch.finfo(output.user_pointer_logits.dtype).min
-                    ),
-                    dim=0,
-                )
-                assert action.user_index is not None
-                score = score + user_log_probability[action.user_index]
+                assert action.group_index is not None and action.user_index is not None
+                show_group_indexes.append(action.group_index)
+                show_user_indexes.append(action.user_index)
             else:
                 raise ValueError(f"unknown action type: {action.action_type}")
-            scores.append(score)
+            parameters = (
+                action.action_type,
+                action.wait_duration_index,
+                action.group_index,
+                action.operation_index,
+                action.entity_index,
+                action.user_index,
+            )
+            self._index_by_parameters[parameters] = action_index
+        self.type_mask[type_indexes] = True
+        self.wait_mask[wait_indexes] = True
+        self.create_entity_mask[create_entity_indexes] = True
+        if edit_group_indexes:
+            edit_group_tensor = torch.tensor(edit_group_indexes, device=device)
+            edit_operation_tensor = torch.tensor(edit_operation_indexes, device=device)
+            edit_entity_tensor = torch.tensor(edit_entity_indexes, device=device)
+            self.edit_group_mask[edit_group_tensor] = True
+            self.edit_operation_mask[edit_group_tensor, edit_operation_tensor] = True
+            self.edit_entity_mask[
+                edit_group_tensor, edit_operation_tensor, edit_entity_tensor
+            ] = True
+        if show_group_indexes:
+            show_group_tensor = torch.tensor(show_group_indexes, device=device)
+            show_user_tensor = torch.tensor(show_user_indexes, device=device)
+            self.show_group_mask[show_group_tensor] = True
+            self.show_user_mask[show_group_tensor, show_user_tensor] = True
 
-        self.logits = torch.stack(scores)
-        self.distribution = torch.distributions.Categorical(logits=self.logits)
-
-    def sample(self, deterministic: bool = False) -> tuple[int, SimAction, Tensor, Tensor]:
-        index = self.logits.argmax() if deterministic else self.distribution.sample()
-        index_value = int(index.item())
-        return (
-            index_value,
-            self.actions[index_value],
-            self.distribution.log_prob(index),
-            self.distribution.entropy(),
+    @staticmethod
+    def _distribution(logits: Tensor, mask: Tensor) -> torch.distributions.Categorical:
+        if not bool(mask.any()):
+            raise ValueError("factorized action branch has no valid option")
+        return torch.distributions.Categorical(
+            logits=logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
         )
 
+    @staticmethod
+    def _pick(distribution: torch.distributions.Categorical, deterministic: bool) -> Tensor:
+        return distribution.logits.argmax() if deterministic else distribution.sample()
+
+    def _operation_logits(self, group_index: int) -> Tensor:
+        if self.output.group_operation_logits is not None:
+            return self.output.group_operation_logits[0, group_index]
+        return self.output.operation_logits[0]
+
+    def _edit_entity_logits(self, group_index: int, operation_index: int) -> Tensor:
+        if self.output.edit_entity_logits is not None:
+            return self.output.edit_entity_logits[0, group_index, operation_index]
+        return self.output.entity_pointer_logits[0]
+
+    def _show_user_logits(self, group_index: int) -> Tensor:
+        if self.output.show_user_logits is not None:
+            return self.output.show_user_logits[0, group_index]
+        return self.output.user_pointer_logits[0]
+
+    @staticmethod
+    def _masked_probabilities_and_entropy(logits: Tensor, mask: Tensor) -> tuple[Tensor, Tensor]:
+        valid_rows = mask.any(dim=-1, keepdim=True)
+        safe_mask = mask.clone()
+        if torch.any(~valid_rows):
+            safe_mask[..., 0] = safe_mask[..., 0] | ~valid_rows.squeeze(-1)
+        masked = logits.masked_fill(~safe_mask, torch.finfo(logits.dtype).min)
+        log_probabilities = torch.log_softmax(masked, dim=-1)
+        probabilities = log_probabilities.exp() * safe_mask.to(logits.dtype)
+        probabilities = probabilities * valid_rows.to(logits.dtype)
+        entropy = -(probabilities * log_probabilities).sum(dim=-1)
+        return probabilities, entropy
+
+    def _log_probability(self, action: SimAction) -> Tensor:
+        type_distribution = self._distribution(self.output.action_type_logits[0], self.type_mask)
+        action_type = torch.tensor(action.action_type, device=self.output.value.device)
+        result = type_distribution.log_prob(action_type)
+        if action.action_type == 0:
+            assert action.wait_duration_index is not None
+            branch = self._distribution(self.output.wait_duration_logits[0], self.wait_mask)
+            result = result + branch.log_prob(torch.tensor(action.wait_duration_index, device=result.device))
+        elif action.action_type == 1:
+            assert action.entity_index is not None
+            branch = self._distribution(self.output.entity_pointer_logits[0], self.create_entity_mask)
+            result = result + branch.log_prob(torch.tensor(action.entity_index, device=result.device))
+        elif action.action_type == 2:
+            assert action.group_index is not None and action.operation_index is not None
+            assert action.entity_index is not None
+            group_distribution = self._distribution(
+                self.output.group_pointer_logits[0], self.edit_group_mask
+            )
+            result = result + group_distribution.log_prob(
+                torch.tensor(action.group_index, device=result.device)
+            )
+            operation_distribution = self._distribution(
+                self._operation_logits(action.group_index),
+                self.edit_operation_mask[action.group_index],
+            )
+            result = result + operation_distribution.log_prob(
+                torch.tensor(action.operation_index, device=result.device)
+            )
+            entity_distribution = self._distribution(
+                self._edit_entity_logits(action.group_index, action.operation_index),
+                self.edit_entity_mask[action.group_index, action.operation_index],
+            )
+            result = result + entity_distribution.log_prob(
+                torch.tensor(action.entity_index, device=result.device)
+            )
+        elif action.action_type == 3:
+            assert action.group_index is not None and action.user_index is not None
+            group_distribution = self._distribution(
+                self.output.group_pointer_logits[0], self.show_group_mask
+            )
+            result = result + group_distribution.log_prob(
+                torch.tensor(action.group_index, device=result.device)
+            )
+            user_distribution = self._distribution(
+                self._show_user_logits(action.group_index), self.show_user_mask[action.group_index]
+            )
+            result = result + user_distribution.log_prob(
+                torch.tensor(action.user_index, device=result.device)
+            )
+        return result
+
+    def entropy(self) -> Tensor:
+        """用熵的链式法则精确计算具体动作联合分布的熵。"""
+
+        type_probabilities, entropy = self._masked_probabilities_and_entropy(
+            self.output.action_type_logits[0], self.type_mask
+        )
+        if bool(self.wait_mask.any()):
+            _, wait_entropy = self._masked_probabilities_and_entropy(
+                self.output.wait_duration_logits[0], self.wait_mask
+            )
+            entropy = entropy + type_probabilities[0] * wait_entropy
+        if bool(self.create_entity_mask.any()):
+            _, create_entropy = self._masked_probabilities_and_entropy(
+                self.output.entity_pointer_logits[0], self.create_entity_mask
+            )
+            entropy = entropy + type_probabilities[1] * create_entropy
+        if bool(self.edit_group_mask.any()):
+            group_probabilities, group_entropy = self._masked_probabilities_and_entropy(
+                self.output.group_pointer_logits[0], self.edit_group_mask
+            )
+            operation_logits = (
+                self.output.group_operation_logits[0]
+                if self.output.group_operation_logits is not None
+                else self.output.operation_logits[0]
+                .unsqueeze(0)
+                .expand(self.edit_operation_mask.shape[0], -1)
+            )
+            operation_probabilities, operation_entropy = self._masked_probabilities_and_entropy(
+                operation_logits, self.edit_operation_mask
+            )
+            edit_entity_logits = (
+                self.output.edit_entity_logits[0]
+                if self.output.edit_entity_logits is not None
+                else self.output.entity_pointer_logits[0]
+                .reshape(1, 1, -1)
+                .expand(*self.edit_entity_mask.shape)
+            )
+            _, entity_entropy = self._masked_probabilities_and_entropy(
+                edit_entity_logits, self.edit_entity_mask
+            )
+            per_group_entropy = operation_entropy + (
+                operation_probabilities * entity_entropy
+            ).sum(dim=-1)
+            conditional_entropy = group_entropy + (
+                group_probabilities * per_group_entropy
+            ).sum(dim=-1)
+            entropy = entropy + type_probabilities[2] * conditional_entropy
+        if bool(self.show_group_mask.any()):
+            group_probabilities, group_entropy = self._masked_probabilities_and_entropy(
+                self.output.group_pointer_logits[0], self.show_group_mask
+            )
+            show_user_logits = (
+                self.output.show_user_logits[0]
+                if self.output.show_user_logits is not None
+                else self.output.user_pointer_logits[0]
+                .unsqueeze(0)
+                .expand(self.show_user_mask.shape[0], -1)
+            )
+            _, user_entropy = self._masked_probabilities_and_entropy(
+                show_user_logits, self.show_user_mask
+            )
+            conditional_entropy = group_entropy + (
+                group_probabilities * user_entropy
+            ).sum(dim=-1)
+            entropy = entropy + type_probabilities[3] * conditional_entropy
+        return entropy
+
+    def sample(self, deterministic: bool = False) -> tuple[int, SimAction, Tensor, Tensor]:
+        type_distribution = self._distribution(self.output.action_type_logits[0], self.type_mask)
+        action_type = int(self._pick(type_distribution, deterministic).item())
+        wait_index = group_index = operation_index = entity_index = user_index = None
+        if action_type == 0:
+            branch = self._distribution(self.output.wait_duration_logits[0], self.wait_mask)
+            wait_index = int(self._pick(branch, deterministic).item())
+        elif action_type == 1:
+            branch = self._distribution(self.output.entity_pointer_logits[0], self.create_entity_mask)
+            entity_index = int(self._pick(branch, deterministic).item())
+        elif action_type == 2:
+            group_distribution = self._distribution(
+                self.output.group_pointer_logits[0], self.edit_group_mask
+            )
+            group_index = int(self._pick(group_distribution, deterministic).item())
+            operation_distribution = self._distribution(
+                self._operation_logits(group_index), self.edit_operation_mask[group_index]
+            )
+            operation_index = int(self._pick(operation_distribution, deterministic).item())
+            entity_distribution = self._distribution(
+                self._edit_entity_logits(group_index, operation_index),
+                self.edit_entity_mask[group_index, operation_index],
+            )
+            entity_index = int(self._pick(entity_distribution, deterministic).item())
+        elif action_type == 3:
+            group_distribution = self._distribution(
+                self.output.group_pointer_logits[0], self.show_group_mask
+            )
+            group_index = int(self._pick(group_distribution, deterministic).item())
+            user_distribution = self._distribution(
+                self._show_user_logits(group_index), self.show_user_mask[group_index]
+            )
+            user_index = int(self._pick(user_distribution, deterministic).item())
+        parameters = (
+            action_type,
+            wait_index,
+            group_index,
+            operation_index,
+            entity_index,
+            user_index,
+        )
+        index_value = self._index_by_parameters[parameters]
+        action = self.actions[index_value]
+        return index_value, action, self._log_probability(action), self.entropy()
+
     def evaluate(self, action_index: int) -> tuple[Tensor, Tensor]:
-        index = torch.tensor(action_index, device=self.logits.device)
-        return self.distribution.log_prob(index), self.distribution.entropy()
+        if not 0 <= action_index < len(self.actions):
+            raise IndexError("concrete action index out of range")
+        return self._log_probability(self.actions[action_index]), self.entropy()
+
+    def probabilities(self) -> Tensor:
+        """仅供测试和诊断；训练与采样不会展开联合动作概率。"""
+
+        return torch.stack([self._log_probability(action).exp() for action in self.actions])
 
 
-def policy_forward(
-    policy: MaskedHierarchicalActorCritic,
-    observation: PolicyObservation,
-) -> PolicyOutput:
+def policy_forward(policy: torch.nn.Module, observation: PolicyObservation) -> PolicyOutput:
+    forward_observation = getattr(policy, "forward_observation", None)
+    if forward_observation is not None:
+        return forward_observation(observation)
     return policy(
         observation.context,
         observation.group_candidates,
@@ -722,6 +890,230 @@ class OnlineMatchingSimulator:
                     )
         return tuple(actions)
 
+    def _build_graph_input(
+        self,
+        focus: SimulatedEntity | None,
+        entity_ids: tuple[str, ...],
+        group_ids: tuple[str, ...],
+        user_ids: tuple[str, ...],
+    ) -> OnlineGraphInput:
+        graph_entity_ids: list[str] = list(entity_ids)
+        seen_entities = set(graph_entity_ids)
+        if focus is not None and focus.entity_id not in seen_entities:
+            graph_entity_ids.append(focus.entity_id)
+            seen_entities.add(focus.entity_id)
+        for group_id in group_ids:
+            for entity_id in self.core.groups[group_id].entity_ids:
+                if entity_id not in seen_entities:
+                    graph_entity_ids.append(entity_id)
+                    seen_entities.add(entity_id)
+
+        graph_user_ids = list(user_ids)
+        seen_users = set(graph_user_ids)
+        for entity_id in graph_entity_ids:
+            owner_user_id = self.entities[entity_id].owner_user_id
+            if owner_user_id not in seen_users:
+                graph_user_ids.append(owner_user_id)
+                seen_users.add(owner_user_id)
+
+        node_features: dict[str, list[Tensor]] = {
+            node_type: [torch.zeros(self.config.embedding_dim, dtype=torch.float32)]
+            for node_type in ONLINE_NODE_TYPES
+        }
+        user_indexes: dict[str, int] = {}
+        for user_id in graph_user_ids:
+            user_indexes[user_id] = len(node_features["user"])
+            node_features["user"].append(self._user_embedding(self.users[user_id]))
+
+        activity_indexes: dict[str, int] = {}
+        keyword_indexes: dict[str, int] = {}
+        entity_indexes: dict[str, tuple[int, int]] = {}
+        relation_edges: dict[tuple[str, str, str], tuple[list[int], list[int]]] = {
+            relation: ([], []) for relation in ONLINE_RELATIONS
+        }
+
+        for entity_id in graph_entity_ids:
+            entity = self.entities[entity_id]
+            node_type = "post" if entity.entity_type == "POST" else "intent"
+            type_id = 1 if node_type == "post" else 0
+            entity_index = len(node_features[node_type])
+            entity_indexes[entity_id] = (type_id, entity_index)
+            node_features[node_type].append(self._entity_embedding(entity))
+
+            owner_index = user_indexes[entity.owner_user_id]
+            publishes = ("user", "publishes", node_type)
+            owned_by = (node_type, "owned_by", "user")
+            relation_edges[publishes][0].append(owner_index)
+            relation_edges[publishes][1].append(entity_index)
+            relation_edges[owned_by][0].append(entity_index)
+            relation_edges[owned_by][1].append(owner_index)
+
+            activity_key = entity.activity_project
+            if activity_key not in activity_indexes:
+                activity_indexes[activity_key] = len(node_features["activity"])
+                activity_vector = torch.zeros(self.config.embedding_dim, dtype=torch.float32)
+                activity_vector[
+                    self._stable_bucket(f"category:{entity.activity_category}", 16)
+                ] = 1.0
+                activity_vector[
+                    16 + self._stable_bucket(f"project:{entity.activity_project}", 32)
+                ] = 1.0
+                node_features["activity"].append(activity_vector)
+            activity_index = activity_indexes[activity_key]
+            describes = ("activity", "describes", node_type)
+            in_activity = (node_type, "in_activity", "activity")
+            relation_edges[describes][0].append(activity_index)
+            relation_edges[describes][1].append(entity_index)
+            relation_edges[in_activity][0].append(entity_index)
+            relation_edges[in_activity][1].append(activity_index)
+
+            for keyword in entity.keywords:
+                if keyword not in keyword_indexes:
+                    keyword_indexes[keyword] = len(node_features["keyword"])
+                    keyword_vector = torch.zeros(self.config.embedding_dim, dtype=torch.float32)
+                    keyword_vector[48 + self._stable_bucket(f"keyword:{keyword}", 32)] = 1.0
+                    node_features["keyword"].append(keyword_vector)
+                keyword_index = keyword_indexes[keyword]
+                keyword_describes = ("keyword", "describes", node_type)
+                has_keyword = (node_type, "has_keyword", "keyword")
+                relation_edges[keyword_describes][0].append(keyword_index)
+                relation_edges[keyword_describes][1].append(entity_index)
+                relation_edges[has_keyword][0].append(entity_index)
+                relation_edges[has_keyword][1].append(keyword_index)
+
+        graph = HeterogeneousGraph(
+            node_features={
+                node_type: torch.stack(features) for node_type, features in node_features.items()
+            },
+            edge_index={
+                relation: torch.tensor([sources, targets], dtype=torch.long)
+                if sources
+                else torch.empty(2, 0, dtype=torch.long)
+                for relation, (sources, targets) in relation_edges.items()
+            },
+        )
+
+        candidate_entity_types = torch.full(
+            (self.config.maximum_entity_candidates,), -1, dtype=torch.long
+        )
+        candidate_entity_indices = torch.zeros(
+            self.config.maximum_entity_candidates, dtype=torch.long
+        )
+        pair_features = torch.zeros(
+            self.config.maximum_entity_candidates, 6, dtype=torch.float32
+        )
+        pair_targets = torch.zeros(self.config.maximum_entity_candidates, dtype=torch.float32)
+        for index, entity_id in enumerate(entity_ids):
+            type_id, entity_index = entity_indexes[entity_id]
+            candidate_entity_types[index] = type_id
+            candidate_entity_indices[index] = entity_index
+            if focus is not None:
+                candidate = self.entities[entity_id]
+                pair_features[index] = torch.tensor(
+                    [
+                        float(focus.activity_project == candidate.activity_project),
+                        float(focus.activity_category == candidate.activity_category),
+                        self._pair_time_score(focus, candidate),
+                        self._keyword_score(focus, candidate),
+                        min(focus.maximum_people, candidate.maximum_people) / 10.0,
+                        float(focus.organizer_willingness or candidate.organizer_willingness),
+                    ],
+                    dtype=torch.float32,
+                )
+                pair_targets[index] = self._entity_compatibility(focus, candidate)
+
+        candidate_user_indices = torch.zeros(
+            self.config.maximum_user_candidates, dtype=torch.long
+        )
+        for index, user_id in enumerate(user_ids):
+            candidate_user_indices[index] = user_indexes[user_id]
+
+        group_entity_types = torch.full(
+            (self.config.maximum_group_candidates, self.config.maximum_group_entities),
+            -1,
+            dtype=torch.long,
+        )
+        group_entity_indices = torch.zeros_like(group_entity_types)
+        group_entity_padding = torch.ones_like(group_entity_types, dtype=torch.bool)
+        group_scalar_features = torch.zeros(
+            self.config.maximum_group_candidates, 8, dtype=torch.float32
+        )
+        for group_index, group_id in enumerate(group_ids):
+            group = self.core.groups[group_id]
+            member_ids = group.entity_ids[: self.config.maximum_group_entities]
+            for member_index, entity_id in enumerate(member_ids):
+                type_id, entity_index = entity_indexes[entity_id]
+                group_entity_types[group_index, member_index] = type_id
+                group_entity_indices[group_index, member_index] = entity_index
+                group_entity_padding[group_index, member_index] = False
+            compatibility = (
+                sum(
+                    self._entity_compatibility(focus, self.entities[entity_id])
+                    for entity_id in member_ids
+                )
+                / max(1, len(member_ids))
+                if focus is not None
+                else 0.0
+            )
+            maximum_capacity = min(self.entities[item].maximum_people for item in member_ids)
+            group_scalar_features[group_index] = torch.tensor(
+                [
+                    len(member_ids) / self.config.maximum_group_entities,
+                    len(self.core.group_post_ids(group_id)) / 3.0,
+                    len(self.core.group_user_ids(group_id)) / 10.0,
+                    min(1.0, group.version / 20.0),
+                    min(1.0, len(group.shown_at_step) / 10.0),
+                    compatibility,
+                    min(1.0, len(self.core.group_user_ids(group_id)) / max(1, maximum_capacity)),
+                    min(
+                        1.0,
+                        (
+                            self.current_step
+                            - min(
+                                self.users[self.entities[item].owner_user_id].arrival_step
+                                for item in member_ids
+                            )
+                        )
+                        / 144.0,
+                    ),
+                ],
+                dtype=torch.float32,
+            )
+
+        focus_type = -1
+        focus_index = 0
+        if focus is not None:
+            focus_type, focus_index = entity_indexes[focus.entity_id]
+        policy_scalars = torch.zeros(1, 24, dtype=torch.float32)
+        policy_scalars[0, :8] = torch.tensor(
+            [
+                min(1.0, self.active_user_count / self.config.maximum_active_users),
+                min(1.0, len(entity_ids) / self.config.maximum_entity_candidates),
+                min(1.0, len(group_ids) / self.config.maximum_group_candidates),
+                min(1.0, len(self.pending_responses) / 20.0),
+                min(1.0, self.arrival_rate_per_hour / self.config.arrival_rate_per_hour_max),
+                self.current_step / self.config.episode_steps,
+                math.sin(2.0 * math.pi * self.current_step / 288.0),
+                math.cos(2.0 * math.pi * self.current_step / 288.0),
+            ],
+            dtype=torch.float32,
+        )
+        return OnlineGraphInput(
+            graph=graph,
+            candidate_entity_types=candidate_entity_types,
+            candidate_entity_indices=candidate_entity_indices,
+            candidate_user_indices=candidate_user_indices,
+            focus_entity_type=torch.tensor(focus_type, dtype=torch.long),
+            focus_entity_index=torch.tensor(focus_index, dtype=torch.long),
+            group_entity_types=group_entity_types,
+            group_entity_indices=group_entity_indices,
+            group_entity_padding=group_entity_padding,
+            group_scalar_features=group_scalar_features,
+            pair_features=pair_features,
+            pair_targets=pair_targets,
+            policy_scalar_features=policy_scalars,
+        )
+
     def observe(self) -> PolicyObservation:
         self.core.current_step = self.current_step
         focus = self._focus_entity()
@@ -756,6 +1148,11 @@ class OnlineMatchingSimulator:
         context[0, 101] = self.current_step / self.config.episode_steps
 
         actions = self._build_actions(group_ids, entity_ids, user_ids)
+        graph_input = (
+            self._build_graph_input(focus, entity_ids, group_ids, user_ids)
+            if self.config.build_graph_observations
+            else None
+        )
         action_mask = torch.zeros(1, 4, dtype=torch.bool)
         for action in actions:
             action_mask[0, action.action_type] = True
@@ -774,6 +1171,7 @@ class OnlineMatchingSimulator:
             entity_ids=entity_ids,
             user_ids=user_ids,
             actions=actions,
+            graph_input=graph_input,
         )
         self.last_observation = observation
         return observation

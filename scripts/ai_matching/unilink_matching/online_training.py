@@ -9,8 +9,9 @@ from typing import Any
 
 import torch
 from torch import Tensor
+from torch.nn import functional as F
 
-from .models import MaskedHierarchicalActorCritic
+from .models import MaskedHierarchicalActorCritic, PolicyOutput
 from .online_simulator import (
     ConcreteActionDistribution,
     OnlineMatchingSimulator,
@@ -33,6 +34,7 @@ class OnlineTrainerConfig:
     value_coefficient: float = 0.5
     entropy_coefficient: float = 0.01
     max_gradient_norm: float = 0.5
+    compatibility_loss_coefficient: float = 0.1
     device: str = "cpu"
 
     def validate(self) -> None:
@@ -40,6 +42,8 @@ class OnlineTrainerConfig:
             raise ValueError("updates, rollout_steps, epochs and minibatch_size must be positive")
         if self.learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
+        if self.compatibility_loss_coefficient < 0:
+            raise ValueError("compatibility_loss_coefficient cannot be negative")
         if not 0 < self.gamma <= 1 or not 0 <= self.gae_lambda <= 1:
             raise ValueError("invalid discount configuration")
 
@@ -57,7 +61,7 @@ class RolloutTransition:
 class OnlinePpoTrainer:
     def __init__(
         self,
-        policy: MaskedHierarchicalActorCritic,
+        policy: torch.nn.Module,
         environment: OnlineMatchingSimulator,
         config: OnlineTrainerConfig,
     ) -> None:
@@ -119,12 +123,25 @@ class OnlinePpoTrainer:
         }
         return transitions, next_value, rollout_summary
 
-    def _evaluate_transition(self, transition: RolloutTransition) -> tuple[Tensor, Tensor, Tensor]:
+    @staticmethod
+    def _compatibility_loss(output: PolicyOutput, observation: PolicyObservation) -> Tensor:
+        if output.compatibility_logits is None or output.compatibility_targets is None:
+            return output.value.new_zeros(())
+        valid = observation.entity_mask
+        return F.binary_cross_entropy_with_logits(
+            output.compatibility_logits[valid],
+            output.compatibility_targets[valid],
+        )
+
+    def _evaluate_transition(
+        self, transition: RolloutTransition
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         observation = transition.observation.to(self.device)
         output = policy_forward(self.policy, observation)
         distribution = ConcreteActionDistribution(output, observation)
         log_probability, entropy = distribution.evaluate(transition.action_index)
-        return log_probability, entropy, output.value[0]
+        compatibility_loss = self._compatibility_loss(output, observation)
+        return log_probability, entropy, output.value[0], compatibility_loss
 
     def _update_policy(
         self,
@@ -143,6 +160,7 @@ class OnlinePpoTrainer:
         value_losses: list[float] = []
         entropy_values: list[float] = []
         kl_values: list[float] = []
+        compatibility_losses: list[float] = []
 
         self.policy.train()
         for _ in range(self.config.epochs_per_update):
@@ -153,6 +171,7 @@ class OnlinePpoTrainer:
                 new_log_probability = torch.stack([item[0] for item in evaluated])
                 entropy = torch.stack([item[1] for item in evaluated])
                 values = torch.stack([item[2] for item in evaluated])
+                compatibility_loss = torch.stack([item[3] for item in evaluated]).mean()
                 batch_tensor = torch.tensor(batch_indexes, device=self.device, dtype=torch.long)
                 loss = clipped_ppo_loss(
                     new_log_probability,
@@ -165,15 +184,20 @@ class OnlinePpoTrainer:
                     value_coefficient=self.config.value_coefficient,
                     entropy_coefficient=self.config.entropy_coefficient,
                 )
+                total_loss = (
+                    loss.total
+                    + self.config.compatibility_loss_coefficient * compatibility_loss
+                )
                 self.optimizer.zero_grad()
-                loss.total.backward()
+                total_loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.policy.parameters(), self.config.max_gradient_norm)
                 self.optimizer.step()
-                totals.append(float(loss.total.detach()))
+                totals.append(float(total_loss.detach()))
                 policy_losses.append(float(loss.policy.detach()))
                 value_losses.append(float(loss.value.detach()))
                 entropy_values.append(float(loss.entropy.detach()))
                 kl_values.append(float(loss.approximate_kl.detach()))
+                compatibility_losses.append(float(compatibility_loss.detach()))
 
         def average(values: list[float]) -> float:
             return sum(values) / max(1, len(values))
@@ -184,6 +208,7 @@ class OnlinePpoTrainer:
             "valueLoss": average(value_losses),
             "entropy": average(entropy_values),
             "approximateKl": average(kl_values),
+            "compatibilityLoss": average(compatibility_losses),
         }
 
     def train(
@@ -230,6 +255,7 @@ class OnlinePpoTrainer:
                 "trainerConfig": asdict(self.config),
                 "simulatorConfig": asdict(self.environment.config),
                 "runMetadata": run_metadata or {},
+                "modelType": getattr(self.policy, "MODEL_TYPE", "legacy_masked_actor_critic"),
                 "history": self.history,
             },
             path,

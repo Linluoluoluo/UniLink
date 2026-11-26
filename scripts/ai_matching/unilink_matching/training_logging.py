@@ -90,14 +90,15 @@ class TrainingRunLogger:
             "Config | "
             f"updates={config['updates']} rollout={config['rolloutSteps']} epochs={config['epochs']} "
             f"batch={config['minibatchSize']} lr={config['learningRate']:.6f} "
-            f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']}"
+            f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']} "
+            f"model={config.get('model', 'legacy')}"
         )
         self.write(f"Log | {self.log_path.resolve()}")
         self.write(f"Checkpoint | {checkpoint_path.resolve()}")
         self.write("-" * 96)
         self.write(
             "update      reward/avg10    events(S/G/M)  actions(W/C/E/S)  users/groups  "
-            "loss/entropy/KL       elapsed"
+            "loss/compat/entropy/KL        elapsed"
         )
 
     def update(self, record: dict[str, Any], elapsed_seconds: float) -> None:
@@ -123,6 +124,7 @@ class TrainingRunLogger:
             f"{int(environment.get('activeUsers', 0)):>3}/"
             f"{int(environment.get('activeCandidateGroups', 0)):>3}       "
             f"{float(record['loss']):>7.4f}/"
+            f"{float(record.get('compatibilityLoss', 0.0)):>6.3f}/"
             f"{float(record['entropy']):>6.3f}/"
             f"{float(record['approximateKl']):>7.4f}  "
             f"{format_duration(elapsed_seconds)}"

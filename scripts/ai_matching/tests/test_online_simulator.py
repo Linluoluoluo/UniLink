@@ -5,6 +5,7 @@ import unittest
 import torch
 
 from unilink_matching.models import MaskedHierarchicalActorCritic
+from unilink_matching.online_model import OnlineGraphMatchingPolicy
 from unilink_matching.online_simulator import (
     ConcreteActionDistribution,
     OnlineMatchingSimulator,
@@ -38,8 +39,10 @@ class OnlineSimulatorTest(unittest.TestCase):
         policy = MaskedHierarchicalActorCritic(context_dim=128, candidate_dim=128, model_dim=64)
         output = policy_forward(policy, observation)
         distribution = ConcreteActionDistribution(output, observation)
-        probabilities = distribution.distribution.probs
+        probabilities = distribution.probabilities()
         self.assertTrue(torch.allclose(probabilities.sum(), torch.tensor(1.0), atol=1e-6))
+        flat_entropy = -(probabilities * probabilities.clamp_min(1e-12).log()).sum()
+        self.assertTrue(torch.allclose(distribution.entropy(), flat_entropy, atol=1e-5))
         for _ in range(12):
             _, action, _, _ = distribution.sample()
             self.assertIn(action.signature(), {candidate.signature() for candidate in observation.actions})
@@ -115,6 +118,37 @@ class OnlineSimulatorTest(unittest.TestCase):
         self.assertEqual(len(history), 1)
         self.assertTrue(torch.isfinite(torch.tensor(history[0]["loss"])))
         self.assertFalse(torch.allclose(before, after))
+
+    def test_graph_online_ppo_updates_hgt_compatibility_and_set_transformer(self) -> None:
+        environment = OnlineMatchingSimulator(self.simulator_config(episode_steps=48))
+        policy = OnlineGraphMatchingPolicy(input_dim=128, hidden_dim=128)
+        before = {
+            "hgt": policy.graph_encoder.input_projection["user"][0].weight.detach().clone(),
+            "compatibility": policy.compatibility.heads["intent_post"][0].weight.detach().clone(),
+            "set": policy.group_encoder.output[0].weight.detach().clone(),
+        }
+        trainer = OnlinePpoTrainer(
+            policy,
+            environment,
+            OnlineTrainerConfig(
+                updates=1,
+                rollout_steps=6,
+                epochs_per_update=1,
+                minibatch_size=6,
+                learning_rate=1e-3,
+            ),
+        )
+        history = trainer.train()
+        self.assertTrue(torch.isfinite(torch.tensor(history[0]["compatibilityLoss"])))
+        self.assertFalse(
+            torch.allclose(before["hgt"], policy.graph_encoder.input_projection["user"][0].weight)
+        )
+        self.assertFalse(
+            torch.allclose(
+                before["compatibility"], policy.compatibility.heads["intent_post"][0].weight
+            )
+        )
+        self.assertFalse(torch.allclose(before["set"], policy.group_encoder.output[0].weight))
 
 
 if __name__ == "__main__":

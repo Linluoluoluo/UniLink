@@ -169,7 +169,7 @@ class PairCompatibilityHeads(nn.Module):
 
     PAIR_KINDS = ("intent_intent", "intent_post", "post_post")
 
-    def __init__(self, hidden_dim: int = 128, pair_feature_dim: int = 6) -> None:
+    def __init__(self, hidden_dim: int = 128, pair_feature_dim: int = 6, dropout: float = 0.1) -> None:
         super().__init__()
         self.hidden_dim = hidden_dim
         self.pair_feature_dim = pair_feature_dim
@@ -179,7 +179,7 @@ class PairCompatibilityHeads(nn.Module):
                 pair_kind: nn.Sequential(
                     nn.Linear(input_dim, 256),
                     nn.GELU(),
-                    nn.Dropout(0.1),
+                    nn.Dropout(dropout),
                     nn.Linear(256, 64),
                     nn.GELU(),
                     nn.Linear(64, 1),
@@ -320,6 +320,11 @@ class PolicyOutput:
     entity_pointer_logits: Tensor
     user_pointer_logits: Tensor
     value: Tensor
+    group_operation_logits: Tensor | None = None
+    edit_entity_logits: Tensor | None = None
+    show_user_logits: Tensor | None = None
+    compatibility_logits: Tensor | None = None
+    compatibility_targets: Tensor | None = None
 
 
 class MaskedHierarchicalActorCritic(nn.Module):
@@ -329,10 +334,18 @@ class MaskedHierarchicalActorCritic(nn.Module):
     OPERATIONS = ("ADD", "REMOVE")
     WAIT_MINUTES = (5, 30, 120)
 
-    def __init__(self, context_dim: int = 128, candidate_dim: int = 128, model_dim: int = 256) -> None:
+    def __init__(
+        self,
+        context_dim: int = 128,
+        candidate_dim: int = 128,
+        model_dim: int = 256,
+        *,
+        conditional_parameters: bool = False,
+    ) -> None:
         super().__init__()
         self.model_dim = model_dim
         self.candidate_dim = candidate_dim
+        self.conditional_parameters = conditional_parameters
         self.trunk = nn.Sequential(
             nn.Linear(context_dim, model_dim),
             nn.LayerNorm(model_dim),
@@ -351,6 +364,17 @@ class MaskedHierarchicalActorCritic(nn.Module):
         self.group_key = nn.Linear(candidate_dim, candidate_dim, bias=False)
         self.entity_key = nn.Linear(candidate_dim, candidate_dim, bias=False)
         self.user_key = nn.Linear(candidate_dim, candidate_dim, bias=False)
+        if conditional_parameters:
+            self.group_operation_head = nn.Sequential(
+                nn.Linear(model_dim + candidate_dim, model_dim),
+                nn.GELU(),
+                nn.Linear(model_dim, len(self.OPERATIONS)),
+            )
+            self.edit_group_query = nn.Linear(candidate_dim, candidate_dim, bias=False)
+            self.edit_entity_key = nn.Linear(candidate_dim, candidate_dim, bias=False)
+            self.edit_operation_bias = nn.Parameter(torch.zeros(len(self.OPERATIONS), candidate_dim))
+            self.show_group_query = nn.Linear(candidate_dim, candidate_dim, bias=False)
+            self.show_user_key = nn.Linear(candidate_dim, candidate_dim, bias=False)
 
     @staticmethod
     def _pointer_logits(query: Tensor, keys: Tensor, key_layer: nn.Module) -> Tensor:
@@ -390,6 +414,28 @@ class MaskedHierarchicalActorCritic(nn.Module):
             user_mask,
             "user pointer",
         )
+        group_operation_logits: Tensor | None = None
+        edit_entity_logits: Tensor | None = None
+        show_user_logits: Tensor | None = None
+        if self.conditional_parameters:
+            expanded_state = state.unsqueeze(1).expand(-1, group_candidates.shape[1], -1)
+            group_operation_logits = self.group_operation_head(
+                torch.cat([expanded_state, group_candidates], dim=-1)
+            )
+            edit_group = self.edit_group_query(group_candidates)
+            edit_entity = self.edit_entity_key(entity_candidates)
+            edit_entity_logits = torch.einsum("bgd,bed->bge", edit_group, edit_entity)
+            operation_bias = torch.einsum(
+                "bed,od->boe", edit_entity, self.edit_operation_bias
+            )
+            edit_entity_logits = (
+                edit_entity_logits.unsqueeze(2) + operation_bias.unsqueeze(1)
+            ) / sqrt(self.candidate_dim)
+            show_user_logits = torch.einsum(
+                "bgd,bud->bgu",
+                self.show_group_query(group_candidates),
+                self.show_user_key(user_candidates),
+            ) / sqrt(self.candidate_dim)
         return PolicyOutput(
             action_type_logits=action_type_logits,
             wait_duration_logits=wait_duration_logits,
@@ -398,6 +444,9 @@ class MaskedHierarchicalActorCritic(nn.Module):
             entity_pointer_logits=entity_pointer_logits,
             user_pointer_logits=user_pointer_logits,
             value=self.value_head(state).squeeze(-1),
+            group_operation_logits=group_operation_logits,
+            edit_entity_logits=edit_entity_logits,
+            show_user_logits=show_user_logits,
         )
 
 

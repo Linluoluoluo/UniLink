@@ -20,6 +20,12 @@ class HeterogeneousGraph:
     node_features: dict[str, Tensor]
     edge_index: dict[Relation, Tensor]
 
+    def to(self, device: torch.device | str) -> "HeterogeneousGraph":
+        return HeterogeneousGraph(
+            node_features={name: value.to(device) for name, value in self.node_features.items()},
+            edge_index={relation: value.to(device) for relation, value in self.edge_index.items()},
+        )
+
     def validate(self) -> None:
         for node_type, features in self.node_features.items():
             if features.ndim != 2:

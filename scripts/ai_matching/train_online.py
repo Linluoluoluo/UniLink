@@ -9,6 +9,7 @@ from pathlib import Path
 import torch
 
 from unilink_matching.models import MaskedHierarchicalActorCritic
+from unilink_matching.online_model import OnlineGraphMatchingPolicy
 from unilink_matching.online_simulator import OnlineMatchingSimulator, OnlineSimulatorConfig
 from unilink_matching.online_training import OnlinePpoTrainer, OnlineTrainerConfig
 from unilink_matching.training_logging import TrainingRunLogger, unique_train_id, validate_train_id
@@ -24,6 +25,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--episode-steps", type=int, default=288)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument(
+        "--model",
+        choices=["graph", "legacy"],
+        default="graph",
+        help="graph uses HGT + compatibility heads + Set Transformer; legacy keeps the old PPO-only policy",
+    )
     parser.add_argument("--train-id", type=str)
     parser.add_argument("--run-root", type=Path, default=Path("training_runs"))
     parser.add_argument("--log-every", type=int, default=1)
@@ -45,10 +52,13 @@ def main() -> None:
     )
     simulator_config = OnlineSimulatorConfig(seed=args.seed, episode_steps=args.episode_steps)
     environment = OnlineMatchingSimulator(simulator_config)
-    policy = MaskedHierarchicalActorCritic(
-        context_dim=simulator_config.embedding_dim,
-        candidate_dim=simulator_config.embedding_dim,
-    )
+    if args.model == "graph":
+        policy = OnlineGraphMatchingPolicy(input_dim=simulator_config.embedding_dim)
+    else:
+        policy = MaskedHierarchicalActorCritic(
+            context_dim=simulator_config.embedding_dim,
+            candidate_dim=simulator_config.embedding_dim,
+        )
     trainer = OnlinePpoTrainer(
         policy,
         environment,
@@ -79,6 +89,7 @@ def main() -> None:
             "episodeSteps": args.episode_steps,
             "device": args.device,
             "seed": args.seed,
+            "model": args.model,
         }
         logger.start(run_config, checkpoint_path)
         started_at = time.perf_counter()
