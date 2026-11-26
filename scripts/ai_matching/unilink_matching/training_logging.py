@@ -156,6 +156,12 @@ class TrainingRunLogger:
             f"{checkpoint_path.resolve()}"
         )
 
+    def resume(self, checkpoint_path: Path, completed_updates: int, best_reward: float) -> None:
+        self.write(
+            f"Resume | from={checkpoint_path.resolve()} completed={completed_updates} "
+            f"bestHeldoutReward={best_reward:.3f}"
+        )
+
     def finish(self, history: list[dict[str, Any]], elapsed_seconds: float, checkpoint_path: Path) -> None:
         recent = [float(record["rolloutReward"]) for record in history[-10:]]
         recent_average = sum(recent) / max(1, len(recent))

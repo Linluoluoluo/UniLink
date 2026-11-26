@@ -41,6 +41,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--run-root", type=Path, default=Path("training_runs"))
     parser.add_argument("--log-every", type=int, default=1)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--resume-from", type=Path)
     return parser.parse_args()
 
 
@@ -51,6 +52,13 @@ def main() -> None:
     if args.log_every < 1:
         raise ValueError("log-every must be positive")
     torch.manual_seed(args.seed)
+    resume_checkpoint = None
+    initial_update = 0
+    if args.resume_from is not None:
+        resume_checkpoint = torch.load(args.resume_from, map_location="cpu", weights_only=False)
+        initial_update = len(resume_checkpoint.get("history", []))
+        if initial_update >= args.updates:
+            raise ValueError("resume checkpoint already reached the requested total updates")
     train_id = (
         validate_train_id(args.train_id)
         if args.train_id is not None
@@ -69,7 +77,9 @@ def main() -> None:
         policy,
         environment,
         OnlineTrainerConfig(
-            updates=args.updates,
+            updates=args.updates - initial_update,
+            initial_update=initial_update,
+            total_schedule_updates=args.updates,
             rollout_steps=args.rollout_steps,
             epochs_per_update=args.epochs,
             minibatch_size=args.minibatch_size,
@@ -82,6 +92,11 @@ def main() -> None:
             decode_top_k=args.decode_top_k,
             device=args.device,
         ),
+    )
+    resume_metadata = (
+        trainer.load_checkpoint(args.resume_from)["runMetadata"]
+        if args.resume_from is not None
+        else {}
     )
     with TrainingRunLogger(
         args.run_root,
@@ -112,8 +127,18 @@ def main() -> None:
         }
         logger.start(run_config, checkpoint_path)
         started_at = time.perf_counter()
-        best_score = -float("inf")
-        best_update = 0
+        best_score = float(resume_metadata.get("bestHeldoutReward", -float("inf")))
+        best_update = int(resume_metadata.get("bestUpdate") or 0)
+        if args.resume_from is not None:
+            trainer.save_checkpoint(
+                best_checkpoint_path,
+                run_metadata={
+                    **resume_metadata,
+                    "trainId": train_id,
+                    "resumedFrom": str(args.resume_from.resolve()),
+                },
+            )
+            logger.resume(args.resume_from, initial_update, best_score)
 
         def report(record):
             nonlocal best_score, best_update

@@ -159,6 +159,12 @@ training_runs/<train-id>/best-checkpoint.pt
 
 `checkpoint.pt` 是最后一轮状态，`best-checkpoint.pt` 是固定留出集平均奖励最高的一轮，正式评估和部署优先使用后者。
 
+训练中断后可用新的 `train-id` 从已有 checkpoint 续跑；`--updates` 表示续跑后的总轮数，模型、AdamW 状态、历史轮次和熵退火进度都会恢复：
+
+```powershell
+python train_online.py --train-id graph-001-resume --updates 50 --resume-from training_runs/graph-001/best-checkpoint.pt --device cuda
+```
+
 ### 32/64/128 活跃需求压力测试
 
 `benchmark_action_distribution.py` 默认构造 10 个候选组、24 个候选用户以及 32/64/128 个活跃意向或帖子的最坏全合法动作窗口。每档分别测量：

@@ -24,6 +24,8 @@ from .training import clipped_ppo_loss, generalized_advantage_estimate
 @dataclass(frozen=True)
 class OnlineTrainerConfig:
     updates: int = 8
+    initial_update: int = 0
+    total_schedule_updates: int | None = None
     rollout_steps: int = 96
     epochs_per_update: int = 3
     minibatch_size: int = 32
@@ -45,6 +47,9 @@ class OnlineTrainerConfig:
     def validate(self) -> None:
         if min(self.updates, self.rollout_steps, self.epochs_per_update, self.minibatch_size) < 1:
             raise ValueError("updates, rollout_steps, epochs and minibatch_size must be positive")
+        total_updates = self.total_schedule_updates or self.updates
+        if self.initial_update < 0 or self.initial_update + self.updates > total_updates:
+            raise ValueError("invalid resumed update range")
         if self.learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
         if self.compatibility_loss_coefficient < 0:
@@ -360,8 +365,10 @@ class OnlinePpoTrainer:
         self,
         on_update: Callable[[dict[str, Any]], None] | None = None,
     ) -> list[dict[str, Any]]:
-        for update in range(self.config.updates):
-            progress = update / max(1, self.config.updates - 1)
+        total_updates = self.config.total_schedule_updates or self.config.updates
+        for local_update in range(self.config.updates):
+            update = self.config.initial_update + local_update
+            progress = update / max(1, total_updates - 1)
             entropy_coefficient = (
                 self.config.entropy_coefficient
                 + progress
@@ -401,6 +408,16 @@ class OnlinePpoTrainer:
             if on_update is not None:
                 on_update(record)
         return self.history
+
+    def load_checkpoint(self, path: Path) -> dict[str, Any]:
+        checkpoint = torch.load(path, map_location=self.device, weights_only=False)
+        expected_model_type = getattr(self.policy, "MODEL_TYPE", "legacy_masked_actor_critic")
+        if checkpoint.get("modelType", "legacy_masked_actor_critic") != expected_model_type:
+            raise ValueError("checkpoint model type does not match the configured policy")
+        self.policy.load_state_dict(checkpoint["policyStateDict"])
+        self.optimizer.load_state_dict(checkpoint["optimizerStateDict"])
+        self.history = list(checkpoint.get("history", []))
+        return checkpoint
 
     def save_checkpoint(self, path: Path, run_metadata: dict[str, Any] | None = None) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
