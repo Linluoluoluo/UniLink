@@ -15,7 +15,7 @@ public class HeuristicBuddyMatchingPolicy implements BuddyMatchingPolicy {
     @Override public String name() { return "heuristic-v1"; }
 
     @Override
-    public List<CandidateProposal> propose(List<MatchingEntity> entities, int limit) {
+    public List<CandidateProposal> propose(Long schoolId, List<MatchingEntity> entities, int limit) {
         List<PairScore> pairs = new ArrayList<>();
         for (int leftIndex = 0; leftIndex < entities.size(); leftIndex++) {
             for (int rightIndex = leftIndex + 1; rightIndex < entities.size(); rightIndex++) {
@@ -49,7 +49,7 @@ public class HeuristicBuddyMatchingPolicy implements BuddyMatchingPolicy {
             LocalDateTime expiresAt = members.stream().map(MatchingEntity::deadline).min(LocalDateTime::compareTo)
                     .orElse(seed.expiresAt());
             result.add(new CandidateProposal(List.copyOf(members), seed.start(), seed.end(), seed.score(),
-                    seed.timeScore(), expiresAt));
+                    seed.timeScore(), expiresAt, name()));
             if (result.size() >= limit) break;
         }
         return result;

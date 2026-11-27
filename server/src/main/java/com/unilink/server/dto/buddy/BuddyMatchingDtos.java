@@ -55,4 +55,8 @@ public final class BuddyMatchingDtos {
             String id, String activityProject, String status, double score, String policyName,
             int version, int memberCount, int acceptedCount, LocalDateTime expiresAt,
             LocalDateTime createdAt) { }
+
+    public record MatchingPolicyStatusVO(
+            String configuredPolicy, String activePolicy, boolean modelReady,
+            boolean usingFallback, String detail) { }
 }

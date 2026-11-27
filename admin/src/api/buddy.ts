@@ -14,6 +14,10 @@ export interface CandidateGroupAudit {
   id: string; activityProject: string; status: string; score: number; policyName: string
   version: number; memberCount: number; acceptedCount: number; expiresAt: string; createdAt: string
 }
+export interface MatchingPolicyStatus {
+  configuredPolicy: string; activePolicy: string; modelReady: boolean
+  usingFallback: boolean; detail: string
+}
 export interface PunctualityUser {
   userId: string; nickname: string; successCount: number; noShowCount: number
   score: number; exemptAvailable: boolean; exemptMonth: string
@@ -40,6 +44,9 @@ export function moderateBuddy(schoolId: number, id: string, hidden: boolean, rea
 }
 export function listCandidateGroups(schoolId: number, page: number) {
   return request<PageResult<CandidateGroupAudit>>({ url: `/admin/buddy/candidate-groups?schoolId=${schoolId}&page=${page}&pageSize=20` })
+}
+export function getMatchingPolicyStatus(schoolId: number) {
+  return request<MatchingPolicyStatus>({ url: `/admin/buddy/candidate-groups/policy-status?schoolId=${schoolId}` })
 }
 export function listPunctualityUsers(schoolId: number, page: number) {
   return request<PageResult<PunctualityUser>>({ url: `/admin/punctuality/users?schoolId=${schoolId}&page=${page}&pageSize=20` })

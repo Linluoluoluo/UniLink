@@ -3,6 +3,7 @@ package com.unilink.server.controller.buddy;
 import com.unilink.server.common.R;
 import com.unilink.server.dto.buddy.BuddyDtos.PageVO;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.CandidateAdminVO;
+import com.unilink.server.dto.buddy.BuddyMatchingDtos.MatchingPolicyStatusVO;
 import com.unilink.server.service.buddy.BuddyMatchingService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,5 +22,10 @@ public class BuddyMatchingAdminController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
         return R.ok(service.adminGroups(schoolId, page, pageSize));
+    }
+
+    @GetMapping("/policy-status")
+    public R<MatchingPolicyStatusVO> policyStatus(@RequestParam Long schoolId) {
+        return R.ok(service.adminPolicyStatus(schoolId));
     }
 }

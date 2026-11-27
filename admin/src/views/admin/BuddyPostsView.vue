@@ -22,7 +22,7 @@
       <div class="table-footer"><p>上下架操作需要填写原因，便于后续追溯。</p><el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" /></div>
     </div>
     <div class="table-panel candidate-panel">
-      <div class="table-heading"><h2>候选组策略审计</h2><span>展示策略版本、成员确认和失效状态；正式选择仍由业务事务执行</span></div>
+      <div class="table-heading"><h2>候选组策略审计</h2><span>展示策略版本、成员确认和失效状态；正式选择仍由业务事务执行</span><el-tag v-if="policyStatus" :type="policyStatus.modelReady ? 'success' : 'warning'">{{ policyStatus.modelReady ? `模型在线 · ${policyStatus.activePolicy}` : `规则降级 · ${policyStatus.detail}` }}</el-tag></div>
       <el-table v-loading="loading" :data="candidateGroups">
         <template #empty><el-empty :description="schoolId === null ? '选择学校后查看候选组' : '这个学校还没有候选组'" :image-size="85" /></template>
         <el-table-column prop="activityProject" label="活动项目" min-width="150" />
@@ -51,9 +51,10 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'
-import { listBuddyPosts, listCandidateGroups, getBuddyPost, moderateBuddy, resultLabel, thresholdLabel, type BuddyPost, type CandidateGroupAudit } from '@/api/buddy'
+import { listBuddyPosts, listCandidateGroups, getMatchingPolicyStatus, getBuddyPost, moderateBuddy, resultLabel, thresholdLabel, type BuddyPost, type CandidateGroupAudit, type MatchingPolicyStatus } from '@/api/buddy'
 const schoolId = ref<number | null>(null), posts = ref<BuddyPost[]>([]), page = ref(1), total = ref(0), loading = ref(false)
 const candidateGroups = ref<CandidateGroupAudit[]>([]), candidatePage = ref(1), candidateTotal = ref(0)
+const policyStatus = ref<MatchingPolicyStatus | null>(null)
 const current = ref<BuddyPost | null>(null), visible = ref(false)
 const categoryLabels: Record<string, string> = { meal: '吃饭', sport: '运动', study: '学习自习', carpool: '出行拼车', leisure: '休闲娱乐', campus: '校园活动', other: '其他（历史）', show: '演出（历史）' }
 const candidateStatus: Record<string, string> = { active: '候选中', selected: '已成局', invalidated: '已失效' }
@@ -63,7 +64,7 @@ async function load() {
   if (schoolId.value === null) return
   const requestRevision = ++revision
   loading.value = true
-  try { const [postResult, candidateResult] = await Promise.all([listBuddyPosts(schoolId.value, page.value), listCandidateGroups(schoolId.value, candidatePage.value)]); if (requestRevision === revision) { posts.value = postResult.items; total.value = postResult.total; candidateGroups.value = candidateResult.items; candidateTotal.value = candidateResult.total } }
+  try { const [postResult, candidateResult, statusResult] = await Promise.all([listBuddyPosts(schoolId.value, page.value), listCandidateGroups(schoolId.value, candidatePage.value), getMatchingPolicyStatus(schoolId.value)]); if (requestRevision === revision) { posts.value = postResult.items; total.value = postResult.total; candidateGroups.value = candidateResult.items; candidateTotal.value = candidateResult.total; policyStatus.value = statusResult } }
   catch (error) { console.error(error) }
   finally { if (requestRevision === revision) loading.value = false }
 }

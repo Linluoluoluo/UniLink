@@ -22,7 +22,7 @@ class HeuristicBuddyMatchingPolicyTest {
     @Test void nearbyTimeWindowsCanMatchWithoutExactOverlap() {
         MatchingEntity left = entity("INTENT", 1L, 11L, "羽毛球", start, start.plusHours(1));
         MatchingEntity right = entity("POST", 2L, 12L, "羽毛球", start.plusMinutes(90), start.plusHours(3));
-        var proposals = policy.propose(List.of(left, right), 10);
+        var proposals = policy.propose(1L, List.of(left, right), 10);
         assertEquals(1, proposals.size());
         assertTrue(proposals.get(0).timeScore() > 0);
         assertTrue(proposals.get(0).score() >= 0.58);
@@ -32,21 +32,23 @@ class HeuristicBuddyMatchingPolicyTest {
         MatchingEntity left = entity("INTENT", 1L, 11L, "羽毛球", start, start.plusHours(1));
         MatchingEntity differentProject = entity("POST", 2L, 12L, "篮球", start, start.plusHours(1));
         MatchingEntity sameOwner = entity("POST", 3L, 11L, "羽毛球", start, start.plusHours(1));
-        assertTrue(policy.propose(List.of(left, differentProject, sameOwner), 10).isEmpty());
+        assertTrue(policy.propose(1L, List.of(left, differentProject, sameOwner), 10).isEmpty());
     }
 
     @Test void insufficientSupplyWaitsInsteadOfCreatingAnUndersizedGroup() {
         MatchingEntity left = new MatchingEntity("INTENT", 1L, 11L, "sport", "羽毛球",
-                List.of(new TimeWindow(start, start.plusHours(1))), 3, 4, start.plusHours(5), true, List.of("新手"));
+                List.of(new TimeWindow(start, start.plusHours(1))), 3, 4, start.plusHours(5), true,
+                List.of("新手"), start.minusHours(1));
         MatchingEntity right = new MatchingEntity("POST", 2L, 12L, "sport", "羽毛球",
-                List.of(new TimeWindow(start, start.plusHours(1))), 3, 4, start.plusHours(5), true, List.of("新手"));
-        assertTrue(policy.propose(List.of(left, right), 10).isEmpty());
+                List.of(new TimeWindow(start, start.plusHours(1))), 3, 4, start.plusHours(5), true,
+                List.of("新手"), start.minusHours(1));
+        assertTrue(policy.propose(1L, List.of(left, right), 10).isEmpty());
     }
 
     private MatchingEntity entity(String type, Long id, Long owner, String project,
             LocalDateTime windowStart, LocalDateTime windowEnd) {
         return new MatchingEntity(type, id, owner, "sport", project,
                 List.of(new TimeWindow(windowStart, windowEnd)), 2, 4, start.plusHours(5),
-                true, List.of("新手", "轻松"));
+                true, List.of("新手", "轻松"), start.minusHours(1));
     }
 }

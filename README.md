@@ -21,6 +21,7 @@ UniLink/
 | Node.js | 22.x（npm 11） | app / admin |
 | JDK | 17 | server |
 | Maven | 3.9.x | server 构建与启动 |
+| Conda + PyTorch | 项目现有 `RL` 环境 | 智能成局模型在线推理 |
 | MySQL | 8.x | 本地数据库 `unilink` |
 | Tailscale | 当前稳定版 | 让手机和其他电脑访问本机服务 |
 | Mailpit | 当前稳定版 Windows amd64 | 本机接收验证码邮件，无需 Docker |
@@ -33,7 +34,8 @@ UniLink/
 其他 tailnet 设备
   ├─ http://<本机 Tailscale IP>:5173  → app H5 → 本机后端 127.0.0.1:8080
   ├─ http://<本机 Tailscale IP>:5174  → admin  → 本机后端 127.0.0.1:8080
-  └─ http://<本机 Tailscale IP>:8025  → Mailpit 验证码收件箱
+  ├─ http://<本机 Tailscale IP>:8025  → Mailpit 验证码收件箱
+  └─ Spring → 本机模型服务 127.0.0.1:8091 → HGT + Set Transformer + PPO
 ```
 
 ### 0. 首次准备
@@ -85,7 +87,23 @@ $env:MP_UI_AUTH = 'admin:change-this-password'
 
 保持终端运行。网页收件箱为 `http://<本机 Tailscale IP>:8025`，用户名为 `admin`，密码是上面设置的 `MP_UI_AUTH` 密码。SMTP 只监听 `127.0.0.1:1025`，tailnet 中其他设备不能直接向 SMTP 投递邮件。
 
-### 2. 终端二：启动后端
+### 2. 终端二：启动智能成局模型
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\scripts\ai_matching
+conda activate RL
+python serve_inference.py --checkpoint training_runs/graph-softwait-topk-gpu-002-resume/best-checkpoint.pt --device cpu
+```
+
+看到 `UniLink inference ready` 后验证：
+
+```powershell
+curl.exe http://127.0.0.1:8091/health
+```
+
+服务只监听 `127.0.0.1`，不会暴露给 tailnet。CPU 已足够做业务推理；若本机 CUDA 环境可用，可将 `--device cpu` 改为 `--device cuda`。
+
+### 3. 终端三：启动后端
 
 ```powershell
 cd C:\Documents\2026_second_half\UniLink\server
@@ -95,6 +113,8 @@ $env:DEMO_MAILPIT_ENABLED = 'false'
 $env:SPRING_MAIL_HOST = '127.0.0.1'
 $env:SPRING_MAIL_PORT = '1025'
 $env:APP_MAIL_FROM = 'noreply@unilink.local'
+$env:AI_MATCHING_ENABLED = 'true'
+$env:AI_MATCHING_URL = 'http://127.0.0.1:8091'
 mvn.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
@@ -106,7 +126,9 @@ curl.exe http://127.0.0.1:8080/api/health
 
 应返回 `code: 0` 和 `status: UP`。
 
-### 3. 终端三：启动 app H5
+模型暂时不可用时后端不会中断找搭子业务，而会明确降级到 `heuristic-v1`。管理员后台的“候选组策略审计”会显示当前是模型在线还是规则降级。
+
+### 4. 终端四：启动 app H5
 
 ```powershell
 cd C:\Documents\2026_second_half\UniLink\app
@@ -121,7 +143,7 @@ npm.cmd run dev:h5 -- --host $tailscaleIp
 http://100.78.4.119:5173
 ```
 
-### 4. 终端四：启动 admin
+### 5. 终端五：启动 admin
 
 ```powershell
 cd C:\Documents\2026_second_half\UniLink\admin
@@ -136,7 +158,7 @@ npm.cmd run dev -- --host $tailscaleIp
 http://100.78.4.119:5174
 ```
 
-### 5. 查看登录验证码
+### 6. 查看登录验证码
 
 1. 在 app 或 admin 输入邮箱并点击发送验证码。
 2. 浏览器打开 `http://100.78.4.119:8025`。

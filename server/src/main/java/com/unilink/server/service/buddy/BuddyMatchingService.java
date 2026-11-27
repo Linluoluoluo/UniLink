@@ -13,6 +13,7 @@ import com.unilink.server.dto.buddy.BuddyMatchingDtos.CandidateGroupVO;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.CandidateMemberVO;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.IntentReq;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.IntentVO;
+import com.unilink.server.dto.buddy.BuddyMatchingDtos.MatchingPolicyStatusVO;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.TimeWindowVO;
 import com.unilink.server.entity.buddy.BuddyMatchingModels.CandidateAdminRow;
 import com.unilink.server.entity.buddy.BuddyMatchingModels.CandidateGroup;
@@ -34,6 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BuddyMatchingService {
+    private static final int MAX_ACTIVE_MATCHING_ENTITIES = 128;
     private final BuddyMatchingMapper mapper;
     private final BuddyMapper buddyMapper;
     private final SchoolMapper schools;
@@ -220,7 +223,7 @@ public class BuddyMatchingService {
             mapper.choose(IdWorker.getId(), schoolId, id, userId, "rejected", current, current);
             mapper.invalidateGroup(schoolId, id, current);
             releaseInvalidated(schoolId, current);
-            mapper.audit(IdWorker.getId(), schoolId, "REJECT_GROUP", id, policy.name(), null, current);
+            mapper.audit(IdWorker.getId(), schoolId, "REJECT_GROUP", id, group.getPolicyName(), null, current);
             group = mapper.group(schoolId, id);
             return toVO(group, userId, "rejected", false);
         }
@@ -238,7 +241,7 @@ public class BuddyMatchingService {
         if (ownerCount >= group.getMinimumPeople() && ownerCount == mapper.acceptedCount(schoolId, id)) {
             mapper.selectGroup(schoolId, id, current);
         }
-        mapper.audit(IdWorker.getId(), schoolId, "SELECT_GROUP", id, policy.name(), null, current);
+        mapper.audit(IdWorker.getId(), schoolId, "SELECT_GROUP", id, group.getPolicyName(), null, current);
         group = mapper.group(schoolId, id);
         return toVO(group, userId, "accepted", false);
     }
@@ -250,25 +253,32 @@ public class BuddyMatchingService {
         mapper.invalidateGroups(schoolId, current);
         releaseInvalidated(schoolId, current);
         List<MatchingEntity> entities = new ArrayList<>();
-        for (Intent intent : mapper.activeIntents(schoolId, current, 120)) {
+        for (Intent intent : mapper.activeIntents(schoolId, current, MAX_ACTIVE_MATCHING_ENTITIES)) {
             List<TimeWindow> windows = BuddyMatchingJson.readWindows(intent.getTimeWindows()).stream()
                     .map(window -> new TimeWindow(window.start(), window.end())).toList();
             if (!windows.isEmpty()) entities.add(new MatchingEntity("INTENT", intent.getId(), intent.getOwnerId(),
                     intent.getActivityCategory(), intent.getActivityProject(), windows,
                     intent.getMinimumPeople(), intent.getMaximumPeople(), intent.getMatchingDeadline(),
-                    Boolean.TRUE.equals(intent.getOrganizerWillingness()), BuddyMatchingJson.readStrings(intent.getKeywords())));
+                    Boolean.TRUE.equals(intent.getOrganizerWillingness()), BuddyMatchingJson.readStrings(intent.getKeywords()),
+                    intent.getCreatedAt()));
         }
-        for (Post post : mapper.activePosts(schoolId, current, 120)) {
+        for (Post post : mapper.activePosts(schoolId, current, MAX_ACTIVE_MATCHING_ENTITIES)) {
             if (post.getActivityProject() == null || post.getActivityTime() == null) continue;
             LocalDateTime end = post.getActivityEndTime() == null ? post.getActivityTime().plusHours(2) : post.getActivityEndTime();
             entities.add(new MatchingEntity("POST", post.getId(), post.getAuthorId(), post.getCategory(),
                     post.getActivityProject(), List.of(new TimeWindow(post.getActivityTime(), end)),
                     post.getMinimumPeople() == null ? 2 : post.getMinimumPeople(), post.getCapacity(),
                     post.getMatchingDeadline() == null ? post.getActivityTime() : post.getMatchingDeadline(), true,
-                    BuddyMatchingJson.readStrings(post.getMatchKeywords())));
+                    BuddyMatchingJson.readStrings(post.getMatchKeywords()), post.getCreatedAt()));
+        }
+        entities.sort(Comparator.comparing(MatchingEntity::createdAt)
+                .thenComparing(MatchingEntity::entityType)
+                .thenComparing(MatchingEntity::entityId));
+        if (entities.size() > MAX_ACTIVE_MATCHING_ENTITIES) {
+            entities = new ArrayList<>(entities.subList(0, MAX_ACTIVE_MATCHING_ENTITIES));
         }
         int created = 0;
-        for (CandidateProposal proposal : policy.propose(entities, 40)) {
+        for (CandidateProposal proposal : policy.propose(schoolId, entities, 40)) {
             MatchingEntity first = proposal.members().get(0);
             MatchingEntity second = proposal.members().get(1);
             if (mapper.activePair(schoolId, first.entityType(), first.entityId(),
@@ -293,7 +303,7 @@ public class BuddyMatchingService {
         group.setTimeScore(decimal(proposal.timeScore()));
         group.setStatus("active");
         group.setVersion(1);
-        group.setPolicyName(policy.name());
+        group.setPolicyName(proposal.policyName());
         group.setActiveSignature(signature(proposal.members()));
         group.setExpiresAt(proposal.expiresAt());
         group.setCreatedAt(current);
@@ -305,7 +315,7 @@ public class BuddyMatchingService {
         }
         String payload = "{\"entityIds\":[\"" + proposal.members().stream()
                 .map(member -> member.entityId().toString()).collect(java.util.stream.Collectors.joining("\",\"")) + "\"]}";
-        mapper.audit(IdWorker.getId(), schoolId, "CREATE_GROUP", group.getId(), policy.name(), payload, current);
+        mapper.audit(IdWorker.getId(), schoolId, "CREATE_GROUP", group.getId(), proposal.policyName(), payload, current);
         return true;
     }
 
@@ -353,6 +363,13 @@ public class BuddyMatchingService {
         List<CandidateAdminVO> items = mapper.adminGroups(schoolId, (page - 1) * size, size).stream()
                 .map(this::toAdminVO).toList();
         return new PageVO<>(items, mapper.adminGroupCount(schoolId), page, size);
+    }
+
+    public MatchingPolicyStatusVO adminPolicyStatus(Long schoolId) {
+        adminSchool(schoolId);
+        var status = policy.status();
+        return new MatchingPolicyStatusVO(status.configuredPolicy(), status.activePolicy(), status.modelReady(),
+                status.usingFallback(), status.detail());
     }
 
     private void adminSchool(Long schoolId) {
