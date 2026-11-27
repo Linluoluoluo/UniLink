@@ -17,8 +17,16 @@ import java.net.http.HttpResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class TrainedBuddyMatchingPolicyTest {
+    @Test void productionConstructorIsExplicitlyAutowired() throws Exception {
+        var constructor = TrainedBuddyMatchingPolicy.class.getConstructor(
+                HeuristicBuddyMatchingPolicy.class, ObjectMapper.class, String.class, boolean.class);
+
+        assertTrue(constructor.isAnnotationPresent(Autowired.class));
+    }
+
     @Test void validModelProposalIsConvertedToProductionEntities() throws Exception {
         LocalDateTime now = LocalDateTime.now(TimeZones.SHANGHAI);
         LocalDateTime start = now.plusHours(3);

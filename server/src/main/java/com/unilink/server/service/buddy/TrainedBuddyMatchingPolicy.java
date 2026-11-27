@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class TrainedBuddyMatchingPolicy implements BuddyMatchingPolicy {
     private volatile String activePolicy = "heuristic-v1";
     private volatile String detail;
 
+    @Autowired
     public TrainedBuddyMatchingPolicy(
             HeuristicBuddyMatchingPolicy fallback,
             ObjectMapper json,
