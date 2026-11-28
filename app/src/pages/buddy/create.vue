@@ -43,13 +43,18 @@
               <picker mode="time" :value="time" @change="chooseTime"><view class="select-tile" :class="{ 'has-error': errors.time }"><view class="tile-icon">时</view><view><text>开始时间</text><text :class="{ 'input-placeholder': !time }">{{ time || '请选择' }}</text></view><text class="tile-arrow">›</text></view></picker>
             </view>
             <text v-if="errors.time" class="field-error">{{ errors.time }}</text>
+            <view class="end-time-section">
+              <view class="field-heading"><text class="field-label">结束时间</text><button v-if="endTime" class="clear-time" @click="endTime = ''">清除</button><text v-else>选填</text></view>
+              <view class="time-grid">
+                <picker mode="date" :value="endDateValue" @change="chooseEndDate"><view class="select-tile"><view class="tile-icon">日</view><view><text>结束日期</text><text :class="{ 'input-placeholder': !endTime }">{{ endTime ? endDateDisplay : '请选择' }}</text></view><text class="tile-arrow">›</text></view></picker>
+                <picker mode="time" :value="endClockValue" @change="chooseEndTime"><view class="select-tile"><view class="tile-icon">时</view><view><text>结束时间</text><text :class="{ 'input-placeholder': !endTime }">{{ endTime ? endClockValue : '请选择' }}</text></view><text class="tile-arrow">›</text></view></picker>
+              </view>
+            </view>
             <view class="location-field">
-              <view class="field-heading"><text class="field-label">集合地点</text><text>直接输入</text></view>
+              <text class="field-label">集合地点</text>
               <view class="input-shell" :class="{ 'has-error': errors.location }"><text class="input-leading">⌖</text><input v-model="location" maxlength="120" placeholder="例如：风雨操场 2 号场" @input="clearError('location')"><button v-if="location" class="clear-input" aria-label="清空地点" @click="location = ''">×</button></view>
               <text v-if="errors.location" class="field-error">{{ errors.location }}</text>
             </view>
-            <view class="optional-row"><view><text>补充结束时间</text><text>选填，方便同学安排后续时间</text></view><button :class="{ 'is-open': endTimeOpen }" @click="endTimeOpen = !endTimeOpen">{{ endTimeOpen ? '收起' : '添加' }}</button></view>
-            <view v-if="endTimeOpen" class="business-time"><BusinessDateTime v-model="endTime" /></view>
           </view>
         </view>
       </view>
@@ -78,7 +83,7 @@
             <view class="editor-field">
               <view class="field-heading"><text class="field-label">活动关键词</text><text>{{ keywords.length }}/5</text></view>
               <view class="option-chips"><button v-for="keyword in selectedCategory.keywords" :key="keyword" class="ul-chip" :class="{ 'is-active': keywords.includes(keyword) }" @click="toggleKeyword(keyword)">{{ keyword }}</button></view>
-              <text v-if="errors.keywords" class="field-error">{{ errors.keywords }}</text><text v-else class="field-help">用于同校推荐和智能匹配，至少选择 1 个。</text>
+              <text v-if="errors.keywords" class="field-error">{{ errors.keywords }}</text><text v-else class="field-help">关键词重合度会参与智能匹配评分，至少选择 1 个。</text>
             </view>
             <button class="advanced-toggle" :class="{ 'is-open': advancedOpen }" @click="advancedOpen = !advancedOpen"><view><text>补充设置</text><text>参与门槛、详细说明与招募截止</text></view><text class="advanced-arrow">⌄</text></button>
             <view v-if="advancedOpen" class="advanced-fields">
@@ -114,7 +119,6 @@ const endTime = ref('')
 const matchingDeadline = ref('')
 const smartRecruitment = ref(true)
 const advancedOpen = ref(false)
-const endTimeOpen = ref(false)
 const activeStep = ref(0)
 const errors = ref<Partial<Record<ErrorKey, string>>>({})
 const keywords = ref<string[]>([categories[0].keywords[0]])
@@ -123,6 +127,9 @@ const date = ref(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10))
 const saving = ref(false), allowed = ref(false)
 
 const dateDisplay = computed(() => `${Number(date.value.slice(5, 7))} 月 ${Number(date.value.slice(8, 10))} 日`)
+const endDateValue = computed(() => endTime.value.slice(0, 10) || date.value)
+const endClockValue = computed(() => endTime.value.slice(11, 16) || time.value || '20:00')
+const endDateDisplay = computed(() => `${Number(endDateValue.value.slice(5, 7))} 月 ${Number(endDateValue.value.slice(8, 10))} 日`)
 const activitySummary = computed(() => `${selectedCategory.value.icon} ${selectedProject.value} · ${title.value.trim()}`)
 const timeLocationSummary = computed(() => `${dateDisplay.value} · ${time.value} · ${location.value.trim()}`)
 const peopleSummary = computed(() => {
@@ -150,6 +157,8 @@ function clearError(key: ErrorKey) { delete errors.value[key] }
 function activateStep(step: number) { activeStep.value = activeStep.value === step ? -1 : step }
 function chooseDate(e: { detail: { value: string } }) { date.value = e.detail.value; clearError('time') }
 function chooseTime(e: { detail: { value: string } }) { time.value = e.detail.value; clearError('time') }
+function chooseEndDate(e: { detail: { value: string } }) { endTime.value = `${e.detail.value}T${endClockValue.value}:00` }
+function chooseEndTime(e: { detail: { value: string } }) { endTime.value = `${endDateValue.value}T${e.detail.value}:00` }
 function changeSmartRecruitment(e: Event) { smartRecruitment.value = (e as Event & { detail: { value: boolean } }).detail.value }
 function changeCategory(index: number) {
   categoryIndex.value = index
@@ -243,7 +252,7 @@ async function submit() {
 .timeline-item.is-done .timeline-node { color: #fff; background: var(--flow-green); border-color: var(--flow-green); box-shadow: none; }
 .timeline-content { min-width: 0; padding: 0 0 18px 10px; }.timeline-item--last .timeline-content { padding-bottom: 0; }
 .timeline-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 42px; margin: 0; padding: 0 2px 0 0; text-align: left; color: #33493e; background: transparent; line-height: 1.4; }
-.timeline-heading::after, .category-pill::after, .advanced-toggle::after, .final-publish::after, .clear-input::after, .stepper button::after, .optional-row button::after { border: 0; }
+.timeline-heading::after, .category-pill::after, .advanced-toggle::after, .final-publish::after, .clear-input::after, .clear-time::after, .stepper button::after { border: 0; }
 .timeline-heading view { min-width: 0; }.timeline-heading view text { display: block; overflow-wrap: anywhere; }
 .timeline-heading view text:first-child { font-size: 14px; font-weight: 700; }.timeline-heading view text:last-child { margin-top: 3px; color: var(--ul-text-soft, #627168); font-size: 10px; line-height: 1.5; }
 .heading-action { flex-shrink: 0; color: var(--flow-green); font-size: 10px; }.is-active .heading-action { padding: 4px 8px; background: var(--flow-green-soft); border-radius: 999px; }
@@ -267,10 +276,10 @@ async function submit() {
 .select-tile view:nth-child(2) { min-width: 0; }.select-tile view:nth-child(2) text { display: block; overflow-wrap: anywhere; }
 .select-tile view:nth-child(2) text:first-child { color: var(--ul-text-soft, #627168); font-size: 9px; }.select-tile view:nth-child(2) text:last-child { margin-top: 3px; font-size: 12px; font-weight: 650; }
 .tile-arrow { color: #9ba8a1; font-size: 18px; }.input-placeholder { color: #9da9a2; }
+.end-time-section { margin-top: 15px; padding-top: 14px; border-top: 1px solid #e0e6e2; }
+.end-time-section .time-grid { margin-top: 9px; }
+.clear-time { min-height: 30px; margin: 0; padding: 0 5px; color: var(--flow-green); background: transparent; font-size: 9px; line-height: 30px; }
 .location-field { margin-top: 15px; padding-top: 14px; border-top: 1px solid #e0e6e2; }
-.optional-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #e0e6e2; }
-.optional-row view { min-width: 0; }.optional-row view text { display: block; }.optional-row view text:first-child { color: #43594e; font-size: 11px; font-weight: 650; }.optional-row view text:last-child { margin-top: 2px; color: var(--ul-text-soft, #627168); font-size: 9px; }
-.optional-row button { min-width: 52px; min-height: 34px; flex-shrink: 0; margin: 0; padding: 0 11px; color: var(--flow-green); background: var(--flow-green-soft); border-radius: 9px; font-size: 10px; }.business-time { margin-top: 11px; }
 .people-controls { display: grid; gap: 9px; }
 .people-control { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; padding: 10px 11px 10px 13px; background: #fff; border: 1px solid #dfe6e1; border-radius: 11px; box-sizing: border-box; }
 .people-control > view:first-child { min-width: 0; }.people-control > view:first-child text { display: block; }.people-control > view:first-child text:first-child { color: #344a3f; font-size: 12px; font-weight: 650; }.people-control > view:first-child text:last-child { margin-top: 3px; color: var(--ul-text-soft, #627168); font-size: 9px; }
