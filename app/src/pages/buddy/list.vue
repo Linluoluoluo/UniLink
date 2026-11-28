@@ -1,6 +1,5 @@
 <template>
   <view class="page ul-page">
-    <CoreProductNav active="buddy" />
     <view class="ul-page-header">
       <view><text class="ul-eyebrow">UNILINK · 校园搭子</text><text class="ul-title">找个搭子，一起出发</text><text class="ul-subtitle">把想做的事，变成有人一起的小计划。</text></view>
       <button v-if="student" class="ul-primary publish-btn" @click="publish"><text>＋</text> 发起搭子局</button>
@@ -59,28 +58,15 @@
     <view v-if="!visiblePosts.length && !loading && !loadError" class="ul-panel ul-state"><text class="ul-state-symbol">{{ mode === 'active' ? '✦' : '◷' }}</text><text class="ul-state-title">{{ mode === 'active' ? '下一场相遇，等你发起' : '这里还没有搭子局' }}</text><text class="ul-muted">{{ mode === 'active' ? '换个活动类型看看，或邀请同校伙伴一起出发。' : '参加或发起的活动，会在这里留下记录。' }}</text><button v-if="student && mode === 'active'" class="ul-primary" @click="publish">发起一个搭子局</button></view>
     <button v-if="posts.length < total && !loadError" class="ul-secondary load-more" :disabled="loading" @click="load(true)">加载更多搭子局</button>
     <text v-if="loading" class="loading-text">正在寻找同频的伙伴…</text>
-    <view v-if="intentFormVisible" class="intent-mask">
-      <view class="ul-panel intent-form">
-        <view class="ul-row"><view><text class="ul-section-title">发布匹配意向</text><text class="ul-help">地点和距离不进入算法，成组后再在详情或私聊中核对。</text></view><button class="close-form" @click="intentFormVisible = false">×</button></view>
-        <view class="ul-field"><text class="ul-label">活动类型</text><view class="category-chips"><button v-for="(category, index) in categories" :key="category.value" class="ul-chip" :class="{ 'is-active': intentCategoryIndex === index }" @click="changeIntentCategory(index)">{{ category.icon }} {{ category.label }}</button></view></view>
-        <view class="ul-field"><text class="ul-label">具体项目</text><picker :range="intentCategory.projects" :value="intentProjectIndex" @change="intentProjectIndex = Number($event.detail.value)"><view class="ul-input">{{ intentCategory.projects[intentProjectIndex] }}</view></picker></view>
-        <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">可开始时间</text><BusinessDateTime v-model="intentStart" /></view><view class="ul-field"><text class="ul-label">可结束时间</text><BusinessDateTime v-model="intentEnd" /></view></view>
-        <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">最少人数</text><input v-model="intentMinimum" class="ul-input" type="number"></view><view class="ul-field"><text class="ul-label">最多人数</text><input v-model="intentMaximum" class="ul-input" type="number"></view></view>
-        <view class="ul-field"><text class="ul-label">最晚确定时间</text><BusinessDateTime v-model="intentDeadline" /></view>
-        <view class="ul-field"><text class="ul-label">关键词（1–5 个）</text><view class="category-chips"><button v-for="keyword in intentCategory.keywords" :key="keyword" class="ul-chip" :class="{ 'is-active': intentKeywords.includes(keyword) }" @click="toggleIntentKeyword(keyword)">{{ keyword }}</button></view></view>
-        <view class="organizer-switch"><view><text class="ul-label">我愿意组织</text><text class="ul-help">没有帖子发起人时，可由愿意组织的成员承接。</text></view><switch :checked="intentOrganizer" color="#6373d7" @change="changeIntentOrganizer" /></view>
-        <view class="form-actions"><button class="ul-secondary" @click="intentFormVisible = false">取消</button><button class="ul-primary" :disabled="matchingLoading" @click="submitIntent">{{ matchingLoading ? '提交中…' : '提交意向' }}</button></view>
-      </view>
-    </view>
+    <CoreProductNav active="buddy" />
   </view>
 </template>
 
 <script setup lang="ts">
-import BusinessDateTime from '@/components/BusinessDateTime.vue'
 import CoreProductNav from '@/components/CoreProductNav.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { cancelIntent, categories, createIntent, decideCandidateGroup, listCandidateGroups, listIntents, thresholdLabel, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, listBuddies, type BuddyMode, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
+import { cancelIntent, categories, decideCandidateGroup, listCandidateGroups, listIntents, thresholdLabel, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, listBuddies, type BuddyMode, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
 import { ensureCampus } from './guard'
 
 const tabs: { value: BuddyMode; label: string }[] = [
@@ -101,18 +87,7 @@ const intents = ref<BuddyIntent[]>([])
 const candidateGroups = ref<CandidateGroup[]>([])
 const matchingLoading = ref(false)
 const matchingOpen = ref(false)
-const intentFormVisible = ref(false)
-const intentCategoryIndex = ref(0)
-const intentProjectIndex = ref(0)
-const intentCategory = computed(() => categories[intentCategoryIndex.value])
 const activeIntents = computed(() => intents.value.filter(intent => intent.status === 'active'))
-const intentStart = ref('')
-const intentEnd = ref('')
-const intentDeadline = ref('')
-const intentMinimum = ref('2')
-const intentMaximum = ref('4')
-const intentOrganizer = ref(false)
-const intentKeywords = ref<string[]>([categories[0].keywords[0]])
 const loading = ref(false)
 const loadError = ref(false)
 const total = ref(0)
@@ -121,7 +96,10 @@ const visiblePosts = computed(() => posts.value.filter(post => {
   if (mode.value !== 'active') return true
   return new Date(`${post.activityTime}+08:00`).getTime() > clockNow.value && matchesDateScope(post.activityTime)
 }))
-onLoad(options => { if (options?.mode === 'participating') mode.value = 'participating' })
+onLoad(options => {
+  if (options?.mode === 'participating') mode.value = 'participating'
+  if (options?.matching === '1') matchingOpen.value = true
+})
 let page = 0
 let revision = 0
 let timer: ReturnType<typeof setInterval> | undefined
@@ -139,44 +117,12 @@ async function load(more = false) {
   } catch (error) { if (requestRevision === revision) loadError.value = true; console.error(error) }
   finally { if (requestRevision === revision) loading.value = false }
 }
-function future(hours: number) { return new Date(Date.now() + (hours + 8) * 3600000).toISOString().slice(0, 19) }
-function openIntentForm() {
-  intentStart.value = future(24); intentEnd.value = future(26); intentDeadline.value = future(12)
-  intentMinimum.value = '2'; intentMaximum.value = '4'; intentOrganizer.value = false
-  intentCategoryIndex.value = 0; intentProjectIndex.value = 0; intentKeywords.value = [categories[0].keywords[0]]
-  intentFormVisible.value = true
-}
-function changeIntentCategory(index: number) {
-  intentCategoryIndex.value = index; intentProjectIndex.value = 0; intentKeywords.value = [categories[index].keywords[0]]
-}
-function changeIntentOrganizer(e: Event) { intentOrganizer.value = (e as Event & { detail: { value: boolean } }).detail.value }
-function toggleIntentKeyword(keyword: string) {
-  if (intentKeywords.value.includes(keyword)) { intentKeywords.value = intentKeywords.value.filter(item => item !== keyword); return }
-  if (intentKeywords.value.length >= 5) { uni.showToast({ title: '最多选择 5 个关键词', icon: 'none' }); return }
-  intentKeywords.value = [...intentKeywords.value, keyword]
-}
+function openIntentForm() { uni.navigateTo({ url: '/pages/buddy/intent' }) }
 async function loadMatching() {
   if (!student.value || matchingLoading.value) return
   matchingLoading.value = true
   try { [intents.value, candidateGroups.value] = await Promise.all([listIntents(), listCandidateGroups()]) }
   catch (error) { console.error(error) }
-  finally { matchingLoading.value = false }
-}
-async function submitIntent() {
-  const minimum = Number(intentMinimum.value), maximum = Number(intentMaximum.value)
-  if (!intentStart.value || !intentEnd.value || !intentDeadline.value || !intentKeywords.value.length || !Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 2 || maximum < minimum) {
-    uni.showToast({ title: '请补全时间、人数和关键词', icon: 'none' }); return
-  }
-  if (new Date(`${intentEnd.value}+08:00`).getTime() <= new Date(`${intentStart.value}+08:00`).getTime() || new Date(`${intentDeadline.value}+08:00`).getTime() > new Date(`${intentStart.value}+08:00`).getTime()) {
-    uni.showToast({ title: '结束时间须晚于开始，截止时间不能晚于开始', icon: 'none' }); return
-  }
-  matchingLoading.value = true
-  try {
-    await createIntent({ activityCategory: intentCategory.value.value, activityProject: intentCategory.value.projects[intentProjectIndex.value], timeWindows: [{ start: intentStart.value, end: intentEnd.value }], minimumPeople: minimum, maximumPeople: maximum, matchingDeadline: intentDeadline.value, organizerWillingness: intentOrganizer.value, keywords: intentKeywords.value })
-    intentFormVisible.value = false
-    intents.value = await listIntents(); candidateGroups.value = await listCandidateGroups()
-    uni.showToast({ title: '意向已进入匹配', icon: 'success' })
-  } catch (error) { console.error(error) }
   finally { matchingLoading.value = false }
 }
 function removeIntent(id: string) {
@@ -265,10 +211,10 @@ onUnload(stopTimer)
 .capacity-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; color: #7c8ba2; font-size: 11px; }.capacity-number { color: #6473db; font-weight: 700; }
 .post-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 19px; margin-top: 22px; border-top: 1px solid #f0f2f7; }.author { display: flex; align-items: center; gap: 10px; min-width: 0; }.author-name { display: block; color: #627089; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }.author .ul-muted { display: block; margin-top: 3px; font-size: 10px; }.card-link { flex-shrink: 0; display: flex; gap: 8px; align-items: center; padding: 6px 2px 6px 8px; margin: 0; background: transparent; color: #6979df; font-size: 12px; line-height: 1.5; }.card-link::after { border: none; }
 .load-more { align-self: center; }.loading-text { text-align: center; color: #929db3; font-size: 12px; }
-.matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: #f8f9fd; }.column-title { color: #596882; font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid #e8ecf4; border-radius: 12px; background: #fff; }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: #4f5e78; font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger, .close-form { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after, .close-form::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: #98a2b4; font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions, .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button, .form-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: #65a087; font-size: 10px; }.intent-mask { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(31, 42, 67, .42); }.intent-form { width: min(720px, 100%); max-height: calc(100vh - 40px); padding: 25px; overflow-y: auto; }.intent-form > .ul-field, .intent-form > .ul-grid-two, .organizer-switch { margin-top: 18px; }.close-form { color: #7d879b; font-size: 24px; }.organizer-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: #f8f9fd; }.column-title { color: #596882; font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid #e8ecf4; border-radius: 12px; background: #fff; }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: #4f5e78; font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: #98a2b4; font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: #65a087; font-size: 10px; }
 @media (hover: hover) { .post-card:hover { border-color: #c9d1ff; box-shadow: 0 9px 30px rgba(61, 80, 145, .08); } }
 @media (max-width: 760px) { .post-grid, .matching-columns { grid-template-columns: minmax(0, 1fr); }.banner-art { width: 170px; }.art-ticket { width: 88px; height: 105px; }.ticket-study { left: 0; } }
-@media (max-width: 600px) { .ul-page-header { flex-direction: column; }.publish-btn { align-self: flex-start; min-height: 42px; }.campus-banner { padding: 20px 22px; min-height: 0; }.banner-title { font-size: 18px; }.banner-copy { max-width: 240px; font-size: 12px; }.banner-art { display: none; }.banner-tags { gap: 12px; font-size: 10px; margin-top: 17px; }.tabs { flex: 1; }.tabs button { flex: 1; padding: 0 8px; font-size: 12px; }.control-top { gap: 8px; }.refresh-btn { padding: 0 10px; }.category-chips { gap: 7px; }.ul-chip { padding: 0 11px; font-size: 12px; }.list-caption .ul-muted { font-size: 10px; }.post-card { padding: 23px; }.matching-panel { padding: 21px; }.matching-heading { flex-direction: column; gap: 14px; }.matching-actions { width: 100%; }.matching-actions button { flex: 1; }.intent-form { padding: 20px; }.intent-form .ul-grid-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .ul-page-header { flex-direction: column; }.publish-btn { align-self: flex-start; min-height: 42px; }.campus-banner { padding: 20px 22px; min-height: 0; }.banner-title { font-size: 18px; }.banner-copy { max-width: 240px; font-size: 12px; }.banner-art { display: none; }.banner-tags { gap: 12px; font-size: 10px; margin-top: 17px; }.tabs { flex: 1; }.tabs button { flex: 1; padding: 0 8px; font-size: 12px; }.control-top { gap: 8px; }.refresh-btn { padding: 0 10px; }.category-chips { gap: 7px; }.ul-chip { padding: 0 11px; font-size: 12px; }.list-caption .ul-muted { font-size: 10px; }.post-card { padding: 23px; }.matching-panel { padding: 21px; }.matching-heading { flex-direction: column; gap: 14px; }.matching-actions { width: 100%; }.matching-actions button { flex: 1; } }
 
 /* Meetup-inspired event discovery */
 .campus-banner { min-height: 154px; background: linear-gradient(120deg, var(--ul-primary-soft, #dcefe4), #f7fbf8 64%, var(--ul-sun-soft, #fff0c9)); }

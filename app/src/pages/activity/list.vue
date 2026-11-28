@@ -1,6 +1,5 @@
 <template>
   <view class="page ul-page activity-page">
-    <CoreProductNav active="activity" :student="student" />
     <view class="ul-page-header activity-header"><view><text class="ul-eyebrow">MY CAMPUS PLAN</text><text class="ul-title">我的活动与待办</text><text class="ul-subtitle">按时间查看接下来要做什么，变更、邀请和反馈集中处理。</text></view><button class="ul-secondary refresh-action" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '↻ 刷新' }}</button></view>
     <view class="activity-summary">
       <view><text>待我处理</text><strong>{{ pending.length }}</strong></view>
@@ -22,6 +21,7 @@
       <view v-else-if="!loading" class="ul-panel ul-state"><text class="ul-state-symbol">◷</text><text class="ul-state-title">这里还没有活动记录</text><text class="ul-muted">加入搭子局或科研队伍后，会按时间出现在这里。</text></view>
     </template>
     <template v-if="other.length"><view class="section-heading"><text class="ul-section-title">其他通知</text><text class="ul-muted">普通互动集中展示</text></view><view class="notice-list"><view v-for="n in other" :key="n.id" class="notice-row"><view><text>{{ n.title }}</text><text>{{ n.message }}</text></view><button v-if="n.state === 'pending'" class="ul-secondary" @click="read(n.id)">标为已读</button></view></view></template>
+    <CoreProductNav active="activity" :student="student" />
   </view>
 </template>
 <script setup lang="ts">

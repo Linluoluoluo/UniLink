@@ -1,7 +1,5 @@
 <template>
   <view class="page ul-page profile-page">
-    <CoreProductNav active="profile" :student="student" />
-
     <view class="profile-heading">
       <view><text class="ul-eyebrow">MY UNILINK</text><text class="ul-title">我的校园名片</text><text class="ul-subtitle">身份、信誉、能力和校园经历集中在这里。</text></view>
       <button class="ul-secondary refresh-btn" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '↻ 刷新' }}</button>
@@ -80,6 +78,7 @@
         <text class="privacy-note">公开名片不会展示实名、邮箱、请假豁免、申请记录或树洞身份。</text>
       </view>
     </view>
+    <CoreProductNav active="profile" :student="student" />
   </view>
 </template>
 

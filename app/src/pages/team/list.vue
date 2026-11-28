@@ -1,6 +1,5 @@
 <template>
   <view class="page ul-page">
-    <CoreProductNav active="team" />
     <view class="ul-page-header">
       <view>
         <text class="ul-eyebrow">UNILINK · 组队科研</text>
@@ -69,6 +68,7 @@
     </view>
     <button v-if="teams.length < total && !loadError" class="ul-secondary load-more" :disabled="loading" @click="load(true)">加载更多队伍</button>
     <text v-if="loading" class="loading-text">正在寻找队友…</text>
+    <CoreProductNav active="team" />
   </view>
 </template>
 

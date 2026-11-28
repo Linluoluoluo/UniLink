@@ -1,16 +1,19 @@
 <template>
-  <view class="core-nav" :style="{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }" aria-label="核心功能导航">
-    <button
-      v-for="item in visibleItems"
-      :key="item.key"
-      class="core-nav-item"
-      :class="{ active: item.key === active }"
-      @click="open(item)"
-    >
-      <text class="core-nav-icon" aria-hidden="true">{{ item.icon }}</text>
-      <text>{{ item.label }}</text>
-      <text v-if="item.key === active" class="active-dot" aria-hidden="true" />
-    </button>
+  <view class="core-nav-space">
+    <view class="core-nav" :style="{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }" aria-label="核心功能导航">
+      <button
+        v-for="item in visibleItems"
+        :key="item.key"
+        class="core-nav-item"
+        :class="{ active: item.key === active }"
+        :aria-current="item.key === active ? 'page' : undefined"
+        @click="open(item)"
+      >
+        <text class="core-nav-icon" aria-hidden="true">{{ item.icon }}</text>
+        <text>{{ item.label }}</text>
+        <text v-if="item.key === active" class="active-dot" aria-hidden="true" />
+      </button>
+    </view>
   </view>
 </template>
 
@@ -48,20 +51,24 @@ function open(item: NavItem) {
 </script>
 
 <style scoped>
+.core-nav-space { flex: 0 0 calc(60px + env(safe-area-inset-bottom, 0px)); }
 .core-nav {
-  position: sticky;
-  top: 10px;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(5px, env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: grid;
   gap: 4px;
-  width: min(100%, 620px);
+  width: calc(100% - 24px);
+  max-width: 620px;
   margin: 0 auto;
   padding: 5px;
   box-sizing: border-box;
   border: 1px solid rgba(216, 226, 219, 0.88);
-  border-radius: 17px;
+  border-radius: 0 0 17px 17px;
   background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 12px 32px rgba(30, 67, 51, 0.08);
+  box-shadow: 0 -6px 22px rgba(30, 67, 51, 0.09);
   backdrop-filter: blur(16px);
 }
 

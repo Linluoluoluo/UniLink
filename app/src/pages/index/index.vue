@@ -4,15 +4,6 @@
       <view class="brand"><text class="brand-mark">U</text><view><text class="brand-name">UniLink</text><text class="brand-copy">本校搭子与科研组队</text></view></view>
     </view>
 
-    <CoreProductNav active="discover" :student="me?.identity !== 'alumni'" />
-
-    <view v-if="me" class="explore-head">
-      <button class="search-entry" @click="openQuickFind">
-        <text class="search-symbol">⌕</text>
-        <view><text class="search-title">今天想和同学一起做什么？</text><text class="search-copy">活动 · 时间 · 技能 · 地点</text></view>
-        <text class="search-arrow">→</text>
-      </button>
-    </view>
 
     <view v-if="me" class="welcome-panel">
       <view><text class="ul-eyebrow">YOUR CAMPUS, YOUR PEOPLE</text><text class="welcome-title">{{ me.nickname }}，找到合适的人，一起把计划做成。</text><view class="profile-tags"><text class="school-tag">⌖ {{ me.schoolName || '未绑定学校' }}</text><text v-if="me.identity === 'alumni'" class="alumni-badge">🎓 校友</text><text v-else class="school-tag">在校生</text><text class="ul-tag ul-tag--green">✓ 已认证</text></view></view>
@@ -53,6 +44,7 @@
     </view>
 
     <text class="home-footnote">UniLink · 先找到同伴，再一起出发</text>
+    <CoreProductNav active="discover" :student="me?.identity !== 'alumni'" />
   </view>
 </template>
 
@@ -74,25 +66,6 @@ function goTreehole() { uni.navigateTo({ url: '/pages/treehole/list' }) }
 function goChat() { uni.navigateTo({ url: '/pages/chat/list' }) }
 function goGroup() { uni.navigateTo({ url: '/pages/group/list' }) }
 function goTeam() { uni.navigateTo({ url: '/pages/team/list' }) }
-function openQuickFind() {
-  const options = me.value?.identity === 'alumni'
-    ? ['回校局', '校园地图', '时间胶囊']
-    : ['找搭子', '科研竞赛组队', '校园地图']
-  uni.showActionSheet({
-    itemList: options,
-    success: result => {
-      if (me.value?.identity === 'alumni') {
-        if (result.tapIndex === 0) goReunion()
-        else goMap()
-        return
-      }
-      if (result.tapIndex === 0) goBuddy()
-      else if (result.tapIndex === 1) goTeam()
-      else goMap()
-    },
-  })
-}
-
 async function ensureAuthed() {
   if (!getToken()) {
     uni.reLaunch({ url: '/pages/auth/login' })
@@ -163,15 +136,6 @@ onShow(ensureAuthed)
 
 /* Conversion-led discovery home */
 .home-page { gap: 20px; }
-.explore-head { display: flex; flex-direction: column; gap: 14px; }
-.search-entry { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; width: min(100%, 720px); min-height: 66px; margin: 0 auto; padding: 10px 17px; text-align: left; border: 1px solid var(--ul-border, #e1e7e2); border-radius: 999px; color: var(--ul-text, #17251e); background: #fff; box-shadow: 0 10px 28px rgba(31, 69, 52, .08); }
-.search-entry::after { border: 0; }
-.search-symbol { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff; background: var(--ul-coral, #eb745f); font-size: 20px; }
-.search-entry view { min-width: 0; }
-.search-title, .search-copy { display: block; }
-.search-title { font-size: 14px; font-weight: 650; }
-.search-copy { margin-top: 2px; color: var(--ul-text-soft, #627168); font-size: 11px; }
-.search-arrow { color: var(--ul-primary, #247258); font-size: 20px; }
 .welcome-panel { min-height: 148px; padding: 28px 32px; }
 .welcome-title { max-width: 700px; margin-top: 10px; font-size: 27px; }
 .profile-tags { margin-top: 18px; }
@@ -212,8 +176,8 @@ onShow(ensureAuthed)
 .nickname-panel { border-top: 0; box-shadow: none; }
 
 @media (hover: hover) {
-  .priority-card, .secondary-entry, .task-strip, .search-entry { transition: transform .2s ease, box-shadow .2s ease; }
-  .priority-card:hover, .secondary-entry:hover, .task-strip:hover, .search-entry:hover { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(29, 62, 49, .12); }
+  .priority-card, .secondary-entry, .task-strip { transition: transform .2s ease, box-shadow .2s ease; }
+  .priority-card:hover, .secondary-entry:hover, .task-strip:hover { transform: translateY(-2px); box-shadow: 0 18px 42px rgba(29, 62, 49, .12); }
 }
 
 @media (max-width: 720px) {
@@ -223,8 +187,6 @@ onShow(ensureAuthed)
 
 @media (max-width: 600px) {
   .home-page { gap: 16px; }
-  .search-entry { min-height: 60px; padding: 8px 13px; border-radius: 18px; }
-  .search-symbol { width: 34px; height: 34px; }
   .welcome-panel { min-height: 0; padding: 23px 21px; }
   .welcome-title { font-size: 22px; }
   .priority-card { min-height: 290px; padding: 23px; border-radius: 20px; }

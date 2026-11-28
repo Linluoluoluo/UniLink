@@ -5,7 +5,7 @@
         <button class="pub-back" aria-label="返回" @click="goBack">‹</button>
         <text class="pub-page-title">{{ pageTitle }}</text>
         <button class="pub-submit" :disabled="disabled || busy" @click="$emit('publish')">
-          {{ busy ? '发布中…' : action }}<text v-if="!busy" aria-hidden="true">↗</text>
+          {{ busy ? busyLabel || '发布中…' : action }}<text v-if="!busy" aria-hidden="true">↗</text>
         </button>
       </view>
       <view class="pub-hero">
@@ -44,6 +44,7 @@ const props = defineProps<{
   fallback: string
   disabled: boolean
   busy: boolean
+  busyLabel?: string
 }>()
 
 defineEmits<{ (event: 'publish'): void }>()
