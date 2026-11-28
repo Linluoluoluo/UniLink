@@ -6,24 +6,6 @@
       <text class="ul-subtitle">先把时间地点约清楚，其他设置按需展开。</text>
     </view>
 
-    <view class="event-poster" :class="`poster-${selectedCategory.value}`">
-      <view class="poster-orb poster-orb--one" />
-      <view class="poster-orb poster-orb--two" />
-      <view class="poster-top">
-        <text>UNILINK · CAMPUS PLAN</text>
-        <text class="poster-school">同校认证</text>
-      </view>
-      <view class="poster-main">
-        <text class="poster-category">{{ selectedCategory.icon }} {{ selectedCategory.label }} · {{ selectedProject }}</text>
-        <text class="poster-title" :class="{ 'poster-title--placeholder': !title.trim() }">{{ posterTitle }}</text>
-      </view>
-      <view class="poster-meta">
-        <text>◷ {{ posterTime }}</text>
-        <text>⌖ {{ location.trim() || '集合地点待补充' }}</text>
-        <text>♧ {{ minimumPeople || '—' }}–{{ capacity || '—' }} 人</text>
-      </view>
-    </view>
-
     <view class="quick-panel">
       <view class="panel-heading">
         <view><text class="ul-section-title">30 秒完成核心信息</text><text class="ul-help">发布所需的内容都在这里</text></view>
@@ -146,9 +128,7 @@ const title = ref(''), content = ref(''), location = ref(''), minimumPeople = re
 const date = ref(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10))
 const saving = ref(false), allowed = ref(false)
 
-const posterTitle = computed(() => title.value.trim() || selectedCategory.value.titleExample.replace(/^例如：/, ''))
 const dateDisplay = computed(() => `${Number(date.value.slice(5, 7))} 月 ${Number(date.value.slice(8, 10))} 日`)
-const posterTime = computed(() => `${dateDisplay.value}${time.value ? ` · ${time.value}` : ' · 时间待定'}`)
 const missingItems = computed(() => {
   const items: string[] = []
   if (!title.value.trim()) items.push('活动名称')
@@ -230,24 +210,6 @@ async function submit() {
 <style scoped>
 .page.ul-page.create-page { max-width: 760px; gap: 16px; padding-bottom: 36px; --create-coral: #e86c62; --create-coral-soft: #ffebe7; }
 .create-intro { padding: 2px 2px 4px; }
-.event-poster { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 290px; padding: 25px 27px; overflow: hidden; color: #fff; border-radius: 12px; background: linear-gradient(145deg, #e97059, #d75472 54%, #7453a7); box-shadow: 0 20px 48px rgba(137, 63, 84, .2); }
-.poster-meal { background: linear-gradient(145deg, #ef8a4f, #df6458 54%, #a84f71); }
-.poster-sport { background: linear-gradient(145deg, #e97059, #d75472 54%, #7453a7); }
-.poster-study { background: linear-gradient(145deg, #4d83d1, #6670bd 56%, #73569d); }
-.poster-carpool { background: linear-gradient(145deg, #247258, #2e7b78 56%, #3d6f9a); }
-.poster-leisure { background: linear-gradient(145deg, #7f54ad, #b85693 52%, #da626f); }
-.poster-campus { background: linear-gradient(145deg, #327896, #317869 55%, #506d9a); }
-.poster-orb { position: absolute; border-radius: 50%; background: rgba(255,255,255,.1); pointer-events: none; }
-.poster-orb--one { top: -72px; right: -54px; width: 220px; height: 220px; }
-.poster-orb--two { right: 100px; bottom: -100px; width: 170px; height: 170px; background: rgba(255,255,255,.065); }
-.poster-top, .poster-meta { position: relative; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.poster-top { justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
-.poster-school { padding: 5px 9px; background: rgba(255,255,255,.14); border-radius: 999px; letter-spacing: 0; }
-.poster-main { position: relative; z-index: 1; margin: 32px 0 26px; }
-.poster-category { display: inline-flex; padding: 6px 10px; background: rgba(255,255,255,.16); border-radius: 999px; font-size: 11px; }
-.poster-title { display: block; max-width: 560px; margin-top: 13px; font-size: 34px; font-weight: 750; line-height: 1.22; letter-spacing: -.8px; overflow-wrap: anywhere; }
-.poster-title--placeholder { opacity: .76; }
-.poster-meta text { max-width: 100%; padding: 6px 10px; background: rgba(255,255,255,.13); border-radius: 999px; font-size: 11px; overflow-wrap: anywhere; }
 .quick-panel, .advanced-panel { padding: 24px; background: var(--ul-surface, #fff); border: 1px solid var(--ul-border, #e1e7e2); border-radius: 12px; box-shadow: 0 12px 34px rgba(35, 68, 54, .055); }
 .panel-heading, .field-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .completion-badge { flex-shrink: 0; padding: 5px 9px; color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-radius: 999px; font-size: 10px; }
@@ -302,11 +264,6 @@ async function submit() {
 .publish-button[disabled] { color: #fff; background: #d7c7c4; box-shadow: none; }
 @media (max-width: 600px) {
   .page.ul-page.create-page { gap: 13px; padding-top: 16px; }
-  .event-poster { min-height: 252px; padding: 21px 19px; }
-  .poster-main { margin: 27px 0 22px; }
-  .poster-title { font-size: 28px; }
-  .poster-meta { gap: 6px; }
-  .poster-meta text { font-size: 10px; }
   .quick-panel, .advanced-panel { padding: 20px 17px; }
   .panel-heading { align-items: flex-start; }
   .category-scroll { margin-top: 17px; }

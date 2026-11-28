@@ -31,12 +31,26 @@
     <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
     <view v-else class="post-grid">
       <view v-for="post in visiblePosts" :key="post.id" class="ul-panel post-card" @click="open(post.id)">
-        <view class="event-date"><text class="event-day">{{ eventMonthDay(post.activityTime) }}</text><text>{{ eventWeekday(post.activityTime) }}</text><text class="event-time">{{ eventTime(post.activityTime) }}</text></view>
+        <view class="recruit-poster" :class="`recruit-poster--${post.category}`">
+          <view class="poster-orb poster-orb--one" />
+          <view class="poster-orb poster-orb--two" />
+          <view class="poster-topline">
+            <text>UNILINK · CAMPUS PLAN</text>
+            <text class="poster-status">{{ statusLabel(post) }}</text>
+          </view>
+          <view class="poster-content">
+            <text class="poster-category">{{ categoryIcon(post.category) }} {{ categoryLabel(post.category) }} · {{ post.activityProject || '校园计划' }}</text>
+            <text class="post-title">{{ post.title }}</text>
+          </view>
+          <view class="poster-meta">
+            <text>◷ {{ eventMonthDay(post.activityTime) }} {{ eventWeekday(post.activityTime) }} · {{ eventTime(post.activityTime) }}</text>
+            <text>⌖ {{ post.locationText }}</text>
+            <text>♧ {{ post.joinedCount }}/{{ post.capacity }} 人</text>
+          </view>
+        </view>
         <view class="post-body">
-          <view class="ul-row"><view class="category-label"><text class="category-symbol">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}</text></view><text class="ul-tag" :class="hasStarted(post.activityTime) ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ statusLabel(post) }}</text></view>
-          <text class="post-title">{{ post.title }}</text>
           <view class="post-tags"><text v-if="post.activityProject" class="ul-tag">{{ post.activityProject }}</text><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-if="post.smartRecruitment" class="ul-tag ul-tag--green">智能招募</text></view>
-          <view class="post-meta"><view><text class="meta-symbol">⌖</text><text>{{ post.locationText }}</text></view><view><text class="meta-symbol">♙</text><text>{{ post.joinedCount }}/{{ post.capacity }} 人 · {{ post.capacity - post.joinedCount > 0 ? `还差 ${post.capacity - post.joinedCount} 人` : '已集结' }}</text></view></view>
+          <view class="capacity-row"><text>{{ post.joinedCount >= post.minimumPeople ? '已达到成局人数' : `还差 ${post.minimumPeople - post.joinedCount} 人成局` }}</text><text class="capacity-number">{{ post.capacity - post.joinedCount > 0 ? `还可加入 ${post.capacity - post.joinedCount} 人` : '伙伴已集结' }}</text></view>
           <view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
           <view class="post-footer"><view class="author"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="author-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button class="card-link" @click.stop="open(post.id)">查看活动 <text>→</text></button></view>
         </view>
@@ -270,30 +284,45 @@ onUnload(stopTimer)
 .date-filter button::after { border: 0; }
 .date-filter button.active { color: #fff; background: var(--ul-primary, #247258); border-color: var(--ul-primary, #247258); box-shadow: 0 7px 18px rgba(36, 114, 88, .16); }
 .list-controls { gap: 13px; }
-.post-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; max-width: 880px; }
-.post-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 22px; padding: 22px; }
-.post-card::before { top: 22px; bottom: 22px; }
-.event-date { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 13px 8px; border-radius: 15px; color: #596960; background: var(--ul-surface-soft, #f0f4f0); font-size: 10px; }
-.event-day { color: var(--ul-coral, #eb745f); font-size: 18px; font-weight: 750; }
-.event-time { margin-top: 3px; color: #315849; font-size: 13px; font-weight: 650; }
-.post-body { min-width: 0; }
-.post-title { margin-top: 12px; color: #24382e; font-size: 20px; }
-.post-tags { margin-top: 8px; }
-.post-meta { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 12px; margin: 16px 0 13px; }
+.post-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 960px; }
+.post-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr); gap: 0; padding: 0; overflow: hidden; border: 0; border-radius: 12px; box-shadow: 0 16px 40px rgba(35, 68, 54, .1); }
+.recruit-poster { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 270px; padding: 23px 25px; overflow: hidden; color: #fff; background: linear-gradient(145deg, #327896, #317869 55%, #506d9a); }
+.recruit-poster--meal { background: linear-gradient(145deg, #ef8a4f, #df6458 54%, #a84f71); }
+.recruit-poster--sport { background: linear-gradient(145deg, #e97059, #d75472 54%, #7453a7); }
+.recruit-poster--study { background: linear-gradient(145deg, #4d83d1, #6670bd 56%, #73569d); }
+.recruit-poster--carpool { background: linear-gradient(145deg, #247258, #2e7b78 56%, #3d6f9a); }
+.recruit-poster--leisure { background: linear-gradient(145deg, #7f54ad, #b85693 52%, #da626f); }
+.recruit-poster--campus { background: linear-gradient(145deg, #327896, #317869 55%, #506d9a); }
+.poster-orb { position: absolute; border-radius: 50%; background: rgba(255,255,255,.1); pointer-events: none; }
+.poster-orb--one { top: -74px; right: -48px; width: 210px; height: 210px; }
+.poster-orb--two { right: 64px; bottom: -98px; width: 168px; height: 168px; background: rgba(255,255,255,.065); }
+.poster-topline, .poster-meta { position: relative; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.poster-topline { justify-content: space-between; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; }
+.poster-status { padding: 5px 9px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; letter-spacing: 0; }
+.poster-content { position: relative; z-index: 1; margin: 27px 0 23px; }
+.poster-category { display: inline-flex; max-width: 100%; padding: 6px 10px; background: rgba(255,255,255,.16); border-radius: 999px; box-sizing: border-box; font-size: 10px; overflow-wrap: anywhere; }
+.recruit-poster .post-title { display: block; margin-top: 12px; color: #fff; font-size: 27px; font-weight: 750; line-height: 1.25; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.poster-meta text { max-width: 100%; padding: 5px 9px; background: rgba(255,255,255,.13); border-radius: 999px; box-sizing: border-box; font-size: 9px; overflow-wrap: anywhere; }
+.post-body { display: flex; flex-direction: column; min-width: 0; padding: 22px; background: #fff; }
+.post-tags { margin-top: 0; }
+.capacity-row { margin: auto 0 10px; padding-top: 20px; }
 .post-footer { margin-top: 15px; padding-top: 14px; }
 .card-link { color: var(--ul-primary, #247258); }
 .matching-panel { border-top: 3px solid var(--ul-primary, #247258); }
 
+@media (max-width: 760px) {
+  .post-card { grid-template-columns: minmax(0, 1fr); }
+  .recruit-poster { min-height: 235px; }
+}
 @media (max-width: 600px) {
   .campus-banner { display: none; }
   .matching-entry { align-items: center; flex-direction: row; padding: 12px 13px; }
   .matching-entry-copy { display: none; }
   .matching-entry .ul-secondary { width: auto; padding: 0 13px; }
-  .post-card { grid-template-columns: 66px minmax(0, 1fr); gap: 13px; padding: 16px; }
-  .event-date { padding: 11px 5px; border-radius: 12px; }
-  .event-day { font-size: 16px; }
-  .post-title { font-size: 17px; }
-  .post-meta { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .recruit-poster { min-height: 220px; padding: 20px 18px; }
+  .recruit-poster .post-title { font-size: 24px; }
+  .poster-content { margin: 23px 0 19px; }
+  .post-body { padding: 18px; }
   .post-footer { align-items: flex-end; }
   .author .ul-muted { max-width: 145px; }
 }
