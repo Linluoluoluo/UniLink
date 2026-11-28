@@ -154,7 +154,11 @@ class HeterogeneousGraphTransformer(nn.Module):
         )
 
     def forward(self, graph: HeterogeneousGraph) -> dict[str, Tensor]:
-        graph.validate()
+        # torch.export/ONNX cannot specialize data-dependent Python validation.
+        # Runtime and training calls still validate every graph; deployment export
+        # relies on the fixed-shape contract checked by onnx_export.py instead.
+        if not torch.compiler.is_compiling():
+            graph.validate()
         embeddings = {
             node_type: self.input_projection[node_type](features)
             for node_type, features in graph.node_features.items()
@@ -278,7 +282,7 @@ class CandidateGroupEncoder(nn.Module):
             raise ValueError("entity_type_ids must match the entity axes")
         if padding_mask.shape != entity_embeddings.shape[:2] or padding_mask.dtype != torch.bool:
             raise ValueError("padding_mask must be boolean [batch, entities]")
-        if torch.any(padding_mask.all(dim=1)):
+        if not torch.compiler.is_compiling() and torch.any(padding_mask.all(dim=1)):
             raise ValueError("candidate groups must contain at least one entity")
         if scalar_features.shape != (entity_embeddings.shape[0], self.scalar_feature_dim):
             raise ValueError("scalar feature shape mismatch")
@@ -306,7 +310,7 @@ def masked_logits(logits: Tensor, valid_mask: Tensor, name: str) -> Tensor:
 
     if valid_mask.shape != logits.shape or valid_mask.dtype != torch.bool:
         raise ValueError(f"{name} mask must be boolean and match logits")
-    if torch.any(~valid_mask.any(dim=-1)):
+    if not torch.compiler.is_compiling() and torch.any(~valid_mask.any(dim=-1)):
         raise ValueError(f"{name} has a sample without any valid option")
     return logits.masked_fill(~valid_mask, torch.finfo(logits.dtype).min)
 

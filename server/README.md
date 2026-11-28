@@ -25,30 +25,21 @@ spring:
     password: 你的密码
 ```
 
-3. 先在另一个终端启动智能成局模型（使用项目现有 Conda 环境）：
-
-```powershell
-cd ..\scripts\ai_matching
-conda activate RL
-python serve_inference.py --checkpoint training_runs/graph-softwait-topk-gpu-002-resume/best-checkpoint.pt --device cpu
-```
-
-4. 启动后端（local profile）：
+3. 启动后端（local profile）。智能成局 ONNX 模型已打包在 JAR 中，会随 Spring 一起加载：
 
 ```powershell
 cd server
 $env:AI_MATCHING_ENABLED = 'true'
-$env:AI_MATCHING_URL = 'http://127.0.0.1:8091'
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-5. 健康检查（与 app 端 vite proxy 对齐）：
+4. 健康检查（与 app 端 vite proxy 对齐）：
 
 ```
 GET http://localhost:8080/api/health
 ```
 
-模型服务健康检查为 `GET http://127.0.0.1:8091/health`。若模型服务不可用或返回非法候选组，后端会自动使用 `heuristic-v1`，并在管理员接口 `GET /api/admin/buddy/candidate-groups/policy-status?schoolId=<学校ID>` 返回降级原因。
+不需要启动 Python 推理服务或开放 8091 端口。若 ONNX 文件缺失、损坏或推理异常，后端会自动使用 `heuristic-v1`，并在管理员接口 `GET /api/admin/buddy/candidate-groups/policy-status?schoolId=<学校ID>` 返回降级原因。默认模型位置为 `classpath:/models/unilink-matching.onnx`；如需临时验证外部模型，可设置 `AI_MATCHING_MODEL` 为该 ONNX 文件路径。
 
 ## 常用命令
 

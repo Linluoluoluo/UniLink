@@ -198,45 +198,31 @@ training_runs/<train-id>/best-checkpoint.pt
 
 规则启发式会根据活动项目、模糊时间兼容、关键词、人数、等待时长、截止时间和候选组状态执行“建组—加人—展示”，不会读取模拟器隐藏的接受概率、忽略概率、耐心或退出概率。结果写入 `training_runs/evaluations/<eval-id>/report.json` 和逐 episode 的 `episodes.csv`，包含均值、标准差、95% 置信区间、分位数及逐种子配对差异。CPU 默认并行使用最多 4 个进程；需要串行复现时传 `--workers 1`。
 
-## 本地业务推理服务
+## Java 原生业务推理
 
-在线业务使用训练留出集表现最好的 checkpoint，而不是最后一次更新。先启动只监听本机的推理服务：
+在线业务使用训练留出集表现最好的 checkpoint，而不是最后一次更新。checkpoint 先离线导出为 ONNX；导出命令会同时使用零输入和含真实图边、两类实体、候选组的非零输入，对比 PyTorch 与 ONNX Runtime 的全部动作头：
 
 ```powershell
 cd C:\Documents\2026_second_half\UniLink\scripts\ai_matching
 conda activate RL
-python serve_inference.py --checkpoint training_runs/graph-softwait-topk-gpu-002-resume/best-checkpoint.pt --device cpu
+python export_onnx.py
 ```
 
-检查模型元数据：
-
-```powershell
-curl.exe http://127.0.0.1:8091/health
-```
-
-Spring 后端通过 `POST /v1/propose` 发送单个学校内的真实有效意向与帖子。服务把请求转换为与训练一致的异构图状态，用温度 0.8、分层 top-2 约束采样执行最多 32 个动作，并返回已经展示的候选组。业务默认执行 1 次 rollout；学校、完整有效需求快照与五分钟时间桶会生成稳定 SHA-256 指纹，同一时间桶内的相同快照直接复用最多 128 份的进程内 LRU 结果。需求变化会立即重新推理，需求不变时也会每五分钟重新评估等待时长。该缓存不保存用户资料，进程重启后自动清空。
+产物为 `server/src/main/resources/models/unilink-matching.onnx`。Spring 启动时由 JVM 内的 ONNX Runtime 直接加载，不需要启动 `serve_inference.py`、Python 进程或 8091 端口。后端把同校真实有效意向与帖子转换为与训练一致的异构图状态，用温度 0.8、分层 top-2 约束采样执行每次最多 48 个动作、2 次 rollout，并只返回模型已经执行“展示候选组”动作的方案。学校、完整有效需求快照与五分钟时间桶会生成稳定 SHA-256 指纹，同一时间桶内的相同快照直接复用最多 128 份的 JVM 进程内 LRU 结果。需求变化会立即重新推理，需求不变时也会每五分钟重新评估等待时长。该缓存不持久化，进程重启后自动清空。
 
 每个学校单轮最多送入 128 条有效意向/帖子，按创建时间优先处理等待更久的需求；checkpoint 的图观察窗口为 32，策略通过连续动作维护窗口中的候选组。该边界与 32/64/128 活跃需求压力测试一致，超过 128 条的需求会在前面的需求成局、取消或过期后进入下一轮，而不是被丢弃。
 
-模型只提出候选方案，不直接写数据库。Spring 会再次验证实体来源、用户去重、人数容量、每组帖子数、时间、分数和重复签名；跨校隔离、拉黑关系、并发版本、正式选择优先级及落库事务仍由 Java/MySQL 负责。模型服务离线、超时或输出非法时，后端明确降级到规则启发式策略，不会让找搭子主流程不可用。
+模型只提出候选方案，不直接写数据库。Java 动作状态机先限制用户去重、人数容量与每组帖子数；业务服务落库前仍会验证实体来源、时间、分数、重复签名和拉黑关系。跨校隔离、并发版本、正式选择优先级及落库事务继续由 Java/MySQL 负责。ONNX 文件缺失、损坏、版本不兼容或推理异常时，后端明确降级到规则启发式策略，不会让找搭子主流程不可用。
 
-可调参数：
+运行参数：
 
-- `--device cpu|cuda`：业务量不大时推荐 CPU，避免与训练抢显存；
-- `--temperature 0.8 --top-k 2`：保持正式评估使用的约束解码；
-- `--rollouts 1`：增加候选组多样性时可调高，但延迟近似线性增加；
-- `--maximum-actions 32`：限制单次请求的决策步数；
-- 后端环境变量 `AI_MATCHING_URL` 和 `AI_MATCHING_ENABLED`：分别设置服务地址与总开关。
+- `AI_MATCHING_ENABLED=true|false`：模型总开关；关闭后直接使用规则启发式策略；
+- `AI_MATCHING_MODEL`：可选的外部 ONNX 文件路径，默认使用 JAR 内的 `classpath:/models/unilink-matching.onnx`；
+- 温度 0.8、top-k 2、2 次 rollout 与 48 步动作上限固化为本 checkpoint 的部署合同，避免线上配置与正式评估口径漂移。
 
 ## 生产接入边界
 
-生产环境应保持“一套共享模型、多份无状态推理实例”，用户和候选组状态保存在数据库或 Redis 中。推荐接入顺序：
-
-1. 当前 `production_inference.py` 已将真实帖子与意向转换为异构图快照并执行 HGT + Set Transformer + PPO；
-2. `serve_inference.py` 提供可横向扩展的无状态 HTTP 推理实例；
-3. Spring 只执行经过 Python Action Mask 与 Java 二次校验的候选方案；
-4. 正式加入、帖子合并和创建新活动继续由 Java 事务服务执行；
-5. 流量扩大后，可把模型服务部署为多个实例，并将候选缓存与业务状态放在数据库或 Redis 中。
+生产环境保持“一套共享模型、每个后端实例一份 ONNX Session”，用户和正式候选组状态保存在数据库中。当前 Spring 已负责真实标签编码、异构图构造、Action Mask、分层采样和业务二次校验；正式加入、帖子合并和创建新活动继续由 Java 事务服务执行。流量扩大后可横向扩展完整后端实例，并将候选结果缓存放入 Redis，但不应为每个用户各加载一份模型。
 
 本原型的 `CandidateGroupEnvironment` 是训练环境和规则参考，不代替生产数据库事务。
 
