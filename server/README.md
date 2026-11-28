@@ -39,6 +39,16 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 GET http://localhost:8080/api/health
 ```
 
+## 本地智能匹配演示数据（可选）
+
+需要体验他人帖子、意向和 AI 候选组时，在 `server/` 目录执行：
+
+```powershell
+mysql --default-character-set=utf8mb4 --host=127.0.0.1 --user=root -p --database=unilink --execute="source scripts/seed-buddy-demo.sql"
+```
+
+脚本会把最近创建且已认证的非演示账号作为当前体验账号，导入 16 个同校用户、12 条未来三天内的招募帖，并为当前账号和 3 名演示用户创建时间重叠的羽毛球意向。脚本可重复执行；重复执行会刷新相对日期并清理旧候选组。启动后端或打开“候选组”页面后，Java ONNX 模型会重新生成候选组。
+
 不需要启动 Python 推理服务或开放 8091 端口。若 ONNX 文件缺失、损坏或推理异常，后端会自动使用 `heuristic-v1`，并在管理员接口 `GET /api/admin/buddy/candidate-groups/policy-status?schoolId=<学校ID>` 返回降级原因。默认模型位置为 `classpath:/models/unilink-matching.onnx`；如需临时验证外部模型，可设置 `AI_MATCHING_MODEL` 为该 ONNX 文件路径。
 
 ## 常用命令
