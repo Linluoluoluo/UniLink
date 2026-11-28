@@ -1,14 +1,17 @@
 <template>
   <view class="page ul-page create-page">
     <view class="create-intro">
-      <view>
-        <text class="ul-eyebrow">ACTIVITY FLOW</text>
-        <text class="ul-title">沿着一条线完成计划</text>
-      </view>
-      <view class="flow-status"><text>{{ completedCount }}/4</text><text>已完成</text></view>
+      <text class="ul-title">沿着一条线完成计划</text>
+      <button class="final-publish" :disabled="saving || !allowed" @click="submit">
+        {{ saving ? '发布中…' : '发布搭子局' }}
+        <text v-if="!saving" aria-hidden="true">↗</text>
+      </button>
     </view>
 
-    <view class="flow-progress" aria-label="发布信息完成进度"><view :style="{ width: `${completedCount / 4 * 100}%` }" /></view>
+    <view class="flow-summary">
+      <view class="flow-progress" aria-label="发布信息完成进度"><view :style="{ width: `${completedCount / 4 * 100}%` }" /></view>
+      <text class="flow-status">{{ completedCount }}/4 已完成</text>
+    </view>
 
     <view class="timeline-panel">
       <view class="timeline-item" :class="{ 'is-active': activeStep === 0, 'is-done': stepDone(0) }">
@@ -37,7 +40,7 @@
         <view class="timeline-content">
           <button class="timeline-heading" @click="activateStep(1)"><view><text>时间地点</text><text>{{ stepDone(1) ? timeLocationSummary : '填写活动时间和集合地点' }}</text></view><text class="heading-action">{{ activeStep === 1 ? '收起' : stepDone(1) ? '修改' : '填写' }}</text></button>
           <view v-if="activeStep === 1" class="step-editor">
-            <view class="editor-note"><text>北京时间</text></view>
+            <text class="field-label">开始时间</text>
             <view class="time-grid">
               <picker mode="date" :value="date" @change="chooseDate"><view class="select-tile"><view class="tile-icon">日</view><view><text>活动日期</text><text>{{ dateDisplay }}</text></view><text class="tile-arrow">›</text></view></picker>
               <picker mode="time" :value="time" @change="chooseTime"><view class="select-tile" :class="{ 'has-error': errors.time }"><view class="tile-icon">时</view><view><text>开始时间</text><text :class="{ 'input-placeholder': !time }">{{ time || '请选择' }}</text></view><text class="tile-arrow">›</text></view></picker>
@@ -95,8 +98,6 @@
         </view>
       </view>
     </view>
-
-    <button class="final-publish" :disabled="saving || !allowed" @click="submit">{{ saving ? '发布中…' : '发布搭子局' }} <text v-if="!saving">↗</text></button>
   </view>
 </template>
 
@@ -238,10 +239,10 @@ async function submit() {
 <style scoped src="./buddy-ui.css"></style>
 <style scoped>
 .page.ul-page.create-page { max-width: 720px; gap: 15px; padding-bottom: 40px; --flow-green: #247258; --flow-green-soft: #e2f1e8; }
-.create-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 2px 2px 4px; }
-.flow-status { display: flex; align-items: baseline; gap: 5px; flex-shrink: 0; padding: 8px 11px; color: var(--flow-green); background: var(--flow-green-soft); border-radius: 999px; }
-.flow-status text:first-child { font-size: 15px; font-weight: 750; }.flow-status text:last-child { font-size: 9px; }
-.flow-progress { width: 100%; height: 5px; overflow: hidden; background: #e4ebe6; border-radius: 999px; }
+.create-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 2px 0; }
+.flow-summary { display: flex; align-items: center; gap: 12px; }
+.flow-status { flex-shrink: 0; color: var(--flow-green); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.flow-progress { min-width: 0; flex: 1; height: 5px; overflow: hidden; background: #e4ebe6; border-radius: 999px; }
 .flow-progress view { height: 100%; background: linear-gradient(90deg, var(--flow-green), #67b695); border-radius: inherit; transition: width .25s ease; }
 .timeline-panel { padding: 24px 23px 26px; background: var(--ul-surface, #fff); border: 1px solid var(--ul-border, #e1e7e2); border-radius: 12px; box-shadow: 0 16px 42px rgba(35, 68, 54, .075); }
 .timeline-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); }
@@ -269,7 +270,6 @@ async function submit() {
 .clear-input { width: 32px; height: 32px; flex-shrink: 0; margin: 0; padding: 0; color: #839188; background: transparent; font-size: 17px; line-height: 32px; }
 .has-error { border-color: #d85d54 !important; background: #fff8f6 !important; box-shadow: 0 0 0 3px rgba(216, 93, 84, .08); }
 .field-error { display: block; margin-top: 7px; color: #c24e46; font-size: 10px; line-height: 1.5; }.field-help { display: block; margin-top: 7px; color: var(--ul-text-soft, #627168); font-size: 9px; line-height: 1.6; }
-.editor-note { display: flex; align-items: center; justify-content: space-between; color: var(--ul-text-soft, #627168); font-size: 9px; }.editor-note text:first-child { color: var(--flow-green); font-weight: 650; }
 .time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
 .select-tile { display: grid; grid-template-columns: 34px minmax(0, 1fr) 10px; align-items: center; gap: 9px; min-height: 68px; padding: 9px 11px; color: #31473c; background: #fff; border: 1px solid #dfe6e1; border-radius: 11px; box-sizing: border-box; }
 .tile-icon { display: grid; place-items: center; width: 34px; height: 34px; color: var(--flow-green); background: var(--flow-green-soft); border-radius: 9px; font-size: 10px; font-weight: 700; }
@@ -295,12 +295,14 @@ async function submit() {
 .advanced-toggle view { min-width: 0; }.advanced-toggle view text { display: block; }.advanced-toggle view text:first-child { font-size: 11px; font-weight: 650; }.advanced-toggle view text:last-child { margin-top: 3px; color: var(--ul-text-soft, #627168); font-size: 9px; white-space: normal; }
 .advanced-arrow { flex-shrink: 0; color: #84958c; font-size: 18px; transition: transform .2s ease; }.advanced-toggle.is-open .advanced-arrow { transform: rotate(180deg); }
 .advanced-fields { margin-top: 14px; padding-top: 1px; border-top: 1px solid #e0e6e2; }.description { height: 110px; min-height: 110px; margin-top: 9px; padding: 12px 14px; line-height: 1.7; }
-.final-publish { width: 100%; min-height: 50px; margin: 0; padding: 0 18px; color: #fff; background: linear-gradient(135deg, var(--flow-green), #3f9473); border-radius: 12px; font-size: 13px; font-weight: 700; box-shadow: 0 10px 22px rgba(36, 114, 88, .2); }
+.final-publish { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 16px; color: #fff; background: linear-gradient(135deg, var(--flow-green), #3f9473); border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; box-shadow: 0 6px 16px rgba(36, 114, 88, .18); }
 .final-publish[disabled] { color: #fff; background: #cbd8d1; box-shadow: none; }
 @keyframes editor-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 600px) {
   .page.ul-page.create-page { gap: 13px; padding-top: 16px; }
-  .create-intro { align-items: flex-start; }
+  .create-intro { gap: 10px; }
+  .create-intro .ul-title { font-size: clamp(19px, 5vw, 25px); }
+  .final-publish { padding: 0 12px; }
   .timeline-panel { padding: 19px 14px 22px; }
   .timeline-item { grid-template-columns: 38px minmax(0, 1fr); }
   .timeline-content { padding-left: 7px; }
@@ -308,7 +310,6 @@ async function submit() {
   .time-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 390px) {
-  .flow-status { display: none; }
   .people-control { align-items: flex-start; flex-direction: column; }
   .stepper { align-self: stretch; justify-content: space-between; }
 }
