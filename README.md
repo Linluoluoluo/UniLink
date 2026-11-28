@@ -6,68 +6,197 @@
 
 ```
 UniLink/
-├── app/          # 移动端：uni-app + Vue3 + TypeScript + Pinia
+├── app/          # 移动端：uni-app + Vue 3 + TypeScript + Pinia
 ├── server/       # 服务端：Java 17 + Spring Boot 3.5 + MyBatis-Plus + MySQL 8
-├── admin/        # 后台管理前端：Vue3 + Vite + TS + Element Plus（端口 5174）
+├── admin/        # 后台管理前端：Vue 3 + Vite + Element Plus（端口 5174）
 ├── functions.md  # 功能清单与验收标准（唯一需求来源）
-├── AGENTS.md     # 项目守则（所有人 + AI 助手必读，含分支/提交/规范约定）
+├── AGENTS.md     # 项目守则
 └── README.md     # 本文件
 ```
 
 ## 环境要求
 
-| 工具 | 版本 | 说明 |
+| 工具 | 版本 | 用途 |
 | --- | --- | --- |
-| Node.js | 22.x（npm 11） | app 端构建 |
-| JDK | 17 | server 端（Maven 已指向 JDK 17） |
-| Maven | 3.9.x | server 端构建 |
-| MySQL | 8.x | 本地开发库，库名 `unilink` |
-| HBuilderX | 最新 | 真机运行安卓 / iOS / 鸿蒙时使用；日常 H5 联调用浏览器即可 |
+| Node.js | 22.x（npm 11） | app / admin |
+| JDK | 17 | server |
+| Maven | 3.9.x | server 构建与启动 |
+| Conda + PyTorch | 项目现有 `RL` 环境 | 智能成局模型在线推理 |
+| MySQL | 8.x | 本地数据库 `unilink` |
+| Tailscale | 当前稳定版 | 让手机和其他电脑访问本机服务 |
+| Mailpit | 当前稳定版 Windows amd64 | 本机接收验证码邮件，无需 Docker |
 
-## 快速开始
+## 本机启动：仅走 Tailscale 路线
 
-### server（先启动数据库：本地 MySQL 建库 `unilink`；首次使用先创建 `server/src/main/resources/application-local.yml` 写入本机 MySQL 密码——该文件已被 gitignore 不会提交，模板见 `server/README.md`）
+所有进程都运行在当前 Windows 电脑上，不依赖 Linux 主机：
+
+```text
+其他 tailnet 设备
+  ├─ http://<本机 Tailscale IP>:5173  → app H5 → 本机后端 127.0.0.1:8080
+  ├─ http://<本机 Tailscale IP>:5174  → admin  → 本机后端 127.0.0.1:8080
+  ├─ http://<本机 Tailscale IP>:8025  → Mailpit 验证码收件箱
+  └─ Spring → 本机模型服务 127.0.0.1:8091 → HGT + Set Transformer + PPO
+```
+
+### 0. 首次准备
+
+确认 Tailscale 已登录，并记下本机 IP。若普通 PowerShell 提示访问被拒绝，请改用管理员 PowerShell：
+
+```powershell
+tailscale status
+tailscale ip -4
+```
+
+当前开发机的 Tailscale IP 是 `100.78.4.119`。IP 变化时，以 `tailscale ip -4` 的实际输出为准。
+
+MySQL 中创建数据库（只执行一次）：
+
+```sql
+CREATE DATABASE unilink DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+按 [`server/README.md`](server/README.md) 创建不入库的 `server/src/main/resources/application-local.yml`，填写本机 MySQL 账号和密码。
+
+从 [Mailpit Releases](https://github.com/axllent/mailpit/releases) 下载最新的 `mailpit-windows-amd64.zip`，解压为 `C:\Application\mailpit\mailpit.exe`。
+
+项目本机配置已统一为：
+
+`app/.env.local`
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_PROXY_TARGET=http://127.0.0.1:8080
+VITE_DEMO_MAILPIT=false
+```
+
+`admin/.env.local`
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_PROXY_TARGET=http://127.0.0.1:8080
+```
+
+### 1. 终端一：启动验证码收件箱
+
+```powershell
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\UniLink" | Out-Null
+$env:MP_UI_AUTH = 'admin:change-this-password'
+& 'C:\Application\mailpit\mailpit.exe' --smtp '127.0.0.1:1025' --listen "${tailscaleIp}:8025" --database "$env:LOCALAPPDATA\UniLink\mailpit.db"
+```
+
+保持终端运行。网页收件箱为 `http://<本机 Tailscale IP>:8025`，用户名为 `admin`，密码是上面设置的 `MP_UI_AUTH` 密码。SMTP 只监听 `127.0.0.1:1025`，tailnet 中其他设备不能直接向 SMTP 投递邮件。
+
+### 2. 终端二：启动智能成局模型
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\scripts\ai_matching
+conda activate RL
+python serve_inference.py --checkpoint training_runs/graph-softwait-topk-gpu-002-resume/best-checkpoint.pt --device cpu
+```
+
+看到 `UniLink inference ready` 后验证：
+
+```powershell
+curl.exe http://127.0.0.1:8091/health
+```
+
+服务只监听 `127.0.0.1`，不会暴露给 tailnet。CPU 已足够做业务推理；若本机 CUDA 环境可用，可将 `--device cpu` 改为 `--device cuda`。
+
+### 3. 终端三：启动后端
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\server
+$env:SERVER_ADDRESS = '127.0.0.1'
+$env:AUTH_DEV_RETURN_CODE = 'false'
+$env:DEMO_MAILPIT_ENABLED = 'false'
+$env:SPRING_MAIL_HOST = '127.0.0.1'
+$env:SPRING_MAIL_PORT = '1025'
+$env:APP_MAIL_FROM = 'noreply@unilink.local'
+$env:AI_MATCHING_ENABLED = 'true'
+$env:AI_MATCHING_URL = 'http://127.0.0.1:8091'
+mvn.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+验证：
+
+```powershell
+curl.exe http://127.0.0.1:8080/api/health
+```
+
+应返回 `code: 0` 和 `status: UP`。
+
+模型暂时不可用时后端不会中断找搭子业务，而会明确降级到 `heuristic-v1`。管理员后台的“候选组策略审计”会显示当前是模型在线还是规则降级。
+
+### 4. 终端四：启动 app H5
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\app
+npm.cmd install
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+npm.cmd run dev:h5 -- --host $tailscaleIp
+```
+
+本机或同一 tailnet 中的设备打开：
+
+```text
+http://100.78.4.119:5173
+```
+
+### 5. 终端五：启动 admin
+
+```powershell
+cd C:\Documents\2026_second_half\UniLink\admin
+npm.cmd install
+$tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
+npm.cmd run dev -- --host $tailscaleIp
+```
+
+访问：
+
+```text
+http://100.78.4.119:5174
+```
+
+### 6. 查看登录验证码
+
+1. 在 app 或 admin 输入邮箱并点击发送验证码。
+2. 浏览器打开 `http://100.78.4.119:8025`。
+3. 使用 `admin` 和启动 Mailpit 时设置的密码登录。
+4. 打开最新的「UniLink 验证码」邮件，复制 6 位验证码。
+
+当前使用的是一个本机共享测试收件箱，因此 `VITE_DEMO_MAILPIT=false`；不需要领取 `demo1@unilink.test` 等独立邮箱。注册时可使用普通测试邮箱，所有邮件都会被本机 Mailpit 截获，不会发到真实邮箱。
+
+详细邮件配置见 [`docs/05-email-mailpit.md`](docs/05-email-mailpit.md)，Tailscale 访问与排错见 [`docs/remote-network.md`](docs/remote-network.md)。
+
+## 提交前检查
 
 ```powershell
 cd server
-mvn spring-boot:run "-Dspring-boot.run.profiles=local"
-# 健康检查：GET http://localhost:8080/api/health
+mvn compile
+mvn test
+
+cd ../app
+npm run lint
+npm run type-check
+npm run build:h5
+
+cd ../admin
+npm run lint
+npm run type-check
+npm run build
 ```
 
-### app（H5 联调，浏览器即可）
+## 协作流程（详见 AGENTS.md）
 
-```powershell
-cd app
-npm install
-npm run dev:h5        # 日常开发（浏览器自动打开）
-npm run build:h5       # 构建自测（提 PR 前必须通过）
-```
+1. 从最新 `main` 拉取功能分支。
+2. 同一功能同时完成 app、server 和 admin 对应部分。
+3. 对照 `functions.md` 验收并执行三端检查。
+4. 使用 Conventional Commits 提交，通过 PR 合入；禁止直接 push `main`。
 
-真机 / 三端打包：用 HBuilderX 导入 `app/` 目录（详见 uni-app 官方文档）；`npm run dev:app` 也可配合 HBuilderX 使用。
+## 关键红线
 
-服务器与开发电脑 / 手机不在同一网络时，使用 Tailscale（推荐）、ZeroTier 或公网 HTTPS 的配置见
-[`docs/remote-network.md`](docs/remote-network.md)。地址通过 `app/.env.local` 切换，业务代码不硬编码服务器 IP。
-
-### admin（后台管理前端，先启动 server）
-
-```powershell
-cd admin
-npm install
-npm run dev
-# 打开 http://localhost:5174 ，管理员账号 admin@unilink.local + 邮箱验证码登录
-```
-
-## 协作流程（详见 AGENTS.md，此处速览）
-
-1. `git checkout main && git pull` 同步主线
-2. 拉自己的功能分支：`git checkout -b feat/05-auth`（编号对应 functions.md 的功能）
-3. 同时完成 app 端、server 端与 admin 后台界面改动（三端缺一不可，详见 AGENTS.md 第 3 节）；本地自测（`mvn test` / app 与 admin 的 lint、type-check、build）
-4. push 分支并发 PR 到 `main`，写明改动与对照 functions.md 验收标准的自测结果
-5. 队长 review 合并；**禁止直接 push main**
-
-## 关键红线（完整版见 AGENTS.md）
-
-- 所有内容查询强制 `schoolId` 隔离
-- 树洞前台接口不得返回真实身份
-- 密钥与隐私数据不入库（`.env`、`application-local.yml` 已被 gitignore）
-- 数据库结构变更只走 Flyway 迁移，合入 main 后的迁移不再修改
+- 所有内容查询强制 `schoolId` 隔离。
+- 树洞前台接口不得返回真实身份。
+- 密钥与隐私数据不入库。
+- 数据库结构变更只走 Flyway，已合入迁移不再修改。

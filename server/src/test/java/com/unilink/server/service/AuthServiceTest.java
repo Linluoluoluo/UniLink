@@ -78,6 +78,8 @@ class AuthServiceTest {
         ReflectionTestUtils.setField(authService, "codeTtlSeconds", 300L);
         ReflectionTestUtils.setField(authService, "codeRetrySeconds", 60L);
         ReflectionTestUtils.setField(authService, "devReturnCode", true);
+        ReflectionTestUtils.setField(authService,"environment",new org.springframework.mock.env.MockEnvironment().withProperty("spring.profiles.active","test"));
+        ((org.springframework.mock.env.MockEnvironment)org.springframework.test.util.ReflectionTestUtils.getField(authService,"environment")).setActiveProfiles("test");
         ReflectionTestUtils.setField(authService, "mailFrom", "noreply@unilink.test");
         when(userService.toUserVO(any())).thenReturn(new UserVO());
     }
@@ -164,7 +166,7 @@ class AuthServiceTest {
     void sendCodeWithoutSmtpFailsInsteadOfClaimingDelivery() {
         ReflectionTestUtils.setField(authService, "devReturnCode", false);
         when(userMapper.selectCount(any())).thenReturn(0L);
-        assertThrows(IllegalStateException.class, () -> authService.sendCode("a@b.com", "register"));
+        assertThrows(BizException.class, () -> authService.sendCode("a@b.com", "register"));
     }
 
     @Test

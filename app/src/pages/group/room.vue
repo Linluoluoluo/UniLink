@@ -7,6 +7,7 @@
         <text class="ul-muted">{{ group.memberCount }}/{{ group.memberLimit }} 人 · {{ group.status === 'dormant' ? '休眠中，发言后回到列表' : '活跃' }}</text>
       </view>
       <view class="actions">
+        <button class="ul-secondary" @click="toggleMute">{{ muted ? '恢复群消息提醒' : '静音普通群消息' }}</button>
         <button v-if="group.owner" class="ul-secondary ul-danger" :disabled="busy" @click="disband">解散</button>
         <button v-else class="ul-secondary" :disabled="busy" @click="leave">退出</button>
       </view>
@@ -31,7 +32,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { request } from '@/utils/request'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import {
   chatSocketUrl, compareMessageId, disbandGroup, getGroup, leaveGroup, listGroupMessages, sendGroupMessage,
@@ -55,9 +57,12 @@ const meId = ref('')
 const anchor = ref('')
 const loading = ref(false)
 const sending = ref(false)
-const busy = ref(false)
+const busy = ref(false), muted = ref(false)
+async function toggleMute() { try { await request({ url: `/groups/${groupId}/mute`, method: 'PUT', data: { muted: !muted.value } }); muted.value = !muted.value } catch (e) { console.error(e) } }
 const ownerName = computed(() => group.value?.members.find(member => member.owner)?.nickname ?? '')
 let groupId = ''
+let pendingKey = '', pendingContent = ''
+watch(draft, content => { if (groupId) uni.setStorageSync(`unilink_group_draft_${meId.value}_${groupId}`, { content, key: pendingKey }) })
 let alive = false
 let socketOpen = false
 let socket: ChatSocket | null = null
@@ -83,6 +88,8 @@ async function refresh() {
   loading.value = true
   try {
     group.value = await getGroup(groupId)
+    if(!draft.value){const saved: unknown=uni.getStorageSync(`unilink_group_draft_${meId.value}_${groupId}`);if(isRecord(saved)&&typeof saved.content==='string'){draft.value=saved.content;pendingContent=saved.content;pendingKey=typeof saved.key==='string'?saved.key:''}}
+    muted.value = await request<boolean>({ url: `/groups/${groupId}/mute` })
     const page = await listGroupMessages(groupId, {})
     messages.value = page.items
     const last = messages.value[messages.value.length - 1]
@@ -95,14 +102,11 @@ async function sendDraft() {
   if (!content || !group.value || sending.value) return
   sending.value = true
   try {
-    if (socketOpen && socket) {
-      socket.send({ data: JSON.stringify({ type: 'group-send', groupId: group.value.id, content }) })
-      draft.value = ''
-    } else {
-      upsert(await sendGroupMessage(group.value.id, content))
-      draft.value = ''
-      if (group.value.status === 'dormant') group.value = await getGroup(group.value.id)
-    }
+    if(!pendingKey || pendingContent !== content){pendingKey=`group_${Date.now()}_${Math.random().toString(36).slice(2)}`;pendingContent=content}
+    uni.setStorageSync(`unilink_group_draft_${meId.value}_${groupId}`,{ content, key: pendingKey })
+    upsert(await sendGroupMessage(groupId,content,pendingKey))
+    draft.value='';pendingKey='';pendingContent='';uni.removeStorageSync(`unilink_group_draft_${meId.value}_${groupId}`)
+
   } catch (error) { console.error(error) } finally { sending.value = false }
 }
 
@@ -143,9 +147,8 @@ function startPoll() {
   pollTimer = setInterval(async () => {
     if (!alive || socketOpen || !groupId) return
     const last = messages.value[messages.value.length - 1]
-    if (!last) return
     try {
-      const page = await listGroupMessages(groupId, { afterId: last.id })
+      const page = await listGroupMessages(groupId, last ? { afterId: last.id } : {})
       page.items.forEach(upsert)
     } catch (error) { console.error(error) }
   }, 3000)

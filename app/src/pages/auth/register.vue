@@ -145,7 +145,7 @@ function goLogin() {
   margin-bottom: 24rpx;
   padding: 24rpx;
   border-radius: 16rpx;
-  background: #eef3ff;
+  background: var(--ul-primary-soft, #dcefe4);
   overflow-wrap: anywhere;
 }
 .mailbox-title {
@@ -160,7 +160,7 @@ function goLogin() {
   display: block;
   margin-top: 16rpx;
   font-size: 22rpx;
-  color: #a08c5c;
+  color: #9b6d16;
 }
 
 .code-row {

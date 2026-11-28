@@ -115,7 +115,7 @@ public class ChatController {
 
     @PostMapping("/conversations/{id}/messages")
     public R<SendResultVO> send(@PathVariable Long id, @Valid @RequestBody SendReq request) {
-        return R.ok(service.send(id, request.content()));
+        return R.ok(service.send(id, request.content(),request.clientId()));
     }
 
     @PostMapping("/conversations/{id}/icebreaker")

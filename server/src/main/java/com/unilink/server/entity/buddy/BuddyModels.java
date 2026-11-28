@@ -21,10 +21,18 @@ public final class BuddyModels {
         private String content;
         private String category;
         private LocalDateTime activityTime;
+        private LocalDateTime activityEndTime;
+        private Integer activityVersion;
         private String locationText;
         private Integer capacity;
         private Integer joinedCount;
         private String threshold;
+        private String activityProject;
+        private Integer minimumPeople;
+        private Boolean smartRecruitment;
+        private LocalDateTime matchingDeadline;
+        private Boolean organizerWillingness;
+        private String matchKeywords;
         private String status;
         private Boolean hidden;
         private String moderationReason;

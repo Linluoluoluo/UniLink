@@ -32,6 +32,7 @@ class TreeholeServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-10-03T04:00:00Z"), TimeZones.SHANGHAI);
         now = LocalDateTime.now(clock);
         service = new TreeholeService(mapper, schools, clock, new Random(42));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"workflows",mock(com.unilink.server.service.activity.ActivityService.class));
         UserContext.set(2L, 1L, "user", "approved");
         post = new Post(); post.setId(10L); post.setSchoolId(1L); post.setAuthorId(2L);
         post.setType("treehole"); post.setTitle(""); post.setHidden(false);
@@ -145,7 +146,7 @@ class TreeholeServiceTest {
         when(mapper.deleteHug(1L, 10L, 2L)).thenReturn(0);
         TreeholePostVO vo = service.unhug(10L);
         verify(mapper, times(1)).decHug(eq(1L), eq(10L), any());
-        assertTrue(vo.huggedByMe());
+        assertFalse(vo.huggedByMe());
     }
 
     @Test void reportTrimsReasonAndStoresIt() {

@@ -41,6 +41,9 @@ public class GroupService {
     private final SchoolMapper schools;
     private final ChatNotifier notifier;
     private final Clock clock;
+    @Autowired private com.unilink.server.mapper.team.TeamMapper teams;
+    @Autowired private com.unilink.server.mapper.chat.ChatFlowMapper delivery;
+    @Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     @Autowired
     public GroupService(GroupMapper mapper, SchoolMapper schools, ChatNotifier notifier) {
@@ -96,6 +99,22 @@ public class GroupService {
             throw new BizException(GroupErrorCode.LIMIT);
         }
         return persist(schoolId, buddyGroupName(requestedName, post.getTitle()), postId, buddyMembers);
+    }
+
+    @Transactional public void mute(Long id,boolean muted) {long s=school();requireMember(s,id);delivery.mute(s,id,me(),muted);}
+    public boolean muted(Long id){long s=school();requireMember(s,id);return Boolean.TRUE.equals(delivery.muted(s,id,me()));}
+
+    @Transactional
+    public GroupDetailVO createFromTeam(Long teamId) {
+        long s=school();var team=teams.lockTeam(s,teamId);
+        if(team==null || Boolean.TRUE.equals(team.getHidden()) || "cancelled".equals(team.getStatus()))throw new BizException(ErrorCode.NOT_FOUND);
+        if(teams.memberExists(s,teamId,me())==0)throw new BizException(ErrorCode.FORBIDDEN);
+        GroupRow old=mapper.byTeam(s,teamId);
+        if(old!=null){if(mapper.membership(s,old.getId(),me())==0)addOne(s,lockOpen(s,old.getId()),me());return detailOf(s,old);}
+        var members=teams.members(s,teamId).stream().map(com.unilink.server.entity.team.TeamModels.Member::getUserId).toList();
+        if(members.size()>MEMBER_LIMIT)throw new BizException(GroupErrorCode.LIMIT);
+        GroupDetailVO created=persist(s,normalizeName(team.getName()),null,members);
+        mapper.sourceTeam(s,Long.parseLong(created.id()),teamId);return created;
     }
 
     public PageVO<GroupItemVO> list(String status, int page, int size) {
@@ -194,20 +213,29 @@ public class GroupService {
     }
 
     @Transactional
-    public GroupMessageVO send(Long groupId, String content) {
+    public GroupMessageVO send(Long groupId,String content){return send(groupId,content,null);}
+    @Transactional
+    public GroupMessageVO send(Long groupId, String content,String clientId) {
         long schoolId = school();
         GroupRow group = lockOpen(schoolId, groupId);
         requireMemberRow(schoolId, group);
         String text = normalizeContent(content);
+        if(clientId!=null) {
+            if(!clientId.matches("[A-Za-z0-9_-]{8,80}"))throw new BizException(ErrorCode.BAD_REQUEST,"消息标识不合法");
+            MessageRow old=delivery.groupDelivered(schoolId,me(),clientId);
+            if(old!=null){if(!groupId.equals(old.getGroupId())||!text.equals(old.getContent()))throw new BizException(ErrorCode.BAD_REQUEST,"消息标识与原内容不一致");return new GroupMessageVO(sid(old.getId()),sid(groupId),sid(me()),old.getSenderNickname(),old.getContent(),old.getCreatedAt());}
+        }
         LocalDateTime now = now();
         long messageId = IdWorker.getId();
         mapper.insertMessage(messageId, schoolId, group.getId(), me(), text, now);
+        if(clientId!=null)delivery.client(schoolId,messageId,clientId);
         mapper.touch(schoolId, group.getId(), "active", now, now);
         Peer self = mapper.peer(schoolId, me());
         GroupMessageVO message = new GroupMessageVO(sid(messageId), sid(group.getId()), sid(me()),
                 self == null ? "我" : self.getNickname(), text, now);
         for (Long memberId : mapper.memberIds(schoolId, group.getId())) {
-            notifier.notifyUser(memberId, "group-message", message);
+            if(!Boolean.TRUE.equals(delivery.muted(schoolId,group.getId(),memberId))) notifier.notifyUser(memberId,"group-message",message);
+            if(memberId!=me()) workflows.notice(schoolId,memberId,"group-message",group.getId(),group.getName(),text);
         }
         return message;
     }

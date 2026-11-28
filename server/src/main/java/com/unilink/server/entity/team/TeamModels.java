@@ -33,6 +33,8 @@ public final class TeamModels {
         private String status;
         private Boolean hidden;
         private String moderationReason;
+        private Integer weeklyHours, durationWeeks;
+        private LocalDateTime recruitDeadline;
     }
 
     @Data
@@ -71,6 +73,7 @@ public final class TeamModels {
         private String tagName;
         private Integer count;
         private Integer filled;
+        private Integer reserved;
         private String note;
     }
 
@@ -85,6 +88,9 @@ public final class TeamModels {
         private String statement;
         private String status;
         private Long decidedBy;
+        private Long gapId;
+        private String availability, portfolioUrl, closeReason;
+        private LocalDateTime confirmDeadline;
         private LocalDateTime createdAt;
     }
 
@@ -101,6 +107,8 @@ public final class TeamModels {
         private String status;
         private Boolean hidden;
         private String moderationReason;
+        private Integer weeklyHours, durationWeeks;
+        private LocalDateTime recruitDeadline;
         private Integer memberCount;
         private Integer openSlots;
         private LocalDateTime createdAt;

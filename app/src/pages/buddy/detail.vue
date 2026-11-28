@@ -2,20 +2,20 @@
   <view class="page ul-page">
     <view v-if="post" class="detail-grid">
       <view class="ul-panel event-panel">
-        <view class="ul-row"><view class="event-category"><text class="event-icon">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}搭子</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'full' ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-if="post.pinned" class="ul-tag">✦ 靠谱置顶</text></view>
-        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }}</text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
+        <view class="ul-row"><view class="event-category"><text class="event-icon">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}搭子</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'full' ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text v-if="post.activityProject" class="ul-tag">{{ post.activityProject }}</text><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-for="keyword in post.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text><text v-if="post.smartRecruitment" class="ul-tag ul-tag--green">智能招募</text><text v-if="post.pinned" class="ul-tag">✦ 靠谱置顶</text></view>
+        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }} 至 {{ beijingTime(post.endTime) }}</text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点（仅供成员核对，不进入智能匹配）</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
         <view class="description-block"><text class="ul-section-title">关于这次小计划</text><text class="content">{{ post.content || '发起人还没有补充说明，按约定的时间和地点集合吧。' }}</text></view>
       </view>
       <view class="ul-panel join-panel">
         <text class="ul-eyebrow">YOUR NEXT LITTLE PLAN</text><view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><text class="ul-help">人数包含发起人</text><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
-        <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || ended || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : ended ? '活动已结束' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
-        <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || ended" @click="leave">{{ busy ? '处理中…' : ended ? '活动已结束' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
-        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
+        <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
+        <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '当前不可加入' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
+        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">先咨询</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
       </view>
       <view class="ul-panel members-panel">
         <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
-        <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>队长或两名其他成员标记缺席后生效；每月首次有效缺席自动豁免。</text></view>
+        <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>情况报告经核实后确认；有异议可提交申诉。</text></view>
         <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view><text class="ul-tag" :class="member.result === 'attended' ? 'ul-tag--green' : member.result === 'exempt' ? 'ul-tag--amber' : 'ul-tag--gray'">{{ outcomeLabel(member.result) }}</text></view><text v-if="member.myMark" class="my-mark">✓ 你已标记：{{ member.myMark === 'attended' ? '赴约' : '缺席' }}</text><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button><view v-if="member.canEvaluate && evaluationOpen" class="member-actions"><button class="ul-secondary attended-action" :disabled="busy" @click="mark(member.userId, 'attended')">✓ TA 赴约了</button><button class="ul-secondary ul-danger" :disabled="busy" @click="confirmAbsent(member.userId)">TA 缺席了</button></view></view></view>
       </view>
     </view>
@@ -30,11 +30,15 @@
         </view>
       </view>
     </view>
+    <AttendanceActions v-if="post && post.joined && ended && post.status !== 'cancelled'" :post-id="post.id" :me-id="meId" :members="post.members" />
+    <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import AttendanceActions from '@/components/AttendanceActions.vue'
+import ActivityActions from '@/components/ActivityActions.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, outcomeLabel, type BuddyPost } from '@/api/buddy'
@@ -45,7 +49,8 @@ const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true)
 const naming = ref(false)
 const groupName = ref('')
 const clockNow = ref(Date.now())
-const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.activityTime}+08:00`).getTime() : true)
+const unavailable = computed(() => !post.value || post.value.status === 'cancelled' || clockNow.value >= new Date(`${post.value.activityTime}+08:00`).getTime())
+const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.endTime || post.value.activityTime}+08:00`).getTime() : true)
 const evaluationOpen = computed(() => post.value ? clockNow.value < new Date(`${post.value.confirmDeadline}+08:00`).getTime() : false)
 const organizerId = computed(() => post.value?.members.find(member => member.organizer)?.userId ?? '')
 const joinTip = computed(() => {
@@ -70,7 +75,7 @@ onShow(async () => {
     const user = await ensureCampus(); if (!user) return; student.value = user.identity === 'student'; meId.value = String(user.id); await load()
     stopPulse(); pulse = setInterval(() => {
       clockNow.value = Date.now()
-      if (post.value && hasStarted(post.value.activityTime) && post.value.status !== 'ended' && !loading.value) load()
+      if (post.value && hasStarted(post.value.endTime || post.value.activityTime) && post.value.status !== 'ended' && !loading.value) load()
     }, 1000)
   }
   catch (error) { loading.value = false; console.error(error) }
@@ -94,7 +99,7 @@ async function leave() {
   try { post.value = await leaveBuddy(id) } catch (error) { console.error(error); await load() }
   finally { busy.value = false }
 }
-function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}` }) }
+function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}${peerId === organizerId.value ? `&activityId=${id}` : ''}` }) }
 function openGroupName() { groupName.value = ''; naming.value = true }
 async function createGroup() {
   if (!id || groupBusy.value) return
@@ -107,14 +112,14 @@ async function createGroup() {
   finally { groupBusy.value = false }
 }
 function confirmAbsent(targetId: string) {
-  uni.showModal({ title: '确认缺席', content: '请根据实际到场情况标记。缺席判定生效后将自动结算。', success: result => { if (result.confirm) mark(targetId, 'absent') } })
+  uni.showModal({ title: '确认缺席', content: '请根据实际到场情况标记。报告后先核实，不直接计为缺席。', success: result => { if (result.confirm) mark(targetId, 'absent') } })
 }
 async function mark(targetId: string, result: 'attended' | 'absent') {
   if (busy.value) return
   busy.value = true
   try {
     const outcome = await markAttendance(id, targetId, result)
-    uni.showToast({ title: outcome.result === 'pending' ? '已记录，尚未满足缺席判定条件' : '已确认', icon: 'none' })
+    uni.showToast({ title: outcome.result === 'pending' ? '已报告，等待核实' : '已提交核实', icon: 'none' })
     await load()
   } catch (error) { console.error(error) }
   finally { busy.value = false }

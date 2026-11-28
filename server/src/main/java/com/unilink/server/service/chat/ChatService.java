@@ -69,6 +69,8 @@ public class ChatService {
     private final ObjectMapper json;
     private final ChatNotifier notifier;
     private final Clock clock;
+    @Autowired private ChatFlowService flow;
+    @Autowired private com.unilink.server.mapper.chat.ChatFlowMapper delivery;
 
     @Autowired
     public ChatService(ChatMapper mapper, SchoolMapper schools, ObjectMapper json, ChatNotifier notifier) {
@@ -258,10 +260,24 @@ public class ChatService {
     }
 
     @Transactional
-    public SendResultVO send(Long conversationId, String content) {
+    public SendResultVO send(Long conversationId, String content) { return send(conversationId,content,null); }
+
+    @Transactional
+    public SendResultVO send(Long conversationId, String content,String clientId) {
         long schoolId = school();
         ConversationRow conversation = requireMember(schoolId, conversationId, true);
-        return doSend(schoolId, conversation, normalize(content));
+        String clean=normalize(content);
+        if(clientId!=null) {
+            if(!clientId.matches("[A-Za-z0-9_-]{8,80}")) throw new BizException(ErrorCode.BAD_REQUEST,"消息标识不合法");
+            MessageRow previous=delivery.delivered(schoolId,me(),clientId);
+            if(previous!=null) {
+                if(!conversationId.equals(previous.getConversationId()) || !clean.equals(previous.getContent())) throw new BizException(ErrorCode.BAD_REQUEST,"消息标识与原内容不一致");
+                return new SendResultVO(message(previous),limitOf(schoolId,conversationId,me(),peerId(conversation,me()),activeFriend(schoolId,me(),peerId(conversation,me()))),List.of());
+            }
+        }
+        SendResultVO result=doSend(schoolId,conversation,clean);
+        if(clientId!=null) delivery.client(schoolId,Long.parseLong(result.message().id()),clientId);
+        return result;
     }
 
     @Transactional
@@ -331,6 +347,7 @@ public class ChatService {
         if (!limit.allowed()) {
             throw new ChatRateLimitException(limit);
         }
+        flow.beforeSend(schoolId,conversation.getId(),self,peer,friend);
         LocalDateTime now = now();
         long messageId = IdWorker.getId();
         mapper.insertMessage(messageId, schoolId, conversation.getId(), self, content, now);
@@ -348,19 +365,7 @@ public class ChatService {
     }
 
     private SendLimitVO limitOf(long schoolId, long conversationId, long self, long peer, boolean friend) {
-        if (friend) {
-            return new SendLimitVO(true, 0, true);
-        }
-        MessageRow last = mapper.lastOwn(schoolId, conversationId, self);
-        if (last == null || mapper.repliesAfter(schoolId, conversationId, peer, last.getId()) > 0) {
-            return new SendLimitVO(true, 0, false);
-        }
-        LocalDateTime unlockAt = last.getCreatedAt().plusHours(24);
-        if (!now().isBefore(unlockAt)) {
-            return new SendLimitVO(true, 0, false);
-        }
-        long seconds = Duration.between(now(), unlockAt).toSeconds();
-        return new SendLimitVO(false, Math.max(seconds, 1), false);
+        return new SendLimitVO(flow.allowed(schoolId,conversationId,self,friend),0,friend);
     }
 
     private ConversationDetailVO detailOf(long schoolId, ConversationRow conversation, Peer peer) {

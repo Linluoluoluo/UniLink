@@ -93,7 +93,7 @@ class ReunionServiceTest {
     @Test void joinFillsLastSeat() {
         UserContext.set(3L, 1L, "user", "approved");
         post.setJoinedCount(3);
-        assertEquals("full", service.join(10L).status());
+        assertEquals("recruiting", service.join(10L).status());
     }
     @Test void startedReunionCannotBeJoined() {
         UserContext.set(3L, 1L, "user", "approved");

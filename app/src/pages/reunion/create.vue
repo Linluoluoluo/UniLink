@@ -17,15 +17,17 @@
         <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">人数上限 <text class="required">*</text></text><input v-model="capacity" class="ul-input" type="number" placeholder="10"><text class="ul-help">2–100 人，包含你本人</text></view><view class="ul-field"><text class="ul-label">欢迎在校生</text><button class="toggle-choice allow-toggle" :class="{ 'is-active': allowStudent }" @click="allowStudent = !allowStudent"><text class="toggle-icon">{{ allowStudent ? '🎒' : '🎓' }}</text><text>{{ allowStudent ? '欢迎在校生同行' : '仅限校友参加' }}</text><text v-if="allowStudent" class="toggle-check">✓</text></button></view></view>
       </view>
     </view>
-    <view class="publish-footer"><view><text class="summary-title">🎓 回校局 · {{ capacity || '—' }} 人 · {{ allowStudent ? '欢迎在校生' : '仅限校友' }}</text><text class="ul-help">发布后，你会自动成为本局发起人</text></view><button class="ul-primary" :disabled="saving || !allowed" @click="submit">{{ saving ? '发布中…' : '发起回校局' }} <text v-if="!saving">↗</text></button></view>
+    <view class="ul-field"><text class="ul-label">结束时间（北京时间）</text><BusinessDateTime v-model="endTime" /></view><view class="publish-footer"><view><text class="summary-title">🎓 回校局 · {{ capacity || '—' }} 人 · {{ allowStudent ? '欢迎在校生' : '仅限校友' }}</text><text class="ul-help">发布后，你会自动成为本局发起人</text></view><button class="ul-primary" :disabled="saving || !allowed" @click="submit">{{ saving ? '发布中…' : '发起回校局' }} <text v-if="!saving">↗</text></button></view>
   </view>
 </template>
 
 <script setup lang="ts">
+import BusinessDateTime from '@/components/BusinessDateTime.vue'
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { createReunion } from '@/api/map'
 import { ensureCampus } from '@/pages/buddy/guard'
+const endTime = ref('')
 const title = ref(''), content = ref(''), location = ref(''), capacity = ref('10'), time = ref('')
 const allowStudent = ref(true)
 const date = ref(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10))
@@ -51,7 +53,7 @@ async function submit() {
   }
   saving.value = true
   try {
-    const post = await createReunion({ title: title.value.trim(), content: content.value, locationText: location.value.trim(), capacity: count, activityTime, allowStudent: allowStudent.value })
+    const post = await createReunion({ title: title.value.trim(), content: content.value, locationText: location.value.trim(), capacity: count, activityTime, endTime: endTime.value || undefined, allowStudent: allowStudent.value })
     uni.redirectTo({ url: `/pages/reunion/detail?id=${post.id}` })
   } catch (error) { console.error(error) }
   finally { saving.value = false }

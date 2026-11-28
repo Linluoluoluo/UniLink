@@ -1,0 +1,4 @@
+# Install on the Linux server only after setting a protected environment file.
+# /etc/unilink/backup.env supplies DB_HOST DB_PORT DB_USERNAME DB_PASSWORD.
+# Create /var/backups/unilink with access restricted to the service account.
+0 2 * * * /bin/sh -c 'set -a; . /etc/unilink/backup.env; set +a; /usr/bin/python3 /opt/unilink/scripts/quality/backup_restore.py backup --database unilink --file /var/backups/unilink/$(date +\%Y\%m\%d-\%H\%M\%S).sql'

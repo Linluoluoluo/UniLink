@@ -8,19 +8,45 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface TeamMapper extends BaseMapper<Team> {
+    @Update("UPDATE team SET weekly_hours=#{hours},duration_weeks=#{weeks},recruit_deadline=#{deadline},updated_at=#{now} WHERE school_id=#{s} AND id=#{id}")
+    void expectations(@Param("s") long s,@Param("id") long id,@Param("hours") Integer hours,@Param("weeks") Integer weeks,@Param("deadline") LocalDateTime deadline,@Param("now") LocalDateTime now);
+    @Select("SELECT * FROM team_gap WHERE school_id=#{s} AND team_id=#{team} AND id=#{id}")
+    Gap gap(@Param("s") long s,@Param("team") long team,@Param("id") Long id);
+    @Update("UPDATE team_gap SET reserved=reserved+1,updated_at=#{now} WHERE school_id=#{s} AND id=#{id} AND filled+reserved<count")
+    int reserve(@Param("s") long s,@Param("id") long id,@Param("now") LocalDateTime now);
+    @Update("UPDATE team_gap SET reserved=reserved-1,filled=filled+#{filled},updated_at=#{now} WHERE school_id=#{s} AND id=#{id} AND reserved>0")
+    int release(@Param("s") long s,@Param("id") long id,@Param("filled") int filled,@Param("now") LocalDateTime now);
+    @Insert("INSERT INTO team_application(id,school_id,team_id,user_id,skill_tags,statement,gap_id,availability,portfolio_url,status,created_at,updated_at) VALUES(#{id},#{s},#{team},#{user},#{tags},#{statement},#{gap},#{availability},#{url},'pending',#{now},#{now}) ON DUPLICATE KEY UPDATE skill_tags=VALUES(skill_tags),statement=VALUES(statement),gap_id=VALUES(gap_id),availability=VALUES(availability),portfolio_url=VALUES(portfolio_url),status='pending',confirm_deadline=NULL,close_reason=NULL,updated_at=VALUES(updated_at)")
+    void submitApplication(@Param("id") long id,@Param("s") long s,@Param("team") long team,@Param("user") long user,@Param("tags") String tags,@Param("statement") String statement,@Param("gap") Long gap,@Param("availability") String availability,@Param("url") String url,@Param("now") LocalDateTime now);
+    @Update("UPDATE team_application SET status='invited',confirm_deadline=#{deadline},decided_by=#{owner},updated_at=#{now} WHERE school_id=#{s} AND team_id=#{team} AND user_id=#{user} AND status='pending'")
+    void invite(@Param("s") long s,@Param("team") long team,@Param("user") long user,@Param("deadline") LocalDateTime deadline,@Param("owner") long owner,@Param("now") LocalDateTime now);
+    @Select("SELECT a.*,u.nickname FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id WHERE a.school_id=#{s} AND a.id=#{id}")
+    Application applicationById(@Param("s") long s,@Param("id") long id);
+    @Select("SELECT a.*,u.nickname FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id WHERE a.school_id=#{s} ORDER BY a.created_at DESC LIMIT 100")
+    List<Application> allApplications(@Param("s") long s);
+    @Select("SELECT * FROM team_application WHERE school_id=#{s} AND status='invited' AND confirm_deadline<=#{now}")
+    List<Application> dueInvitations(@Param("s") long s,@Param("now") LocalDateTime now);
+    @Select("SELECT * FROM team_application WHERE school_id=#{s} AND team_id=#{team} AND status IN ('pending','invited')")
+    List<Application> openApplications(@Param("s") long s,@Param("team") long team);
+    @Update("UPDATE team_application SET status=#{state},close_reason=#{reason},updated_at=#{now} WHERE school_id=#{s} AND id=#{id}")
+    void applicationState(@Param("s") long s,@Param("id") long id,@Param("state") String state,@Param("reason") String reason,@Param("now") LocalDateTime now);
+    @Update("UPDATE team_member SET gap_id=#{gap},updated_at=#{now} WHERE school_id=#{s} AND team_id=#{team} AND user_id=#{user}")
+    void switchRole(@Param("s") long s,@Param("team") long team,@Param("user") long user,@Param("gap") long gap,@Param("now") LocalDateTime now);
+    @Update("UPDATE team SET status='cancelled',updated_at=#{now} WHERE school_id=#{s} AND id=#{id}")
+    void cancel(@Param("s") long s,@Param("id") long id,@Param("now") LocalDateTime now);
 
     String TEAM_SELECT = """
             SELECT t.id, t.school_id, t.owner_id, t.competition_id, c.name competition_name,
-                   t.name, t.intro, t.status, t.hidden, t.moderation_reason, t.created_at,
+                   t.name, t.intro, t.weekly_hours,t.duration_weeks,t.recruit_deadline,t.status, t.hidden, t.moderation_reason, t.created_at,
                    (SELECT COUNT(*) FROM team_member m WHERE m.school_id=t.school_id AND m.team_id=t.id) member_count,
-                   (SELECT COALESCE(SUM(g.count-g.filled),0) FROM team_gap g WHERE g.school_id=t.school_id AND g.team_id=t.id) open_slots
+                   (SELECT COALESCE(SUM(g.count-g.filled-g.reserved),0) FROM team_gap g WHERE g.school_id=t.school_id AND g.team_id=t.id) open_slots
             FROM team t JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id
             """;
     String TEAM_FILTER = """
             WHERE t.school_id=#{schoolId}
             <if test="competitionId != null">AND t.competition_id=#{competitionId}</if>
             <if test="mode != 'admin'">AND t.hidden=FALSE</if>
-            <if test="mode == 'recruiting'">AND t.status='recruiting'</if>
+            <if test="mode == 'recruiting'">AND t.status='recruiting' AND (t.recruit_deadline IS NULL OR t.recruit_deadline>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))</if>
             <if test="mode == 'mine'">AND t.owner_id=#{userId}</if>
             <if test="mode == 'joined'">AND EXISTS (SELECT 1 FROM team_member m2 WHERE m2.school_id=t.school_id AND m2.team_id=t.id AND m2.user_id=#{userId})</if>
             """;
@@ -124,7 +150,7 @@ public interface TeamMapper extends BaseMapper<Team> {
             @Param("note") String note, @Param("now") LocalDateTime now);
 
     @Select("""
-            SELECT g.id,g.school_id,g.team_id,g.skill_tag_id,s.name tag_name,g.count,g.filled,g.note
+            SELECT g.id,g.school_id,g.team_id,g.skill_tag_id,s.name tag_name,g.count,g.filled,g.reserved,g.note
             FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id AND s.school_id=g.school_id
             WHERE g.school_id=#{schoolId} AND g.team_id=#{teamId} ORDER BY g.created_at,g.id
             """)
@@ -133,9 +159,9 @@ public interface TeamMapper extends BaseMapper<Team> {
     /** 锁定下一个未补满的缺口（优先匹配申请技能），FOR UPDATE 保证并发补位不超发。 */
     @Select("""
             <script>
-            SELECT g.id,g.school_id,g.team_id,g.skill_tag_id,s.name tag_name,g.count,g.filled,g.note
+            SELECT g.id,g.school_id,g.team_id,g.skill_tag_id,s.name tag_name,g.count,g.filled,g.reserved,g.note
             FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id AND s.school_id=g.school_id
-            WHERE g.school_id=#{schoolId} AND g.team_id=#{teamId} AND g.filled &lt; g.count
+            WHERE g.school_id=#{schoolId} AND g.team_id=#{teamId} AND g.filled+g.reserved &lt; g.count
             <if test="tagIds != null and tagIds.size() &gt; 0">
                 AND g.skill_tag_id IN <foreach collection="tagIds" item="tagId" open="(" separator="," close=")">#{tagId}</foreach>
             </if>
@@ -153,7 +179,7 @@ public interface TeamMapper extends BaseMapper<Team> {
     @Update("UPDATE team_gap SET filled=filled-1,updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{gapId} AND filled >= 1")
     int unfillGap(@Param("schoolId") Long schoolId, @Param("gapId") Long gapId, @Param("now") LocalDateTime now);
 
-    @Select("SELECT COALESCE(SUM(count-filled),0) FROM team_gap WHERE school_id=#{schoolId} AND team_id=#{teamId}")
+    @Select("SELECT COALESCE(SUM(count-filled-reserved),0) FROM team_gap WHERE school_id=#{schoolId} AND team_id=#{teamId}")
     int openSlots(@Param("schoolId") Long schoolId, @Param("teamId") Long teamId);
 
     @Update("UPDATE team SET status='closed',updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{id} AND status='recruiting'")
@@ -177,23 +203,23 @@ public interface TeamMapper extends BaseMapper<Team> {
             @Param("statement") String statement, @Param("now") LocalDateTime now);
 
     @Select("""
-            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.created_at
+            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.gap_id,a.availability,a.portfolio_url,a.confirm_deadline,a.close_reason,a.created_at
             FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id
-            WHERE a.school_id=#{schoolId} AND a.team_id=#{teamId} AND a.status=#{status}
+            WHERE a.school_id=#{schoolId} AND a.team_id=#{teamId} AND (a.status=#{status} OR a.status='invited')
             ORDER BY a.created_at,a.id
             """)
     List<Application> applications(@Param("schoolId") Long schoolId, @Param("teamId") Long teamId,
             @Param("status") String status);
 
     @Select("""
-            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.created_at
+            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.gap_id,a.availability,a.portfolio_url,a.confirm_deadline,a.close_reason,a.created_at
             FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id
             WHERE a.school_id=#{schoolId} AND a.user_id=#{userId} ORDER BY a.created_at DESC,a.id DESC LIMIT 50
             """)
     List<Application> applicationsForUser(@Param("schoolId") Long schoolId, @Param("userId") Long userId);
 
     @Select("""
-            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.created_at
+            SELECT a.id,a.school_id,a.team_id,a.user_id,u.nickname,a.skill_tags,a.statement,a.status,a.decided_by,a.gap_id,a.availability,a.portfolio_url,a.confirm_deadline,a.close_reason,a.created_at
             FROM team_application a JOIN unilink_user u ON u.id=a.user_id AND u.school_id=a.school_id
             WHERE a.school_id=#{schoolId} AND a.team_id=#{teamId} AND a.user_id=#{userId}
             """)
@@ -214,17 +240,17 @@ public interface TeamMapper extends BaseMapper<Team> {
             <script>
             SELECT t.id team_id, t.name team_name, c.name competition_name,
                    (SELECT COUNT(*) FROM team_gap g2 JOIN skill_tag s3 ON s3.id=g2.skill_tag_id
-                     WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled &lt; g2.count
+                     WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled+g2.reserved &lt; g2.count
                        AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s3.name))) matches,
                    (SELECT GROUP_CONCAT(s4.name) FROM team_gap g3 JOIN skill_tag s4 ON s4.id=g3.skill_tag_id
-                     WHERE g3.school_id=t.school_id AND g3.team_id=t.id AND g3.filled &lt; g3.count) missing_tags
+                     WHERE g3.school_id=t.school_id AND g3.team_id=t.id AND g3.filled+g3.reserved &lt; g3.count) missing_tags
             FROM team t
             JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id
             JOIN team_profile p ON p.school_id=t.school_id AND p.user_id=#{userId}
             WHERE t.school_id=#{schoolId} AND t.status='recruiting' AND t.hidden=FALSE
               AND c.name = p.target_event
               AND EXISTS (SELECT 1 FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id
-                          WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled &lt; g.count
+                          WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled+g.reserved &lt; g.count
                             AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s.name)))
             ORDER BY matches DESC, t.created_at DESC LIMIT #{limit}
             </script>

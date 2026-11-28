@@ -1,3 +1,29 @@
+:root {
+  --unilink-admin-bg: #f4f6f5;
+  --unilink-admin-surface: #ffffff;
+  --unilink-admin-surface-soft: #edf1ef;
+  --unilink-admin-text: #202a26;
+  --unilink-admin-muted: #6e7974;
+  --unilink-admin-border: #e3e8e5;
+  --unilink-admin-primary: #2d7366;
+  --unilink-admin-primary-soft: #dcece6;
+  --unilink-admin-blue: #4f73c7;
+  --unilink-admin-amber: #bd7b30;
+  --unilink-admin-coral: #c96858;
+  --el-color-primary: var(--unilink-admin-primary);
+  --el-color-primary-light-3: #599184;
+  --el-color-primary-light-5: #82aaa0;
+  --el-color-primary-light-7: #b4cec7;
+  --el-color-primary-light-8: #d2e2dd;
+  --el-color-primary-light-9: #eaf2ef;
+  --el-color-primary-dark-2: #245c52;
+  --el-border-radius-base: 9px;
+  --el-border-color: var(--unilink-admin-border);
+  --el-text-color-primary: var(--unilink-admin-text);
+  --el-text-color-regular: #56645d;
+  --el-fill-color-light: #f5f7f6;
+}
+
 html,
 body,
 #app {
@@ -6,6 +32,242 @@ body,
 }
 
 body {
-  font-family: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background-color: #f5f7fa;
+  color: var(--unilink-admin-text);
+  background: var(--unilink-admin-bg);
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+#app .layout .aside {
+  position: relative;
+  z-index: 2;
+  background: #20312c;
+  border-right: 0;
+  box-shadow: 8px 0 28px rgba(24, 43, 35, 0.08);
+}
+
+#app .layout .brand {
+  display: flex;
+  align-items: center;
+  min-height: auto;
+  padding: 20px 18px 16px;
+  box-sizing: border-box;
+  color: #f4f8f6;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
+#app .layout .brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #20312c;
+  background: linear-gradient(145deg, #a8dfc7, #f0c878);
+  box-shadow: 0 8px 18px rgba(6, 22, 17, 0.2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#app .layout .menu {
+  padding: 8px 10px 18px;
+  background: transparent;
+  border-right: 0;
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: #aebcb6;
+  --el-menu-active-color: #ffffff;
+  --el-menu-hover-bg-color: rgba(255, 255, 255, 0.07);
+}
+
+#app .layout .menu .el-menu-item {
+  height: 43px;
+  margin: 4px 0;
+  padding: 0 13px !important;
+  border-radius: 9px;
+  color: #aebcb6;
+  font-size: 13px;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+#app .layout .menu .el-menu-item .el-icon {
+  margin-right: 10px;
+  color: #81968d;
+  font-size: 16px;
+}
+
+#app .layout .menu .el-menu-item:hover {
+  color: #eef7f2;
+  transform: translateX(2px);
+}
+
+#app .layout .menu .el-menu-item.is-active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 3px 0 0 #7fd4b7;
+}
+
+#app .layout .menu .el-menu-item.is-active .el-icon,
+#app .layout .menu .el-menu-item:hover .el-icon {
+  color: #9fe0c5;
+}
+
+#app .layout .header {
+  height: 68px;
+  padding: 0 28px;
+  background: var(--unilink-admin-bg);
+  border-bottom: 0;
+}
+
+#app .layout .header .who {
+  margin-left: 0;
+  margin-right: 14px;
+  color: var(--unilink-admin-muted);
+}
+
+#app .layout .main {
+  padding: 8px 28px 32px;
+  background: radial-gradient(circle at 97% 2%, rgba(189, 123, 48, 0.07), transparent 24%), var(--unilink-admin-bg);
+}
+
+#app .layout .main > * {
+  animation: admin-content-in 0.26s ease-out both;
+}
+
+@keyframes admin-content-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#app .page,
+#app .manage-page {
+  max-width: 1360px;
+  margin: 0 auto;
+  color: var(--unilink-admin-text);
+}
+
+#app .page {
+  padding: 18px 0;
+}
+
+#app .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--unilink-admin-surface);
+  box-shadow: 0 8px 26px rgba(30, 56, 45, 0.045);
+}
+
+#app .el-card,
+#app .el-dialog,
+#app .el-message-box {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(28, 51, 41, 0.11);
+}
+
+#app .el-button {
+  border-radius: 9px;
+  font-weight: 550;
+}
+
+#app .el-button--primary {
+  box-shadow: 0 6px 16px rgba(45, 115, 102, 0.16);
+}
+
+#app .el-input__wrapper,
+#app .el-select__wrapper,
+#app .el-textarea__inner {
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--unilink-admin-border) inset;
+}
+
+#app .el-input__wrapper.is-focus,
+#app .el-select__wrapper.is-focused,
+#app .el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--unilink-admin-primary) inset, 0 0 0 3px rgba(45, 115, 102, 0.08);
+}
+
+#app .el-table {
+  --el-table-border-color: #e8ece9;
+  --el-table-header-bg-color: var(--unilink-admin-surface-soft);
+  --el-table-header-text-color: #68766f;
+  --el-table-text-color: #53625b;
+  --el-table-row-hover-bg-color: #f7faf8;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+#app .el-table th.el-table__cell {
+  height: 46px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#app .el-table td.el-table__cell {
+  padding: 14px 0;
+}
+
+#app .el-table--border,
+#app .el-table--group {
+  border-color: var(--unilink-admin-border);
+}
+
+#app .el-tag {
+  border: 0;
+  border-radius: 999px;
+}
+
+#app .el-radio-button__inner {
+  border-color: var(--unilink-admin-border);
+  box-shadow: none;
+}
+
+#app .el-pagination.is-background .el-pager li.is-active,
+#app .el-tabs__active-bar {
+  background: var(--unilink-admin-primary);
+}
+
+#app .login-wrap {
+  min-height: 100vh;
+  background: radial-gradient(circle at 14% 18%, rgba(77, 115, 199, 0.13), transparent 27%), radial-gradient(circle at 88% 12%, rgba(232, 173, 63, 0.14), transparent 24%), linear-gradient(145deg, #edf4ef, #f8f5ea);
+}
+
+#app .login-card {
+  width: min(390px, calc(100vw - 36px));
+  border-top: 4px solid var(--unilink-admin-primary);
+}
+
+#app .login-card .el-card__body {
+  padding: 34px;
+}
+
+#app .login-title {
+  color: var(--unilink-admin-primary) !important;
+  letter-spacing: -0.35px;
+}
+
+@media (max-width: 900px) {
+  #app .layout .aside { width: 190px !important; }
+  #app .layout .main { padding: 8px 18px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app .layout .main > *,
+  #app .layout .menu .el-menu-item {
+    animation: none;
+    transition: none;
+  }
 }

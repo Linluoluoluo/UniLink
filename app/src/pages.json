@@ -6,7 +6,12 @@
 				"navigationBarTitleText": "首页"
 			}
 		},
-		{ "path": "pages/buddy/list", "style": { "navigationBarTitleText": "找搭子" } },
+		{ "path": "pages/profile/index", "style": { "navigationBarTitleText": "我的" } },
+		
+        { "path": "pages/activity/list", "style": { "navigationBarTitleText": "我的活动" } },
+        { "path": "pages/activity/report", "style": { "navigationBarTitleText": "赴约核实" } },
+        { "path": "pages/activity/change", "style": { "navigationBarTitleText": "活动变更确认" } },
+        { "path": "pages/buddy/list", "style": { "navigationBarTitleText": "找搭子" } },
 		{ "path": "pages/buddy/create", "style": { "navigationBarTitleText": "发起搭子局" } },
 		{ "path": "pages/buddy/detail", "style": { "navigationBarTitleText": "搭子局详情" } },
 		{ "path": "pages/map/list", "style": { "navigationBarTitleText": "校园地图" } },
@@ -19,7 +24,8 @@
 		{ "path": "pages/treehole/list", "style": { "navigationBarTitleText": "树洞" } },
 		{ "path": "pages/treehole/create", "style": { "navigationBarTitleText": "说给树洞听" } },
 		{ "path": "pages/treehole/detail", "style": { "navigationBarTitleText": "树洞心事" } },
-		{ "path": "pages/chat/list", "style": { "navigationBarTitleText": "私聊" } },
+		{ "path": "pages/chat/consultation", "style": { "navigationBarTitleText": "活动咨询" } },
+        { "path": "pages/chat/list", "style": { "navigationBarTitleText": "私聊" } },
 		{ "path": "pages/chat/room", "style": { "navigationBarTitleText": "聊天" } },
 		{ "path": "pages/chat/friends", "style": { "navigationBarTitleText": "好友" } },
 		{ "path": "pages/chat/blocks", "style": { "navigationBarTitleText": "黑名单" } },
@@ -27,7 +33,8 @@
 		{ "path": "pages/group/list", "style": { "navigationBarTitleText": "群聊" } },
 		{ "path": "pages/group/create", "style": { "navigationBarTitleText": "建群" } },
 		{ "path": "pages/group/room", "style": { "navigationBarTitleText": "群聊" } },
-		{ "path": "pages/team/list", "style": { "navigationBarTitleText": "组队科研" } },
+		{ "path": "pages/team/invitation", "style": { "navigationBarTitleText": "岗位邀请" } },
+        { "path": "pages/team/list", "style": { "navigationBarTitleText": "组队科研" } },
 		{ "path": "pages/team/create", "style": { "navigationBarTitleText": "发起组队" } },
 		{ "path": "pages/team/detail", "style": { "navigationBarTitleText": "队伍详情" } },
 		{ "path": "pages/team/profile", "style": { "navigationBarTitleText": "我的技能卡" } },
@@ -66,7 +73,7 @@
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "UniLink",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
+		"navigationBarBackgroundColor": "#F7F8F3",
+		"backgroundColor": "#F7F8F3"
 	}
 }

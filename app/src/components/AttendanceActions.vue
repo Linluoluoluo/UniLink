@@ -1,0 +1,13 @@
+<template><view class="ul-panel fields"><text class="ul-section-title">赴约情况与申诉</text><text>请按事实说明；报告不会直接计为缺席，后台核实后确认。有异议可以补充说明或申诉。</text><picker :range="members.map(m => m.nickname)" :value="index" @change="index = Number($event.detail.value)"><button class="ul-secondary">说明对象：{{ members[index]?.nickname }}</button></picker><picker :range="['实际赴约', '实际缺席']" :value="resultIndex" @change="resultIndex = Number($event.detail.value)"><button class="ul-secondary">{{ resultIndex ? '实际缺席' : '实际赴约' }}</button></picker><textarea v-model="explanation" class="ul-input" maxlength="500" placeholder="说明实际情况、时间与依据（必填）" /><input v-model="evidence" class="ul-input" maxlength="500" placeholder="证据链接 https://…（选填）"><button class="ul-primary" :disabled="busy" @click="submit">{{ members[index]?.userId === meId ? '为自己的记录提交申诉' : '提交情况报告' }}</button><view v-for="r in records" :key="r.id"><text>{{ r.targetNickname }} · {{ states[r.state] || r.state }} · {{ r.resolution ? results[r.resolution] || r.resolution : '待核实' }}</text><button class="ul-secondary" @click="open(r.id)">查看依据与处理结果</button></view></view></template>
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { request } from '@/utils/request'
+const props = defineProps<{ postId: string; meId: string; members: { userId: string; nickname: string }[] }>()
+interface Report { id: string; postId: string; targetNickname: string; state: string; resolution: string | null }
+const states: Record<string, string> = { pending: '待核实', disputed: '争议中', resolved: '已处理' }, results: Record<string, string> = { attended: '已赴约', no_show: '缺席', unconfirmed: '证据不足，不计缺席' }
+const index = ref(0), resultIndex = ref(0), explanation = ref(''), evidence = ref(''), busy = ref(false), records = ref<Report[]>([])
+async function load() { try { records.value = (await request<Report[]>({ url: '/attendance/reports/me' })).filter(r => r.postId === props.postId) } catch (e) { console.error(e) } }
+async function submit() { const m = props.members[index.value]; if (!m || busy.value || !explanation.value.trim()) return; busy.value = true; try { await request({ url: `/activities/${props.postId}/${m.userId === props.meId ? 'appeals' : 'reports'}`, method: 'POST', data: { targetId: m.userId, result: resultIndex.value ? 'absent' : 'attended', explanation: explanation.value.trim(), evidenceUrl: evidence.value.trim() } }); explanation.value = ''; evidence.value = ''; await load(); uni.showToast({ title: '已提交核实', icon: 'none' }) } catch (e) { console.error(e) } finally { busy.value = false } }
+function open(id: string) { uni.navigateTo({ url: `/pages/activity/report?id=${id}` }) }
+onMounted(load)
+</script><style scoped>@import '../pages/buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:14px}</style>

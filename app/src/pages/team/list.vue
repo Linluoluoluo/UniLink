@@ -1,5 +1,6 @@
 <template>
   <view class="page ul-page">
+    <CoreProductNav active="team" />
     <view class="ul-page-header">
       <view>
         <text class="ul-eyebrow">UNILINK · 组队科研</text>
@@ -37,24 +38,26 @@
     </view>
     <view v-else class="team-grid">
       <view v-for="team in teams" :key="team.id" class="ul-panel team-card" @click="open(team.id)">
-        <view class="ul-row">
-          <text class="ul-tag">{{ team.competitionName }}</text>
-          <text class="ul-tag" :class="team.status === 'closed' ? 'ul-tag--gray' : 'ul-tag--green'">{{ statusLabel(team) }}</text>
-        </view>
-        <text class="team-title">{{ team.name }}</text>
+        <view class="team-card-head"><view><text class="ul-tag">{{ team.competitionName }}</text><text class="team-title">{{ team.name }}</text></view><text class="ul-tag" :class="team.status === 'closed' ? 'ul-tag--gray' : 'ul-tag--green'">{{ statusLabel(team) }}</text></view>
         <text v-if="team.intro" class="team-intro">{{ team.intro }}</text>
+        <view class="commitment-grid">
+          <view><text>每周投入</text><strong>{{ team.weeklyHours || '待商议' }}<small v-if="team.weeklyHours">h</small></strong></view>
+          <view><text>持续周期</text><strong>{{ team.durationWeeks || '待商议' }}<small v-if="team.durationWeeks">周</small></strong></view>
+          <view><text>开放岗位</text><strong>{{ team.openSlots }}<small>个</small></strong></view>
+        </view>
+        <view class="role-heading"><text>正在招募的岗位</text><text class="ul-muted">申请后由队长发邀请</text></view>
         <view class="gap-list">
-          <view v-for="gap in team.gaps" :key="gap.id" class="gap-row">
+          <view v-for="gap in openGaps(team)" :key="gap.id" class="gap-row">
             <view class="gap-info">
-              <text class="gap-tag">缺 {{ gap.tagName }}</text>
-              <text v-if="gap.note" class="gap-note">{{ gap.note }}</text>
+              <text class="gap-tag">{{ gap.tagName }}</text>
+              <text class="gap-note">{{ gap.note || '职责与交付方式进队后确认' }}</text>
             </view>
-            <text class="gap-count">{{ gap.filled }}/{{ gap.count }}</text>
+            <view class="gap-count"><strong>{{ gapRemaining(gap) }}</strong><text>剩余</text></view>
           </view>
         </view>
         <view class="team-footer">
-          <text class="ul-muted">已集结 {{ team.memberCount }} 人 · 还缺 {{ team.openSlots }} 位</text>
-          <button class="card-link" @click.stop="open(team.id)">查看 <text>↗</text></button>
+          <text class="ul-muted">{{ team.recruitDeadline ? `招募截止 ${beijingTime(team.recruitDeadline)}` : `已集结 ${team.memberCount} 人` }}</text>
+          <button class="card-link" @click.stop="open(team.id)">查看岗位并申请 <text>→</text></button>
         </view>
       </view>
     </view>
@@ -71,8 +74,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
-import { listCompetitions, listTeams, statusLabel, type Competition, type Team, type TeamMode } from '@/api/team'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import CoreProductNav from '@/components/CoreProductNav.vue'
+import { beijingTime, listCompetitions, listTeams, statusLabel, type Competition, type Team, type TeamGap, type TeamMode } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
 const tabs: { value: TeamMode; label: string }[] = [
@@ -114,7 +118,12 @@ function goCreate() { uni.navigateTo({ url: '/pages/team/create' }) }
 function goProfile() { uni.navigateTo({ url: '/pages/team/profile' }) }
 function goMatch() { uni.navigateTo({ url: '/pages/team/match' }) }
 function open(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
+function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
+function openGaps(team: Team) { return team.gaps.filter(gap => gapRemaining(gap) > 0) }
 
+onLoad(options => {
+  if (options?.mode && tabs.some(tab => tab.value === options.mode)) mode.value = options.mode as TeamMode
+})
 onShow(async () => {
   try {
     const user = await ensureCampus()
@@ -160,4 +169,42 @@ onShow(async () => {
 @media (hover: hover) { .team-card:hover { border-color: #c9d1ff; box-shadow: 0 9px 30px rgba(61, 80, 145, .08); } }
 @media (max-width: 760px) { .team-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .ul-page-header { flex-direction: column; } .header-actions { align-self: flex-start; } .tabs { flex: 1; } .tabs button { flex: 1; padding: 0 8px; font-size: 12px; } .category-chips { gap: 7px; } .match-banner { padding: 18px 20px; } }
+
+/* Linear-inspired role recruiting */
+.match-banner { border: 1px solid #d9e4ed; background: linear-gradient(115deg, #eef4fb, #f7fafc 68%, var(--ul-primary-soft, #dcefe4)); box-shadow: 0 10px 28px rgba(43, 73, 92, .055); }
+.banner-title { color: #315f75; }
+.banner-copy { color: #6b7d84; }
+.team-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; max-width: 900px; }
+.team-card { padding: 24px 26px; border: 1px solid var(--ul-border, #e1e7e2); box-shadow: 0 8px 25px rgba(35, 68, 54, .045); }
+.team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.team-card-head > view { min-width: 0; }
+.team-title { margin-top: 10px; color: #24372e; font-size: 20px; }
+.team-intro { max-width: 720px; color: #687870; }
+.commitment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; padding: 13px 0; border-top: 1px solid var(--ul-border, #e1e7e2); border-bottom: 1px solid var(--ul-border, #e1e7e2); }
+.commitment-grid view { padding: 0 16px; border-left: 1px solid var(--ul-border, #e1e7e2); }
+.commitment-grid view:first-child { padding-left: 0; border-left: 0; }
+.commitment-grid text { display: block; color: var(--ul-text-soft, #627168); font-size: 10px; }
+.commitment-grid strong { display: block; margin-top: 4px; color: #31483d; font-size: 17px; }
+.commitment-grid small { margin-left: 3px; color: #7b8a82; font-size: 10px; font-weight: 500; }
+.role-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; color: #405248; font-size: 12px; font-weight: 650; }
+.gap-list { margin: 10px 0 17px; }
+.gap-row { min-height: 60px; padding: 10px 13px; background: #f5f8f6; border: 1px solid #e7ece9; }
+.gap-tag { color: #345c4b; font-size: 13px; }
+.gap-note { color: #74837b; font-size: 10px; }
+.gap-count { display: flex; flex-direction: column; align-items: center; min-width: 46px; color: var(--ul-primary, #247258); }
+.gap-count strong { font-size: 18px; line-height: 1.2; }
+.gap-count text { color: #819087; font-size: 9px; }
+.team-footer { padding-top: 13px; }
+.card-link { color: var(--ul-primary, #247258); }
+
+@media (max-width: 600px) {
+  .team-card { padding: 19px 17px; }
+  .team-card-head { gap: 10px; }
+  .team-title { font-size: 18px; }
+  .commitment-grid view { padding: 0 9px; }
+  .commitment-grid strong { font-size: 14px; }
+  .role-heading { align-items: flex-start; }
+  .team-footer { align-items: flex-start; flex-direction: column; }
+  .card-link { padding-left: 0; }
+}
 </style>

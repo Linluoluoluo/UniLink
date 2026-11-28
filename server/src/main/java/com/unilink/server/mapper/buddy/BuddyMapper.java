@@ -8,6 +8,13 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface BuddyMapper extends BaseMapper<Post> {
+    @Insert("INSERT INTO workflow_audit(id,school_id,actor_id,kind,ref_id,reason,before_value,after_value,created_at) VALUES(#{id},#{s},#{user},'membership',#{post},'成员主动退出', 'joined','left',#{now})")
+    void recordExit(@Param("id")long id,@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE activity_response SET state='exited',updated_at=#{now} WHERE school_id=#{s} AND post_id=#{post} AND user_id=#{user} AND state='pending'")
+    void closeResponses(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE workflow_notice n JOIN activity_response r ON r.school_id=n.school_id AND r.change_id=n.ref_id AND r.user_id=n.user_id SET n.state='done',n.updated_at=#{now} WHERE r.school_id=#{s} AND r.post_id=#{post} AND r.user_id=#{user} AND n.kind IN ('change','transfer')")
+    void closeTasks(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+
     String FILTER = """
         FROM post p JOIN unilink_user u ON u.id=p.author_id AND u.school_id=p.school_id
         WHERE p.school_id=#{schoolId} AND p.type='buddy'
@@ -15,7 +22,7 @@ public interface BuddyMapper extends BaseMapper<Post> {
         <if test="mode != 'admin'">AND p.hidden=FALSE</if>
         <if test="mode == 'active'">AND p.activity_time &gt; #{now} AND p.status IN ('recruiting','full')</if>
         <if test="mode == 'mine'">AND p.author_id=#{userId}</if>
-        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId})</if>
+        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId} AND m.state='joined')</if>
         """;
 
     @Select("<script>SELECT p.* " + FILTER + " ORDER BY (GREATEST(u.success_count-u.no_show_count,0) &gt;= 10) DESC, p.activity_time DESC, p.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
@@ -39,14 +46,14 @@ public interface BuddyMapper extends BaseMapper<Post> {
     @Select("SELECT id,school_id,nickname,identity,auth_status,success_count,no_show_count,exempt_used,exempt_month FROM unilink_user WHERE school_id=#{schoolId} AND id=#{id} FOR UPDATE")
     Profile lockProfile(@Param("schoolId") Long schoolId, @Param("id") Long id);
 
-    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} ORDER BY m.created_at,m.id")
+    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} AND m.state='joined' ORDER BY m.created_at,m.id")
     List<Member> members(@Param("schoolId") Long schoolId, @Param("postId") Long postId);
 
-    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now})")
+    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now}) ON DUPLICATE KEY UPDATE state='joined',exit_reason=NULL,created_at=VALUES(created_at)")
     int addMember(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
             @Param("userId") Long userId, @Param("now") LocalDateTime now);
 
-    @Delete("DELETE FROM post_member WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId}")
+    @Update("UPDATE post_member SET state='left',exit_reason='voluntary' WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId} AND state='joined'")
     int removeMember(@Param("schoolId") Long schoolId, @Param("postId") Long postId, @Param("userId") Long userId);
 
     @Update("UPDATE post SET joined_count=#{count},status=#{status},updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{id} AND type='buddy'")
@@ -105,7 +112,10 @@ public interface BuddyMapper extends BaseMapper<Post> {
     @Select("SELECT v.target_id,t.nickname target_nickname,v.marker_id,m.nickname marker_nickname,v.result,v.created_at FROM punctuality_vote v JOIN unilink_user t ON t.id=v.target_id AND t.school_id=v.school_id JOIN unilink_user m ON m.id=v.marker_id AND m.school_id=v.school_id WHERE v.school_id=#{schoolId} AND v.post_id=#{postId} ORDER BY v.created_at,v.id")
     List<AuditVote> auditVotes(@Param("schoolId") Long schoolId,@Param("postId") Long postId);
 
-    @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type IN ('buddy','reunion') AND status IN ('recruiting','full') AND activity_time <= #{now}")
+    @Update("UPDATE post SET status='ongoing',updated_at=#{now} WHERE school_id=#{schoolId} AND type IN ('buddy','reunion') AND status IN ('recruiting','full') AND activity_time<=#{now} AND activity_end_time>#{now}")
+    int startActivities(@Param("schoolId") Long schoolId,@Param("now") LocalDateTime now);
+
+    @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type IN ('buddy','reunion') AND status IN ('recruiting','full','ongoing') AND COALESCE(activity_end_time,activity_time) <= #{now}")
     int expireActivities(@Param("schoolId") Long schoolId, @Param("now") LocalDateTime now);
 
     @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type='map' AND status!='ended' AND expires_at <= #{now}")
@@ -114,6 +124,6 @@ public interface BuddyMapper extends BaseMapper<Post> {
     @Update("UPDATE unilink_user SET exempt_used=FALSE,exempt_month=#{month},updated_at=#{now} WHERE school_id=#{schoolId} AND (exempt_month IS NULL OR exempt_month!=#{month})")
     int resetMonth(@Param("schoolId") Long schoolId, @Param("month") String month, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE punctuality_record r JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id SET r.result='abandoned',r.updated_at=#{now} WHERE r.school_id=#{schoolId} AND r.result='pending' AND p.activity_time <= #{deadline}")
+    @Update("UPDATE punctuality_record r JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id SET r.result='abandoned',r.updated_at=#{now} WHERE r.school_id=#{schoolId} AND r.result='pending' AND NOT EXISTS(SELECT 1 FROM attendance_report ar WHERE ar.school_id=r.school_id AND ar.post_id=r.post_id AND ar.target_id=r.user_id AND ar.state IN ('pending','disputed')) AND COALESCE(p.activity_end_time,p.activity_time) <= #{deadline}")
     int abandon(@Param("schoolId") Long schoolId, @Param("deadline") LocalDateTime deadline, @Param("now") LocalDateTime now);
 }

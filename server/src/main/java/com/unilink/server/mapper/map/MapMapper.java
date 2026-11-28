@@ -9,6 +9,13 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface MapMapper extends BaseMapper<Post> {
+    @Insert("INSERT INTO workflow_audit(id,school_id,actor_id,kind,ref_id,reason,before_value,after_value,created_at) VALUES(#{id},#{s},#{user},'membership',#{post},'成员主动退出', 'joined','left',#{now})")
+    void recordExit(@Param("id")long id,@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE activity_response SET state='exited',updated_at=#{now} WHERE school_id=#{s} AND post_id=#{post} AND user_id=#{user} AND state='pending'")
+    void closeResponses(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+    @Update("UPDATE workflow_notice n JOIN activity_response r ON r.school_id=n.school_id AND r.change_id=n.ref_id AND r.user_id=n.user_id SET n.state='done',n.updated_at=#{now} WHERE r.school_id=#{s} AND r.post_id=#{post} AND r.user_id=#{user} AND n.kind IN ('change','transfer')")
+    void closeTasks(@Param("s")long s,@Param("post")long post,@Param("user")long user,@Param("now")LocalDateTime now);
+
     String FILTER = """
         FROM post p
         WHERE p.school_id=#{schoolId} AND p.type='map' AND p.hidden=FALSE AND p.status!='ended'
@@ -50,7 +57,7 @@ public interface MapMapper extends BaseMapper<Post> {
         WHERE p.school_id=#{schoolId} AND p.type='reunion' AND p.hidden=FALSE
         <if test="mode == 'active'">AND p.activity_time &gt; #{now} AND p.status IN ('recruiting','full')</if>
         <if test="mode == 'mine'">AND p.author_id=#{userId}</if>
-        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId})</if>
+        <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId} AND m.state='joined')</if>
         """;
 
     @Select("<script>SELECT p.* " + REUNION_FILTER + " ORDER BY p.activity_time DESC,p.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
@@ -71,14 +78,14 @@ public interface MapMapper extends BaseMapper<Post> {
     @Select("SELECT id,school_id,nickname,identity,auth_status FROM unilink_user WHERE school_id=#{schoolId} AND id=#{id}")
     Profile profile(@Param("schoolId") Long schoolId, @Param("id") Long id);
 
-    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} ORDER BY m.created_at,m.id")
+    @Select("SELECT m.user_id,u.nickname FROM post_member m JOIN unilink_user u ON u.id=m.user_id AND u.school_id=m.school_id WHERE m.school_id=#{schoolId} AND m.post_id=#{postId} AND m.state='joined' ORDER BY m.created_at,m.id")
     List<Member> members(@Param("schoolId") Long schoolId, @Param("postId") Long postId);
 
-    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now})")
+    @Insert("INSERT INTO post_member(id,school_id,post_id,user_id,created_at) VALUES(#{id},#{schoolId},#{postId},#{userId},#{now}) ON DUPLICATE KEY UPDATE state='joined',exit_reason=NULL,created_at=VALUES(created_at)")
     int addMember(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
             @Param("userId") Long userId, @Param("now") LocalDateTime now);
 
-    @Delete("DELETE FROM post_member WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId}")
+    @Update("UPDATE post_member SET state='left',exit_reason='voluntary' WHERE school_id=#{schoolId} AND post_id=#{postId} AND user_id=#{userId} AND state='joined'")
     int removeMember(@Param("schoolId") Long schoolId, @Param("postId") Long postId, @Param("userId") Long userId);
 
     @Update("UPDATE post SET joined_count=#{count},status=#{status},updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{id} AND type='reunion'")

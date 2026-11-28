@@ -36,3 +36,31 @@
 @media (hover: hover) { .ul-primary:not([disabled]):hover { background: #4052e4; box-shadow: 0 6px 20px rgba(76, 95, 245, .22); } .ul-secondary:not([disabled]):hover { background: #ebeff8; } .ul-chip:hover { border-color: #bbc4fa; } }
 @media (max-width: 600px) { .page.ul-page { padding: 20px 16px 36px; gap: 20px; } .ul-title { font-size: 25px; } .ul-panel { padding: 20px; border-radius: 18px; } .ul-page-header { align-items: flex-start; } .ul-grid-two { gap: 12px; } .ul-subtitle { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .ul-page * { transition: none !important; } }
+
+/* UniLink Campus Atlas theme */
+.page.ul-page { color: var(--ul-text, #17251e); }
+.ul-eyebrow { color: var(--ul-primary, #247258); }
+.ul-title { color: var(--ul-text, #17251e); }
+.ul-subtitle, .ul-muted, .ul-help { color: var(--ul-text-soft, #627168); }
+.ul-panel { background: var(--ul-surface, #fff); border-color: var(--ul-border, #e1e7e2); box-shadow: 0 10px 32px rgba(35, 68, 54, .055); }
+.ul-primary { background: var(--ul-primary, #247258); box-shadow: 0 7px 18px rgba(36, 114, 88, .18); }
+.ul-secondary { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-color: #cce3d5; }
+.ul-primary[disabled] { color: #f7faf8; background: #cbd8d1; }
+.ul-secondary[disabled] { color: #91a99d; background: #f1f4f2; }
+.ul-primary:focus-visible, .ul-secondary:focus-visible, .ul-chip:focus-visible { outline-color: #93cdb5; }
+.ul-tag { color: var(--ul-blue, #4d83d1); background: var(--ul-blue-soft, #e2ebfb); }
+.ul-tag--green { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); }
+.ul-tag--amber { color: #9b6d16; background: var(--ul-sun-soft, #fff0c9); }
+.ul-tag--gray { color: #6e7973; background: #eef1ef; }
+.ul-avatar { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); }
+.ul-progress { background: #e8ede9; }
+.ul-progress-fill { background: linear-gradient(90deg, var(--ul-primary, #247258), #67b695); }
+.ul-label { color: #34463d; }
+.ul-input { color: var(--ul-text, #17251e); background: #fbfcfa; border-color: var(--ul-border, #e1e7e2); }
+.ul-input:focus-within { border-color: #73b398; background: #fff; box-shadow: 0 0 0 3px rgba(36, 114, 88, .08); }
+.ul-chip { color: #637168; background: #fff; border-color: var(--ul-border, #e1e7e2); }
+.ul-chip.is-active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); border-color: #a9d1be; }
+.ul-state-symbol { color: var(--ul-blue, #4d83d1); background: var(--ul-blue-soft, #e2ebfb); }
+.ul-state-title { color: #3e5147; }
+.ul-danger { color: #b45449; background: #fff0ed; border-color: #f0cbc5; }
+@media (hover: hover) { .ul-primary:not([disabled]):hover { background: var(--ul-primary-strong, #1b624a); box-shadow: 0 8px 22px rgba(36, 114, 88, .24); } .ul-secondary:not([disabled]):hover { background: #d2e9dc; } .ul-chip:hover { border-color: #99c8b4; } }

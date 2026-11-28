@@ -38,6 +38,8 @@ class TeamServiceTest {
         teamRow = team(2L, "recruiting");
         when(mapper.team(1L, 10L)).thenReturn(teamRow);
         when(mapper.lockTeam(1L, 10L)).thenReturn(teamRow);
+        when(mapper.gap(1L,10L,501L)).thenReturn(gap(501L,101L,2,0));
+        when(mapper.reserve(eq(1L),eq(501L),any())).thenReturn(1);
         application = application(3L, "pending", "[\"数学建模\"]");
         when(mapper.application(1L, 10L, 3L)).thenReturn(application);
     }
@@ -84,7 +86,7 @@ class TeamServiceTest {
         application.setId(Id.id()); application.setSchoolId(1L); application.setTeamId(10L);
         application.setUserId(userId); application.setNickname("申请人" + userId);
         application.setSkillTags(skillTags); application.setStatement("求带飞"); application.setStatus(status);
-        application.setCreatedAt(now);
+        application.setCreatedAt(now); application.setGapId(501L);
         return application;
     }
 
@@ -112,7 +114,7 @@ class TeamServiceTest {
     void alumniCannotApply() {
         when(mapper.identityOf(1L, 2L)).thenReturn("alumni");
         assertEquals(40300, assertThrows(BizException.class,
-                () -> service.apply(10L, new ApplyReq(List.of("数学建模"), "求带"))).getCode());
+                () -> service.apply(10L, new ApplyReq(List.of("数学建模"), "求带",501L,"周末",null))).getCode());
     }
 
     @Test
@@ -260,30 +262,30 @@ class TeamServiceTest {
     void applyRejectsClosedTeam() {
         teamRow.setStatus("closed");
         assertEquals(TeamErrorCode.CLOSED.getCode(),
-                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null))).getCode());
+                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null,501L,"周末",null))).getCode());
     }
 
     @Test
     void applyRejectsExistingMember() {
-        when(mapper.memberExists(1L, 10L, 2L)).thenReturn(1L);
+        when(mapper.member(1L,10L,2L)).thenReturn(member(2L,501L,false));
         assertEquals(TeamErrorCode.ALREADY_MEMBER.getCode(),
-                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null))).getCode());
+                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null,501L,"周末",null))).getCode());
     }
 
     @Test
     void applyRejectsDuplicateApplication() {
         when(mapper.application(1L, 10L, 2L)).thenReturn(application(2L, "pending", "[\"Python\"]"));
         assertEquals(TeamErrorCode.DUPLICATE.getCode(),
-                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null))).getCode());
+                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("数学建模"), null,501L,"周末",null))).getCode());
     }
 
     @Test
     void applyPersistsSkillCard() {
         when(mapper.memberExists(1L, 10L, 2L)).thenReturn(0L);
         when(mapper.application(1L, 10L, 2L)).thenReturn(null);
-        service.apply(10L, new ApplyReq(List.of("数学建模", "Python"), "想一起冲国奖"));
-        verify(mapper).insertApplication(anyLong(), eq(1L), eq(10L), eq(2L),
-                eq("[\"数学建模\",\"Python\"]"), eq("想一起冲国奖"), eq(now));
+        service.apply(10L, new ApplyReq(List.of("数学建模", "Python"), "想一起冲国奖",501L,"周末",null));
+        verify(mapper).submitApplication(anyLong(), eq(1L), eq(10L), eq(2L),
+                eq("[\"数学建模\",\"Python\"]"), eq("想一起冲国奖"),eq(501L),eq("周末"),isNull(), eq(now));
     }
 
     @Test
@@ -291,7 +293,7 @@ class TeamServiceTest {
         when(mapper.memberExists(1L, 10L, 2L)).thenReturn(0L);
         when(mapper.application(1L, 10L, 2L)).thenReturn(null);
         assertEquals(TeamErrorCode.UNKNOWN_TAG.getCode(),
-                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("会飞"), null))).getCode());
+                assertThrows(BizException.class, () -> service.apply(10L, new ApplyReq(List.of("会飞"), null,501L,"周末",null))).getCode());
     }
 
     // ---- 审批 ----
@@ -321,46 +323,24 @@ class TeamServiceTest {
 
     @Test
     void acceptFillsMatchingGapAndInsertsMember() {
-        when(mapper.memberExists(1L, 10L, 3L)).thenReturn(0L);
-        when(mapper.lockNextGap(1L, 10L, List.of(101L))).thenReturn(gap(501L, 101L, 2, 0));
-        when(mapper.openSlots(1L, 10L)).thenReturn(1);
-        doAnswer(inv -> { application.setStatus(inv.getArgument(3)); return 1; })
-                .when(mapper).decideApplication(1L, 10L, 3L, "accepted", 2L, now);
-
-        ApplicationVO vo = service.decide(10L, 3L, new DecideReq("accept"));
-
-        assertEquals("accepted", vo.status());
-        verify(mapper).fillGap(1L, 501L, now);
-        verify(mapper).insertMember(anyLong(), eq(1L), eq(10L), eq(3L), eq(false), eq(501L), eq(now));
-        verify(mapper, never()).closeTeam(anyLong(), anyLong(), any());
+        doAnswer(inv -> { application.setStatus("invited"); return null; }).when(mapper).invite(eq(1L),eq(10L),eq(3L),any(),eq(2L),eq(now));
+        ApplicationVO vo=service.decide(10L,3L,new DecideReq("accept"));
+        assertEquals("invited",vo.status());verify(mapper).reserve(1L,501L,now);
+        verify(mapper,never()).insertMember(anyLong(),anyLong(),anyLong(),anyLong(),anyBoolean(),anyLong(),any());
     }
 
     @Test
-    void acceptFallsBackToAnyGapWhenSkillUnmatched() {
-        when(mapper.memberExists(1L, 10L, 3L)).thenReturn(0L);
-        when(mapper.lockNextGap(1L, 10L, List.of(101L))).thenReturn(null);
-        when(mapper.lockNextGap(1L, 10L, null)).thenReturn(gap(502L, 102L, 1, 0));
-        when(mapper.openSlots(1L, 10L)).thenReturn(1);
-        doAnswer(inv -> { application.setStatus(inv.getArgument(3)); return 1; })
-                .when(mapper).decideApplication(anyLong(), anyLong(), anyLong(), anyString(), anyLong(), any());
-
-        service.decide(10L, 3L, new DecideReq("accept"));
-
-        verify(mapper).fillGap(1L, 502L, now);
-        verify(mapper).insertMember(anyLong(), eq(1L), eq(10L), eq(3L), eq(false), eq(502L), eq(now));
+    void missingRequestedRoleNeverFallsBackToAnotherRole() {
+        when(mapper.gap(1L,10L,501L)).thenReturn(null);
+        assertThrows(BizException.class,()->service.decide(10L,3L,new DecideReq("accept")));
+        verify(mapper,never()).lockNextGap(anyLong(),anyLong(),any());
     }
 
     @Test
-    void acceptAutoClosesWhenSlotsExhausted() {
-        when(mapper.memberExists(1L, 10L, 3L)).thenReturn(0L);
-        when(mapper.lockNextGap(1L, 10L, List.of(101L))).thenReturn(gap(501L, 101L, 2, 1));
-        when(mapper.openSlots(1L, 10L)).thenReturn(0);
-        doAnswer(inv -> { application.setStatus(inv.getArgument(3)); return 1; })
-                .when(mapper).decideApplication(anyLong(), anyLong(), anyLong(), anyString(), anyLong(), any());
-
-        service.decide(10L, 3L, new DecideReq("accept"));
-
-        verify(mapper).closeTeam(1L, 10L, now);
+    void reservationDoesNotCreateMemberOrCloseBeforeConfirmation() {
+        service.decide(10L,3L,new DecideReq("accept"));
+        verify(mapper).reserve(1L,501L,now);
+        verify(mapper,never()).closeTeam(anyLong(),anyLong(),any());
     }
 
     @Test

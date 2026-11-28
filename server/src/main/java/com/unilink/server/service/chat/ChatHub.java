@@ -46,6 +46,14 @@ public class ChatHub implements ChatNotifier {
 
     @Override
     public void notifyUser(Long userId, String type, Object data) {
+        if(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCommit() { deliver(userId,type,data); }
+            });
+        } else deliver(userId,type,data);
+    }
+
+    private void deliver(Long userId,String type,Object data) {
         Set<Session> group = online.get(userId);
         if (group == null || group.isEmpty()) {
             return;

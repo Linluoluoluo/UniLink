@@ -19,7 +19,7 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
   global-config:
     banner: false
     db-config:
@@ -29,4 +29,4 @@ auth:
   token-secret: ${AUTH_TOKEN_SECRET:unilink-dev-secret-change-in-production-0123456789abcdef}
   code-ttl-seconds: 300
   code-retry-seconds: 60
-  dev-return-code: ${AUTH_DEV_RETURN_CODE:true}
+  dev-return-code: ${AUTH_DEV_RETURN_CODE:false}

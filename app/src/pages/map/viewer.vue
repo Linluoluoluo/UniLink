@@ -18,6 +18,7 @@
     </view>
     <!-- #endif -->
     <!-- #ifndef H5 -->
+    <web-view v-if="mobileMapUrl" :src="mobileMapUrl" />
     <view class="ul-panel ul-state fallback-panel">
       <text class="ul-state-symbol">📍</text>
       <text class="ul-state-title">当前平台暂不支持地图渲染</text>
@@ -46,7 +47,15 @@ const CAMPUS_ZOOM = 15.1
 const posts = ref<MapPost[]>([])
 const places = ref<MapPlace[]>([])
 const loadError = ref(false)
+const mobileMapUrl = ref('')
 
+// #ifndef H5
+import { watch } from 'vue'
+watch([posts, places], () => {
+  const tilesUrl = import.meta.env.VITE_MAP_TILES_URL || ''
+  mobileMapUrl.value = '/static/mobile-map/index.html#' + encodeURIComponent(JSON.stringify({ posts: posts.value.map(p => ({ id: p.id, title: p.title, content: (p.content || '').slice(0, 200), locationName: p.locationName, locationText: p.locationText, lng: p.lng, lat: p.lat })), places: places.value, tilesUrl }))
+})
+// #endif
 // #ifdef H5
 import { Map as MlMap, Marker, Popup, NavigationControl, AttributionControl, addProtocol } from 'maplibre-gl'
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'

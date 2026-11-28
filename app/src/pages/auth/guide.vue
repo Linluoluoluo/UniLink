@@ -72,13 +72,13 @@ refresh().catch((e) => console.error(e))
 .welcome-title {
   font-size: 40rpx;
   font-weight: bold;
-  color: #333333;
+  color: var(--ul-text, #17251e);
 }
 
 .welcome-desc {
   margin-top: 16rpx;
   font-size: 26rpx;
-  color: #8a8f99;
+  color: var(--ul-text-soft, #627168);
 }
 
 .cards {
@@ -88,10 +88,29 @@ refresh().catch((e) => console.error(e))
 .card {
   display: flex;
   flex-direction: column;
-  background-color: #ffffff;
-  border-radius: 20rpx;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--ul-surface, #ffffff);
+  border: 1px solid var(--ul-border, #e1e7e2);
+  border-radius: 24rpx;
   padding: 36rpx;
   margin-bottom: 24rpx;
+  box-shadow: 0 12rpx 30rpx rgba(35, 68, 54, 0.05);
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 24rpx;
+  bottom: 24rpx;
+  left: 0;
+  width: 6rpx;
+  border-radius: 0 6rpx 6rpx 0;
+  background: var(--ul-blue, #4d83d1);
+}
+
+.card:nth-child(2)::before {
+  background: var(--ul-coral, #eb745f);
 }
 
 .card.disabled {
@@ -101,12 +120,12 @@ refresh().catch((e) => console.error(e))
 .card-title {
   font-size: 32rpx;
   font-weight: bold;
-  color: #333333;
+  color: var(--ul-text, #17251e);
 }
 
 .card-desc {
   margin-top: 12rpx;
   font-size: 24rpx;
-  color: #8a8f99;
+  color: var(--ul-text-soft, #627168);
 }
 </style>

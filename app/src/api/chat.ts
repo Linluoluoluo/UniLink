@@ -67,8 +67,8 @@ export function listMessages(id: string, cursor: { beforeId?: string; afterId?: 
   if (cursor.afterId) data.afterId = cursor.afterId
   return request<MessagePage>({ url: `/chat/conversations/${id}/messages`, data })
 }
-export function sendMessage(id: string, content: string) {
-  return request<SendResult>({ url: `/chat/conversations/${id}/messages`, method: 'POST', data: { content } })
+export function sendMessage(id: string, content: string, clientId?: string) {
+  return request<SendResult>({ url: `/chat/conversations/${id}/messages`, method: 'POST', data: { content, clientId } })
 }
 export function sendIcebreaker(id: string, topic: string) {
   return request<SendResult>({ url: `/chat/conversations/${id}/icebreaker`, method: 'POST', data: { topic } })

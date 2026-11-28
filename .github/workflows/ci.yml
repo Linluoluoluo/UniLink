@@ -40,6 +40,37 @@ jobs:
       - run: npm run type-check
       - run: npm run build:h5
 
+  workflow-mysql:
+    name: workflows (MySQL / recovery)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: unilink_ci_only
+        ports:
+          - 33306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -punilink_ci_only"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    defaults:
+      run:
+        working-directory: server
+    env:
+      WORKFLOW_MYSQL_TEST: 'true'
+      DB_URL: jdbc:mysql://127.0.0.1:33306/mysql?serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: root
+      DB_PASSWORD: unilink_ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y default-mysql-client
+      - run: mvn -B -ntp -Dtest=WorkflowMysqlTest test
+
   admin:
     name: admin (lint / type-check / build)
     runs-on: ubuntu-latest

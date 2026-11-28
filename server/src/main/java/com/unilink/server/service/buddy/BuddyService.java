@@ -20,6 +20,8 @@ public class BuddyService {
     private final SchoolMapper schools;
     private final Clock clock;
     private final int confirmDays;
+    @Autowired private com.unilink.server.service.activity.AttendanceService attendance;
+    @Autowired(required = false) private BuddyMatchingService matching;
 
     @Autowired
     public BuddyService(BuddyMapper mapper, SchoolMapper schools,
@@ -61,6 +63,7 @@ public class BuddyService {
     }
 
     private void open(Post post) {
+        if ("cancelled".equals(post.getStatus())) throw new BizException(ErrorCode.BAD_REQUEST,"活动已取消");
         if (!post.getActivityTime().isAfter(now()) || "ended".equals(post.getStatus())) {
             throw new BizException(30301, "活动已经开始，不能再加入或退出");
         }
@@ -77,7 +80,7 @@ public class BuddyService {
         if (!Set.of("active", "mine", "participating").contains(mode)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知列表类型");
         }
-        if (category != null && !category.isBlank() && !Set.of("meal","sport","study","carpool","other").contains(category)) {
+        if (category != null && !category.isBlank() && !Set.of("meal","sport","study","carpool","leisure","campus","other").contains(category)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知活动类型");
         }
         return listForSchool(schoolId, mode, category, page, size);
@@ -103,11 +106,32 @@ public class BuddyService {
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(author.getId()); post.setType("buddy");
         post.setTitle(req.title().trim()); post.setContent(req.content()); post.setCategory(req.category());
-        post.setActivityTime(req.activityTime()); post.setLocationText(req.locationText().trim());
+        post.setActivityTime(req.activityTime());
+        post.setActivityEndTime(req.endTime()==null ? req.activityTime().plusHours(2):req.endTime());
+        if(!post.getActivityEndTime().isAfter(post.getActivityTime())) throw new BizException(ErrorCode.BAD_REQUEST,"结束时间必须晚于开始时间"); post.setLocationText(req.locationText().trim());
+        int minimumPeople = req.minimumPeople() == null ? 2 : req.minimumPeople();
+        if (minimumPeople > req.capacity()) throw new BizException(ErrorCode.BAD_REQUEST,"最少人数不能大于人数上限");
+        boolean smartRecruitment = Boolean.TRUE.equals(req.smartRecruitment());
+        if (req.activityProject() != null && !req.activityProject().isBlank()) {
+            BuddyActivityCatalog.requireProject(req.category(),req.activityProject());
+        }
+        if (smartRecruitment) {
+            BuddyActivityCatalog.requireProject(req.category(),req.activityProject());
+            BuddyActivityCatalog.requireKeywords(req.keywords());
+        }
+        LocalDateTime matchingDeadline = req.matchingDeadline()==null ? req.activityTime():req.matchingDeadline();
+        if (smartRecruitment && (!matchingDeadline.isAfter(time) || matchingDeadline.isAfter(req.activityTime()))) {
+            throw new BizException(ErrorCode.BAD_REQUEST,"智能招募截止时间须晚于现在且不晚于活动开始时间");
+        }
         post.setCapacity(req.capacity()); post.setJoinedCount(1); post.setThreshold(req.threshold() == null ? "" : req.threshold().trim());
+        post.setActivityProject(req.activityProject()==null ? null:req.activityProject().trim());
+        post.setMinimumPeople(minimumPeople); post.setSmartRecruitment(smartRecruitment);
+        post.setMatchingDeadline(matchingDeadline); post.setOrganizerWillingness(true);
+        post.setMatchKeywords(BuddyMatchingJson.writeStrings(req.keywords()==null ? List.of():req.keywords().stream().map(String::trim).toList()));
         post.setStatus("recruiting"); post.setHidden(false); post.setVisibilityMode("normal");
         mapper.insert(post);
         mapper.addMember(IdWorker.getId(),schoolId,post.getId(),author.getId(),time);
+        if (smartRecruitment && matching != null) matching.refreshSchool(schoolId);
         return toVO(post,true);
     }
 
@@ -122,7 +146,7 @@ public class BuddyService {
         if (post.getJoinedCount() >= post.getCapacity()) { throw new BizException(30302, "人数已满"); }
         mapper.addMember(IdWorker.getId(),schoolId,id,user.getId(),now());
         int count = post.getJoinedCount()+1;
-        String status = count == post.getCapacity() ? "full" : "recruiting";
+        String status = "recruiting";
         mapper.membership(schoolId,id,count,status,now());
         post.setJoinedCount(count); post.setStatus(status);
         return toVO(post,true);
@@ -136,6 +160,7 @@ public class BuddyService {
         open(post);
         if (post.getAuthorId().equals(userId)) { throw new BizException(30303, "发起人不能退出自己发起的搭子局"); }
         if (mapper.removeMember(schoolId,id,userId) > 0) {
+            mapper.recordExit(IdWorker.getId(),schoolId,id,userId,now());mapper.closeResponses(schoolId,id,userId,now());mapper.closeTasks(schoolId,id,userId,now());
             post.setJoinedCount(post.getJoinedCount()-1); post.setStatus("recruiting");
             mapper.membership(schoolId,id,post.getJoinedCount(),post.getStatus(),now());
         }
@@ -149,23 +174,25 @@ public class BuddyService {
         List<Member> members = mapper.members(schoolId,post.getId());
         boolean joined = members.stream().anyMatch(m -> m.getUserId().equals(me));
         LocalDateTime time = now();
-        boolean ended = !post.getActivityTime().isAfter(time);
+        boolean ended = !com.unilink.server.service.activity.ActivityService.end(post).isAfter(time);
         List<Vote> votes = detailed ? mapper.votes(schoolId,post.getId()) : List.of();
         List<MemberVO> memberVOs = detailed ? members.stream().map(m -> {
             Outcome outcome = mapper.outcome(schoolId,post.getId(),m.getUserId());
             String result = outcome == null ? "pending" : outcome.getResult();
-            if ("pending".equals(result) && !time.isBefore(post.getActivityTime().plusDays(confirmDays))) { result = "abandoned"; }
+            if ("pending".equals(result) && !time.isBefore(com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays))) { result = "abandoned"; }
             String myMark = votes.stream().filter(v -> v.getTargetId().equals(m.getUserId()) && v.getMarkerId().equals(me))
                     .map(Vote::getResult).findFirst().orElse(null);
-            boolean canEvaluate = joined && ended && time.isBefore(post.getActivityTime().plusDays(confirmDays))
+            boolean canEvaluate = joined && ended && time.isBefore(com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays))
                     && !me.equals(m.getUserId()) && myMark == null && !Set.of("no_show","exempt","abandoned").contains(result);
             return new MemberVO(m.getUserId().toString(),m.getNickname(),m.getUserId().equals(post.getAuthorId()),result,myMark,canEvaluate);
         }).toList() : List.of();
         return new PostVO(post.getId().toString(),post.getTitle(),post.getContent(),post.getCategory(),post.getActivityTime(),
-                post.getLocationText(),post.getCapacity(),post.getJoinedCount(),post.getThreshold(),ended ? "ended" : post.getStatus(),
+                post.getLocationText(),post.getCapacity(),post.getJoinedCount(),post.getThreshold(),com.unilink.server.service.activity.ActivityService.phase(post,time),
                 author == null ? "已注销用户" : author.getNickname(),author == null ? 0 : author.getSuccessCount(),
                 author == null ? 0 : author.getNoShowCount(),author != null && score(author)>=10,joined,me.equals(post.getAuthorId()),
-                Boolean.TRUE.equals(post.getHidden()),post.getModerationReason(),post.getActivityTime().plusDays(confirmDays),memberVOs);
+                Boolean.TRUE.equals(post.getHidden()),post.getModerationReason(),com.unilink.server.service.activity.ActivityService.end(post).plusDays(confirmDays),com.unilink.server.service.activity.ActivityService.end(post),memberVOs,
+                post.getActivityProject(),post.getMinimumPeople()==null ? 2:post.getMinimumPeople(),Boolean.TRUE.equals(post.getSmartRecruitment()),
+                post.getMatchingDeadline(),Boolean.TRUE.equals(post.getOrganizerWillingness()),BuddyMatchingJson.readStrings(post.getMatchKeywords()));
     }
 
     public ProfileVO me() { return profileVO(requireProfile(mapper.profile(school(),UserContext.requireUserId()))); }
@@ -182,54 +209,7 @@ public class BuddyService {
 
     @Transactional
     public OutcomeVO mark(Long postId, MarkReq req) {
-        Long schoolId = school();
-        Long markerId = UserContext.requireUserId();
-        Post post = requirePost(mapper.lockPost(schoolId,postId),false);
-        LocalDateTime time = now();
-        if (time.isBefore(post.getActivityTime()) || !time.isBefore(post.getActivityTime().plusDays(confirmDays))) {
-            throw new BizException(30801, "活动开始后才可确认，确认期限为 " + confirmDays + " 天");
-        }
-        Set<Long> memberIds = new HashSet<>(mapper.members(schoolId,postId).stream().map(Member::getUserId).toList());
-        if (!memberIds.contains(markerId) || !memberIds.contains(req.targetId()) || markerId.equals(req.targetId())) {
-            throw new BizException(ErrorCode.FORBIDDEN, "仅同局成员可以评价其他成员");
-        }
-        List<Vote> votes = new ArrayList<>(mapper.votes(schoolId,postId));
-        if (votes.stream().anyMatch(v -> v.getMarkerId().equals(markerId) && v.getTargetId().equals(req.targetId()))) {
-            throw new BizException(30802, "你已评价该成员");
-        }
-        Outcome outcome = mapper.outcome(schoolId,postId,req.targetId());
-        if (outcome != null && Set.of("no_show","exempt","abandoned").contains(outcome.getResult())) {
-            throw new BizException(30803, "本次结果已经生效");
-        }
-        if (outcome == null) {
-            outcome = new Outcome(); outcome.setId(IdWorker.getId()); outcome.setSchoolId(schoolId);
-            outcome.setPostId(postId); outcome.setUserId(req.targetId()); outcome.setResult("pending");
-            outcome.setCreatedAt(time); outcome.setUpdatedAt(time); mapper.insertOutcome(outcome);
-        }
-        mapper.vote(IdWorker.getId(),schoolId,postId,req.targetId(),markerId,req.result(),time);
-        Vote added = new Vote(); added.setTargetId(req.targetId()); added.setMarkerId(markerId); added.setResult(req.result()); votes.add(added);
-        long absentCount = votes.stream().filter(v -> v.getTargetId().equals(req.targetId()) && "absent".equals(v.getResult()))
-                .map(Vote::getMarkerId).distinct().count();
-        boolean organizerAbsent = votes.stream().anyMatch(v -> v.getTargetId().equals(req.targetId())
-                && v.getMarkerId().equals(post.getAuthorId()) && "absent".equals(v.getResult()));
-        Profile target = requireProfile(mapper.lockProfile(schoolId,req.targetId()));
-        String currentMonth=YearMonth.from(time).toString();
-        if (!currentMonth.equals(target.getExemptMonth())) { target.setExemptUsed(false); target.setExemptMonth(currentMonth); }
-        if (organizerAbsent || absentCount >= 2) {
-            if ("attended".equals(outcome.getResult())) { target.setSuccessCount(target.getSuccessCount()-1); }
-            if (!Boolean.TRUE.equals(target.getExemptUsed())) {
-                target.setExemptUsed(true); outcome.setResult("exempt");
-                mapper.notifyExempt(IdWorker.getId(),schoolId,req.targetId(),postId,time);
-            } else {
-                target.setNoShowCount(target.getNoShowCount()+1); outcome.setResult("no_show");
-            }
-        } else if ("attended".equals(req.result()) && "pending".equals(outcome.getResult())) {
-            target.setSuccessCount(target.getSuccessCount()+1); outcome.setResult("attended");
-        }
-        mapper.counters(target.getId(),schoolId,target.getSuccessCount(),target.getNoShowCount(),target.getExemptUsed(),target.getExemptMonth(),time);
-        outcome.setUpdatedAt(time); outcome.setNickname(target.getNickname()); outcome.setTitle(post.getTitle());
-        mapper.updateOutcome(outcome);
-        return outcomeVO(outcome);
+        return attendance.mark(postId,req);
     }
 
     private OutcomeVO outcomeVO(Outcome r) {

@@ -15,7 +15,8 @@ public final class ChatDtos {
     public record PeerReq(@NotNull @Positive Long peerUserId) {
     }
 
-    public record SendReq(@NotBlank @Size(max = 500) String content) {
+    public record SendReq(@NotBlank @Size(max = 500) String content,@Size(max=80) String clientId) {
+        public SendReq(String content) { this(content,null); }
     }
 
     public record TopicReq(@NotBlank @Size(max = 120) String topic) {

@@ -82,6 +82,6 @@ public class GroupController {
 
     @PostMapping("/{id}/messages")
     public R<GroupMessageVO> send(@PathVariable Long id, @Valid @RequestBody SendReq request) {
-        return R.ok(service.send(id, request.content()));
+        return R.ok(service.send(id, request.content(),request.clientId()));
     }
 }
