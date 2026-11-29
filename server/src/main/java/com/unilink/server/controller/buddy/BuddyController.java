@@ -23,4 +23,6 @@ public class BuddyController {
     public R<PostVO> join(@PathVariable Long id) { return R.ok(service.join(id)); }
     @DeleteMapping("/{id}/join")
     public R<PostVO> leave(@PathVariable Long id) { return R.ok(service.leave(id)); }
+    @PostMapping("/{id}/leave-requests")
+    public R<PostVO> requestLeave(@PathVariable Long id, @Valid @RequestBody LeaveReq req) { return R.ok(service.requestLeave(id,req)); }
 }

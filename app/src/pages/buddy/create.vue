@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import PublishComposer from '@/components/PublishComposer.vue'
 import PublishDateTime from '@/components/PublishDateTime.vue'
 import PublishSection from '@/components/PublishSection.vue'
@@ -159,6 +159,32 @@ const timeLocationSummary = computed(() => {
 const peopleSummary = computed(() => minimumPeople.value + ' 人成局 · 最多 ' + capacity.value + ' 人')
 const recruitmentSummary = computed(() => (smartRecruitment.value ? '智能招募' : '常规招募')
   + (keywords.value.length ? ' · ' + keywords.value.slice(0, 2).join('、') : ' · 待选关键词'))
+
+function safeDecode(value: unknown) {
+  const text = typeof value === 'string' ? value : ''
+  try { return decodeURIComponent(text) } catch { return text }
+}
+
+/** 从校园资讯「约个搭子一起去」跳转时，预填活动类型、标题、地点与时间 */
+onLoad(options => {
+  if (!options) return
+  const categoryAt = categories.findIndex(item => item.value === options.category)
+  if (categoryAt >= 0) {
+    categoryIndex.value = categoryAt
+    keywords.value = [categories[categoryAt].keywords[0]]
+    const projectAt = categories[categoryAt].projects.indexOf(safeDecode(options.project))
+    if (projectAt >= 0) projectIndex.value = projectAt
+  }
+  const presetTitle = safeDecode(options.title)
+  if (presetTitle) title.value = presetTitle.slice(0, 40)
+  const presetLocation = safeDecode(options.location)
+  if (presetLocation) location.value = presetLocation
+  const presetTime = safeDecode(options.time)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(presetTime)) {
+    date.value = presetTime.slice(0, 10)
+    time.value = presetTime.slice(11, 16)
+  }
+})
 
 function clearError(key: ErrorKey) { delete errors.value[key] }
 watch([date, time], () => { clearError('time'); clearError('endTime'); clearError('deadline') })

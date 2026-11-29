@@ -8,7 +8,7 @@ public final class ActivityModels {
     @Data public static class Change {
         private Long id, schoolId, postId, targetUserId, createdBy;
         private Integer version;
-        private String kind, oldLocation, newLocation, state, title;
+        private String kind, oldLocation, newLocation, reason, applicantNickname, state, title;
         private LocalDateTime oldTime, newTime, oldEndTime, newEndTime, deadline, createdAt;
     }
     @Data public static class Response {

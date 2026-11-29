@@ -1,6 +1,6 @@
 import type { ActivityNotice } from '@/api/activity'
 
-const taskKinds = ['change', 'transfer', 'invitation', 'report', 'consultation', 'application']
+const taskKinds = ['change', 'transfer', 'leave_request', 'invitation', 'consultation', 'application']
 
 export function isRelevantNotice(notice: ActivityNotice, student: boolean) {
   return student || !['invitation', 'application'].includes(notice.kind)

@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes={BuddyController.class,PunctualityController.class,BuddyAdminController.class})
+@RestControllerAdvice(assignableTypes={BuddyController.class,BuddyAdminController.class})
 public class BuddyExceptionAdvice {
     @ExceptionHandler(BizException.class)
     public ResponseEntity<R<Void>> business(BizException error) {

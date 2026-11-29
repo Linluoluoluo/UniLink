@@ -23,30 +23,28 @@ SET @day3_afternoon := TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 3 DAY), '14:00:00'
 
 INSERT INTO unilink_user (
     id, school_id, email, verified_email, nickname, real_name, identity, auth_status,
-    auth_type, role, college, academy, major, success_count, no_show_count,
-    exempt_used, created_at, updated_at
+    auth_type, role, college, academy, major, created_at, updated_at
 ) VALUES
-(7300000000000000001,@school_id,'demo.buddy.01@unilink.local','demo.buddy.01@unilink.local','林夏','演示用户01','student','approved','email','user','计算机学院',NULL,'软件工程',12,0,FALSE,NOW(),NOW()),
-(7300000000000000002,@school_id,'demo.buddy.02@unilink.local','demo.buddy.02@unilink.local','陈屿','演示用户02','student','approved','email','user','电子信息学院',NULL,'通信工程',8,0,FALSE,NOW(),NOW()),
-(7300000000000000003,@school_id,'demo.buddy.03@unilink.local','demo.buddy.03@unilink.local','周宁','演示用户03','student','approved','email','user','外国语学院',NULL,'英语',15,1,FALSE,NOW(),NOW()),
-(7300000000000000004,@school_id,'demo.buddy.04@unilink.local','demo.buddy.04@unilink.local','许言','演示用户04','student','approved','email','user','材料学院',NULL,'材料科学',6,0,FALSE,NOW(),NOW()),
-(7300000000000000005,@school_id,'demo.buddy.05@unilink.local','demo.buddy.05@unilink.local','沈星','演示用户05','student','approved','email','user','经济学院',NULL,'金融学',11,0,FALSE,NOW(),NOW()),
-(7300000000000000006,@school_id,'demo.buddy.06@unilink.local','demo.buddy.06@unilink.local','唐可','演示用户06','student','approved','email','user','法学院',NULL,'法学',4,0,FALSE,NOW(),NOW()),
-(7300000000000000007,@school_id,'demo.buddy.07@unilink.local','demo.buddy.07@unilink.local','顾安','演示用户07','student','approved','email','user','商学院',NULL,'工商管理',18,1,FALSE,NOW(),NOW()),
-(7300000000000000008,@school_id,'demo.buddy.08@unilink.local','demo.buddy.08@unilink.local','苏禾','演示用户08','student','approved','email','user','生命学院',NULL,'生物科学',9,0,FALSE,NOW(),NOW()),
-(7300000000000000009,@school_id,'demo.buddy.09@unilink.local','demo.buddy.09@unilink.local','江野','演示用户09','student','approved','email','user','建筑学院',NULL,'城乡规划',7,0,FALSE,NOW(),NOW()),
-(7300000000000000010,@school_id,'demo.buddy.10@unilink.local','demo.buddy.10@unilink.local','叶青','演示用户10','student','approved','email','user','数学学院',NULL,'数学与应用数学',14,0,FALSE,NOW(),NOW()),
-(7300000000000000011,@school_id,'demo.buddy.11@unilink.local','demo.buddy.11@unilink.local','程澈','演示用户11','student','approved','email','user','物理学院',NULL,'应用物理',10,0,FALSE,NOW(),NOW()),
-(7300000000000000012,@school_id,'demo.buddy.12@unilink.local','demo.buddy.12@unilink.local','夏语','演示用户12','student','approved','email','user','人文学院',NULL,'汉语言文学',5,0,FALSE,NOW(),NOW()),
-(7300000000000000013,@school_id,'demo.buddy.13@unilink.local','demo.buddy.13@unilink.local','陆川','演示用户13','student','approved','email','user','机械学院',NULL,'机械工程',13,0,FALSE,NOW(),NOW()),
-(7300000000000000014,@school_id,'demo.buddy.14@unilink.local','demo.buddy.14@unilink.local','温然','演示用户14','student','approved','email','user','艺术学院',NULL,'视觉传达',3,0,FALSE,NOW(),NOW()),
-(7300000000000000015,@school_id,'demo.buddy.15@unilink.local','demo.buddy.15@unilink.local','白榆','演示用户15','student','approved','email','user','公共管理学院',NULL,'行政管理',16,1,FALSE,NOW(),NOW()),
-(7300000000000000016,@school_id,'demo.buddy.16@unilink.local','demo.buddy.16@unilink.local','宋遥','演示用户16','student','approved','email','user','环境学院',NULL,'环境工程',8,0,FALSE,NOW(),NOW())
+(7300000000000000001,@school_id,'demo.buddy.01@unilink.local','demo.buddy.01@unilink.local','林夏','演示用户01','student','approved','email','user','计算机学院',NULL,'软件工程',NOW(),NOW()),
+(7300000000000000002,@school_id,'demo.buddy.02@unilink.local','demo.buddy.02@unilink.local','陈屿','演示用户02','student','approved','email','user','电子信息学院',NULL,'通信工程',NOW(),NOW()),
+(7300000000000000003,@school_id,'demo.buddy.03@unilink.local','demo.buddy.03@unilink.local','周宁','演示用户03','student','approved','email','user','外国语学院',NULL,'英语',NOW(),NOW()),
+(7300000000000000004,@school_id,'demo.buddy.04@unilink.local','demo.buddy.04@unilink.local','许言','演示用户04','student','approved','email','user','材料学院',NULL,'材料科学',NOW(),NOW()),
+(7300000000000000005,@school_id,'demo.buddy.05@unilink.local','demo.buddy.05@unilink.local','沈星','演示用户05','student','approved','email','user','经济学院',NULL,'金融学',NOW(),NOW()),
+(7300000000000000006,@school_id,'demo.buddy.06@unilink.local','demo.buddy.06@unilink.local','唐可','演示用户06','student','approved','email','user','法学院',NULL,'法学',NOW(),NOW()),
+(7300000000000000007,@school_id,'demo.buddy.07@unilink.local','demo.buddy.07@unilink.local','顾安','演示用户07','student','approved','email','user','商学院',NULL,'工商管理',NOW(),NOW()),
+(7300000000000000008,@school_id,'demo.buddy.08@unilink.local','demo.buddy.08@unilink.local','苏禾','演示用户08','student','approved','email','user','生命学院',NULL,'生物科学',NOW(),NOW()),
+(7300000000000000009,@school_id,'demo.buddy.09@unilink.local','demo.buddy.09@unilink.local','江野','演示用户09','student','approved','email','user','建筑学院',NULL,'城乡规划',NOW(),NOW()),
+(7300000000000000010,@school_id,'demo.buddy.10@unilink.local','demo.buddy.10@unilink.local','叶青','演示用户10','student','approved','email','user','数学学院',NULL,'数学与应用数学',NOW(),NOW()),
+(7300000000000000011,@school_id,'demo.buddy.11@unilink.local','demo.buddy.11@unilink.local','程澈','演示用户11','student','approved','email','user','物理学院',NULL,'应用物理',NOW(),NOW()),
+(7300000000000000012,@school_id,'demo.buddy.12@unilink.local','demo.buddy.12@unilink.local','夏语','演示用户12','student','approved','email','user','人文学院',NULL,'汉语言文学',NOW(),NOW()),
+(7300000000000000013,@school_id,'demo.buddy.13@unilink.local','demo.buddy.13@unilink.local','陆川','演示用户13','student','approved','email','user','机械学院',NULL,'机械工程',NOW(),NOW()),
+(7300000000000000014,@school_id,'demo.buddy.14@unilink.local','demo.buddy.14@unilink.local','温然','演示用户14','student','approved','email','user','艺术学院',NULL,'视觉传达',NOW(),NOW()),
+(7300000000000000015,@school_id,'demo.buddy.15@unilink.local','demo.buddy.15@unilink.local','白榆','演示用户15','student','approved','email','user','公共管理学院',NULL,'行政管理',NOW(),NOW()),
+(7300000000000000016,@school_id,'demo.buddy.16@unilink.local','demo.buddy.16@unilink.local','宋遥','演示用户16','student','approved','email','user','环境学院',NULL,'环境工程',NOW(),NOW())
 ON DUPLICATE KEY UPDATE
     school_id=VALUES(school_id), verified_email=VALUES(verified_email), nickname=VALUES(nickname),
     real_name=VALUES(real_name), identity='student', auth_status='approved', auth_type='email',
-    role='user', college=VALUES(college), major=VALUES(major), success_count=VALUES(success_count),
-    no_show_count=VALUES(no_show_count), updated_at=NOW();
+    role='user', college=VALUES(college), major=VALUES(major), updated_at=NOW();
 
 -- 清理上一次运行后由这些演示需求产生的候选组，确保重新执行时可重新体验 AI 成局。
 DROP TEMPORARY TABLE IF EXISTS demo_buddy_group_ids;

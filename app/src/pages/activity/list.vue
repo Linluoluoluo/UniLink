@@ -20,7 +20,7 @@
         </view>
         <view v-if="pending.length" class="timeline-list">
           <button v-for="notice in pending" :key="notice.id" class="timeline-item task-item" @click="openNotice(notice)">
-            <view class="timeline-marker" aria-hidden="true"><RecruitmentIcon :name="notice.kind === 'report' ? 'calendar' : notice.kind === 'consultation' ? 'chat' : notice.kind === 'invitation' || notice.kind === 'application' ? 'team' : 'clock'" /></view>
+            <view class="timeline-marker" aria-hidden="true"><RecruitmentIcon :name="notice.kind === 'consultation' || notice.kind === 'leave_request' ? 'chat' : notice.kind === 'invitation' || notice.kind === 'application' ? 'team' : 'clock'" /></view>
             <view class="timeline-content">
               <text class="timeline-kicker">{{ noticeKind(notice.kind) }}</text>
               <text class="timeline-title">{{ notice.title }}</text>
@@ -149,7 +149,7 @@ function selectTab(value: Tab) {
 }
 function noticeKind(kind: string) {
   const kinds: Record<string, string> = {
-    change: '活动变更', transfer: '发起人转让', invitation: '岗位邀请', report: '赴约反馈', consultation: '活动咨询', application: '岗位申请',
+    change: '活动变更', transfer: '发起人转让', leave_request: '退局申请', invitation: '岗位邀请', consultation: '活动咨询', application: '岗位申请',
   }
   return kinds[kind] || '需要确认'
 }
@@ -207,9 +207,8 @@ function openActivity(activity: ActivityItem) {
 function openTeam(id: string) { uni.navigateTo({ url: '/pages/team/detail?id=' + id }) }
 function openNotice(notice: ActivityNotice) {
   if (notice.kind === 'application') { openTeam(notice.refId); return }
-  const page = notice.kind === 'change' || notice.kind === 'transfer' ? 'activity/change'
-    : notice.kind === 'invitation' ? 'team/invitation'
-      : notice.kind === 'report' ? 'activity/report' : 'chat/consultation'
+  const page = ['change', 'transfer', 'leave_request'].includes(notice.kind) ? 'activity/change'
+    : notice.kind === 'invitation' ? 'team/invitation' : 'chat/consultation'
   uni.navigateTo({ url: '/pages/' + page + '?id=' + notice.refId })
 }
 

@@ -41,8 +41,14 @@
         <h4 class="dialog-section">同行成员 · {{ current.members.length }} 人</h4><el-table :data="current.members">
           <el-table-column prop="nickname" label="成员" />
           <el-table-column label="身份"><template #default="{ row }"><el-tag :type="row.organizer ? 'primary' : 'info'">{{ row.organizer ? '发起人' : '成员' }}</el-tag></template></el-table-column>
-          <el-table-column label="赴约结果"><template #default="{ row }">{{ resultLabel(row.result) }}</template></el-table-column>
         </el-table>
+        <template v-if="current.leaveRequests?.length">
+          <h4 class="dialog-section">待确认临期退局申请 · {{ current.leaveRequests.length }} 条</h4>
+          <el-table :data="current.leaveRequests">
+            <el-table-column prop="nickname" label="申请人" width="130" />
+            <el-table-column prop="reason" label="退出理由" />
+          </el-table>
+        </template>
       </template>
     </el-drawer>
   </div>
@@ -51,7 +57,7 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'
-import { listBuddyPosts, listCandidateGroups, getMatchingPolicyStatus, getBuddyPost, moderateBuddy, resultLabel, thresholdLabel, type BuddyPost, type CandidateGroupAudit, type MatchingPolicyStatus } from '@/api/buddy'
+import { listBuddyPosts, listCandidateGroups, getMatchingPolicyStatus, getBuddyPost, moderateBuddy, thresholdLabel, type BuddyPost, type CandidateGroupAudit, type MatchingPolicyStatus } from '@/api/buddy'
 const schoolId = ref<number | null>(null), posts = ref<BuddyPost[]>([]), page = ref(1), total = ref(0), loading = ref(false)
 const candidateGroups = ref<CandidateGroupAudit[]>([]), candidatePage = ref(1), candidateTotal = ref(0)
 const policyStatus = ref<MatchingPolicyStatus | null>(null)

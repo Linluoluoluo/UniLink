@@ -49,8 +49,9 @@ public class ActivityService implements LifecycleStep {
         closePending(s,id,"superseded");
         Change c=base(p,"change",req.deadline());
         c.setNewTime(req.startTime()); c.setNewEndTime(req.endTime()); c.setNewLocation(req.location().trim());
+        c.setReason(req.reason().trim());
         mapper.insert(c,now()); mapper.update(c,now());
-        for (long user:mapper.members(s,id)) if (user!=p.getAuthorId()) addResponse(c,user,"时间或地点有变化，请确认；无法参加可退出，不记缺席");
+        for (long user:mapper.members(s,id)) if (user!=p.getAuthorId()) addResponse(c,user,"时间或地点有变化，请确认；无法参加可直接退出");
         audit(s,"activity-change",id,req.reason(),p.getActivityTime()+" "+p.getLocationText(),req.startTime()+" "+req.location());
     }
     @Transactional
@@ -68,6 +69,35 @@ public class ActivityService implements LifecycleStep {
         if (!mapper.pending(s,id).isEmpty()) throw new BizException(ErrorCode.BAD_REQUEST,"请先完成当前变更确认");
         Change c=base(p,"transfer",req.deadline()); c.setTargetUserId(req.userId()); mapper.insert(c,now());
         addResponse(c,req.userId(),"发起人邀请你接任，接受后才会转让");
+    }
+    @Transactional
+    public Change requestLeave(Post p, long applicantId, String applicantNickname, String reason, LocalDateTime time) {
+        long s=p.getSchoolId();
+        boolean exists=mapper.pendingLeaveRequests(s,p.getId()).stream()
+                .anyMatch(item -> Long.valueOf(applicantId).equals(item.getCreatedBy()));
+        if (exists) throw new BizException(ErrorCode.BAD_REQUEST,"退局申请已发送，请等待发起人确认");
+        Change c=new Change();
+        c.setId(IdWorker.getId()); c.setSchoolId(s); c.setPostId(p.getId());
+        c.setVersion((p.getActivityVersion()==null ? 0:p.getActivityVersion())+1);
+        c.setKind("leave_request");
+        c.setTargetUserId(p.getAuthorId());
+        c.setCreatedBy(applicantId);
+        c.setReason(reason);
+        c.setOldTime(p.getActivityTime()); c.setNewTime(p.getActivityTime());
+        c.setOldEndTime(end(p)); c.setNewEndTime(end(p));
+        c.setOldLocation(p.getLocationText()); c.setNewLocation(p.getLocationText());
+        c.setDeadline(p.getActivityTime());
+        c.setTitle(p.getTitle());
+        c.setCreatedAt(time);
+        mapper.insert(c,time);
+        mapper.response(IdWorker.getId(),s,c.getId(),p.getId(),p.getAuthorId(),time);
+        mapper.notice(IdWorker.getId(),s,p.getAuthorId(),"leave_request",c.getId(),p.getTitle(),
+                applicantNickname+" 申请临期退出："+reason,time);
+        mapper.audit(IdWorker.getId(),s,applicantId,"leave-request",p.getId(),reason,"joined","pending-approval",time);
+        return c;
+    }
+    public List<Change> pendingLeaveRequests(long s, long postId) {
+        return mapper.pendingLeaveRequests(s, postId);
     }
     private Change base(Post p,String kind,LocalDateTime deadline) {
         Change c=new Change(); c.setId(IdWorker.getId()); c.setSchoolId(p.getSchoolId()); c.setPostId(p.getId());
@@ -90,7 +120,10 @@ public class ActivityService implements LifecycleStep {
         long s=school(); Change c=mapper.change(s,id);
         if (c==null || (mapper.responseOf(s,id,UserContext.requireUserId())==null && !c.getCreatedBy().equals(UserContext.requireUserId()))) throw new BizException(ErrorCode.NOT_FOUND);
         Response r=mapper.responseOf(s,id,UserContext.requireUserId());
-        return new ChangeVO(c.getId().toString(),c.getPostId().toString(),c.getTitle(),c.getKind(),c.getOldLocation(),c.getNewLocation(),c.getOldTime(),c.getNewTime(),c.getOldEndTime(),c.getNewEndTime(),c.getDeadline(),r==null ? c.getState():r.getState());
+        return new ChangeVO(c.getId().toString(),c.getPostId().toString(),c.getTitle(),c.getKind(),
+                c.getOldLocation(),c.getNewLocation(),c.getOldTime(),c.getNewTime(),
+                c.getOldEndTime(),c.getNewEndTime(),c.getDeadline(),r==null ? c.getState():r.getState(),
+                c.getReason(),c.getCreatedBy()==null ? null:c.getCreatedBy().toString(),c.getApplicantNickname());
     }
     @Transactional
     public void respond(long id,RespondReq req) {
@@ -102,13 +135,32 @@ public class ActivityService implements LifecycleStep {
         if(!"pending".equals(r.getState())) return;
         if(!"pending".equals(c.getState()) || !c.getDeadline().isAfter(now()) || "cancelled".equals(p.getStatus())) throw new BizException(ErrorCode.BAD_REQUEST,"该待办已失效，请刷新");
         if(!mapper.members(s,c.getPostId()).contains(user)) throw new BizException(ErrorCode.BAD_REQUEST,"你已退出活动");
+        if("leave_request".equals(c.getKind())) {
+            if(!p.getAuthorId().equals(user)) throw new BizException(ErrorCode.FORBIDDEN,"仅发起人可确认退局申请");
+            boolean accepted="accept".equals(req.action());
+            String outcome=accepted ? "accepted":"declined";
+            if(accepted && mapper.leave(s,c.getPostId(),c.getCreatedBy(),"approved_late_leave")>0) {
+                mapper.decrement(s,c.getPostId(),now());
+                mapper.closeMemberResponses(s,c.getPostId(),c.getCreatedBy(),now());
+                mapper.closeMemberTasks(s,c.getPostId(),c.getCreatedBy(),now());
+            }
+            mapper.state(s,id,outcome);
+            mapper.respond(s,id,user,outcome,now());
+            mapper.finishUser(s,c.getKind(),id,user,now());
+            notice(s,c.getCreatedBy(),"leave_result",c.getPostId(),p.getTitle(),
+                    accepted ? "发起人已同意你的退局申请，名额已释放":"发起人未同意你的临期退局申请，你仍在活动名单中");
+            audit(s,accepted ? "leave-approve":"leave-reject",c.getPostId(),
+                    c.getReason()==null ? (accepted ? "同意临期退出":"拒绝临期退出"):c.getReason(),
+                    "joined",accepted ? "left":"joined");
+            return;
+        }
         if("transfer".equals(c.getKind())) {
             if("accept".equals(req.action())) {
                 mapper.owner(s,c.getPostId(),user,now());
                 audit(s,"activity-transfer",c.getPostId(),"接任者确认",p.getAuthorId().toString(),Long.toString(user));
             }
             mapper.state(s,id,"accept".equals(req.action()) ? "accepted":"declined");
-        } else if("exit".equals(req.action()) && mapper.leave(s,c.getPostId(),user,"change")>0) mapper.decrement(s,c.getPostId(),now());
+        } else if(!"accept".equals(req.action()) && mapper.leave(s,c.getPostId(),user,"change")>0) mapper.decrement(s,c.getPostId(),now());
         mapper.respond(s,id,user,"accept".equals(req.action())?"accepted":"exited",now());
         mapper.finishUser(s,c.getKind(),id,user,now());
     }

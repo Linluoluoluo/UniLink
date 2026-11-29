@@ -293,6 +293,28 @@ public class ChatService {
         return doSend(schoolId, conversation, topic);
     }
 
+    @Transactional
+    public void sendBuddyLeaveMessage(long schoolId, long senderId, long recipientId,
+            Long postId, String postTitle, String postSummary, String content) {
+        if (senderId == recipientId || mapper.blockEither(schoolId, senderId, recipientId) > 0) {
+            return;
+        }
+        String clean = normalize(content);
+        ConversationRow conversation = ensurePair(schoolId, low(senderId, recipientId), high(senderId, recipientId));
+        if (flow != null) {
+            flow.openForMember(schoolId, conversation.getId(), senderId, postId, postTitle, postSummary);
+        }
+        LocalDateTime now = now();
+        long messageId = IdWorker.getId();
+        mapper.insertMessage(messageId, schoolId, conversation.getId(), senderId, clean, now);
+        mapper.touchConversation(schoolId, conversation.getId(), now);
+        Peer senderPeer = mapper.peer(schoolId, senderId);
+        MessageVO message = new MessageVO(sid(messageId), sid(conversation.getId()), sid(senderId),
+                senderPeer == null ? "同学" : senderPeer.getNickname(), clean, now);
+        notifier.notifyUser(recipientId, "message", message);
+        notifier.notifyUser(senderId, "message", message);
+    }
+
     public PageVO<AdminConversationVO> adminConversations(Long schoolId, int page, int size) {
         requireSchool(schoolId);
         page(page, size);

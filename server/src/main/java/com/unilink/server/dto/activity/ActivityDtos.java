@@ -10,10 +10,11 @@ public final class ActivityDtos {
             @NotBlank @Size(max=300) String reason) { }
     public record ReasonReq(@NotBlank @Size(max=300) String reason) { }
     public record TransferReq(@NotNull Long userId, @NotNull LocalDateTime deadline) { }
-    public record RespondReq(@NotBlank @Pattern(regexp="accept|exit") String action) { }
+    public record RespondReq(@NotBlank @Pattern(regexp="accept|exit|reject") String action) { }
     public record ChangeVO(String id, String postId, String title, String kind,
             String oldLocation, String newLocation, LocalDateTime oldTime, LocalDateTime newTime,
-            LocalDateTime oldEndTime, LocalDateTime newEndTime, LocalDateTime deadline, String state) { }
+            LocalDateTime oldEndTime, LocalDateTime newEndTime, LocalDateTime deadline, String state,
+            String reason, String applicantId, String applicantNickname) { }
     public record NoticeVO(String id, String kind, String refId, String title, String message,
             String state, LocalDateTime createdAt) { }
     public record ActivityVO(String id, String type, String title, LocalDateTime startTime,

@@ -28,32 +28,23 @@ public final class BuddyDtos {
         }
     }
 
-    public record MarkReq(@NotNull Long targetId,
-            @NotBlank @Pattern(regexp = "attended|absent") String result) { }
+    public record LeaveReq(@NotBlank @Size(max = 300) String reason) { }
 
     public record ModerateReq(@NotNull @Positive Long schoolId, @NotNull Boolean hidden,
             @NotBlank @Size(max = 200) String reason) { }
 
     public record PageVO<T>(List<T> items, long total, int page, int pageSize) { }
 
-    public record MemberVO(String userId, String nickname, boolean organizer, String result,
-            String myMark, boolean canEvaluate) { }
+    public record MemberVO(String userId, String nickname, boolean organizer) { }
+
+    public record LeaveRequestVO(String id, String userId, String nickname, String reason,
+            LocalDateTime createdAt, LocalDateTime deadline, String state) { }
 
     public record PostVO(String id, String title, String content, String category,
             LocalDateTime activityTime, String locationText, int capacity, int joinedCount,
-            String threshold, String status, String authorNickname, int authorSuccessCount,
-            int authorNoShowCount, boolean pinned, boolean joined, boolean organizer,
-            boolean hidden, String moderationReason, LocalDateTime confirmDeadline, LocalDateTime endTime, List<MemberVO> members,
+            String threshold, String status, String authorNickname, boolean joined, boolean organizer,
+            boolean hidden, String moderationReason, LocalDateTime endTime, List<MemberVO> members,
+            List<LeaveRequestVO> leaveRequests,
             String activityProject, int minimumPeople, boolean smartRecruitment,
             LocalDateTime matchingDeadline, boolean organizerWillingness, List<String> keywords) { }
-
-    public record ProfileVO(String userId, String nickname, int successCount, int noShowCount,
-            int score, boolean exemptAvailable, String exemptMonth) { }
-
-    public record OutcomeVO(String id, String postId, String userId, String nickname, String title,
-            String result, LocalDateTime createdAt, LocalDateTime updatedAt) { }
-
-    public record NoticeVO(String id, String message, LocalDateTime createdAt) { }
-    public record VoteVO(String targetId, String targetNickname, String markerId,
-            String markerNickname, String result, LocalDateTime createdAt) { }
 }

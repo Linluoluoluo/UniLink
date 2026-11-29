@@ -3,15 +3,18 @@ import { request } from '@/utils/request'
 export interface PageResult<T> { items: T[]; total: number; page: number; pageSize: number }
 export type BuddyMode = 'active' | 'mine' | 'participating'
 export interface BuddyMember {
-  userId: string; nickname: string; organizer: boolean; result: string
-  myMark: string | null; canEvaluate: boolean
+  userId: string; nickname: string; organizer: boolean
+}
+export interface BuddyLeaveRequest {
+  id: string; userId: string; nickname: string; reason: string
+  createdAt: string; deadline: string; state: string
 }
 export interface BuddyPost {
   id: string; title: string; content: string | null; category: string
   activityTime: string; endTime: string; locationText: string; capacity: number; joinedCount: number
-  threshold: string; status: string; authorNickname: string; authorSuccessCount: number
-  authorNoShowCount: number; pinned: boolean; joined: boolean; organizer: boolean
-  hidden: boolean; moderationReason: string | null; confirmDeadline: string; members: BuddyMember[]
+  threshold: string; status: string; authorNickname: string; joined: boolean; organizer: boolean
+  hidden: boolean; moderationReason: string | null; members: BuddyMember[]
+  leaveRequests: BuddyLeaveRequest[]
   activityProject: string | null; minimumPeople: number; smartRecruitment: boolean
   matchingDeadline: string | null; organizerWillingness: boolean; keywords: string[]
 }
@@ -28,6 +31,9 @@ export function getBuddy(id: string) { return request<BuddyPost>({ url: `/buddy/
 export function createBuddy(data: CreateBuddy) { return request<BuddyPost>({ url: '/buddy/posts', method: 'POST', data: { ...data } }) }
 export function joinBuddy(id: string) { return request<BuddyPost>({ url: `/buddy/posts/${id}/join`, method: 'POST' }) }
 export function leaveBuddy(id: string) { return request<BuddyPost>({ url: `/buddy/posts/${id}/join`, method: 'DELETE' }) }
+export function requestLeaveBuddy(id: string, reason: string) {
+  return request<BuddyPost>({ url: `/buddy/posts/${id}/leave-requests`, method: 'POST', data: { reason } })
+}
 
 export interface ActivityCategory {
   value: string; label: string; icon: string; titleExample: string; projects: string[]; keywords: string[]
@@ -69,7 +75,7 @@ export function decideCandidateGroup(id: string, decision: 'accept' | 'reject', 
   return request<CandidateGroup>({ url: `/buddy/matching/candidate-groups/${id}/decision`, method: 'POST', data: { decision, expectedVersion } })
 }
 export function thresholdLabel(value: string | null | undefined) {
-  const legacy: Record<string, string> = { beginner: '菜鸟友好', basic: '需要基础' }
+  const legacy: Record<string, string> = { beginner: '菜鸟友好', basic: '需要基础', any: '不限门槛', none: '不限门槛' }
   const text = value?.trim() ?? ''
   return legacy[text] ?? (text || '不限门槛')
 }
@@ -78,7 +84,3 @@ export function nameInitial(value: string) { return Array.from(value)[0] ?? 'U' 
 export function categoryLabel(value: string) { return categories.find(c => c.value === value)?.label ?? (value === 'show' ? '演出（历史）' : value === 'other' ? '其他（历史）' : value) }
 export function beijingTime(value: string) { return value.replace('T', ' ').slice(0, 16) }
 export function hasStarted(value: string) { return Date.now() >= new Date(`${value}+08:00`).getTime() }
-export function outcomeLabel(value: string) {
-  const labels: Record<string, string> = { pending: '待确认', attended: '已赴约', no_show: '缺席', exempt: '已自动豁免', abandoned: '确认已过期' }
-  return labels[value] ?? value
-}
