@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { onShow, onUnload, onReady } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload, onReady } from '@dcloudio/uni-app'
 import { listMapPosts, listPlaces, type MapPlace, type MapPost } from '@/api/map'
 import { ensureCampus } from '@/pages/buddy/guard'
 
@@ -66,6 +66,8 @@ import { Protocol } from 'pmtiles'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 const selectedPost = ref<MapPost | null>(null)
+let focusId = ''
+onLoad(options => { focusId = String(options?.focus ?? '') })
 const mapReady = ref(false)
 function openPost(id: string) { uni.navigateTo({ url: '/pages/map/detail?id=' + encodeURIComponent(id) }) }
 
@@ -324,6 +326,14 @@ async function loadPosts() {
     posts.value = postPage.items
     if (selectedPost.value) selectedPost.value = posts.value.find(post => post.id === selectedPost.value?.id) ?? null
     renderMarkers()
+    if (focusId) {
+      const target = posts.value.find(post => post.id === focusId)
+      if (target && target.lng !== null && target.lat !== null) {
+        selectedPost.value = target
+        map?.flyTo({ center: [target.lng, target.lat], zoom: 17 })
+      }
+      focusId = ''
+    }
   } catch (error) {
     console.error(error)
   }

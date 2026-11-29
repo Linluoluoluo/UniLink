@@ -25,6 +25,7 @@
         <view class="map-entry-body">
           <text class="map-entry-title">{{ post.title }}</text>
           <text class="ul-muted">{{ post.locationName || post.locationText || '校园' }} · {{ cardDate(post) }}</text>
+          <text class="map-entry-stats">{{ post.authorNickname || '同学' }} · ♥ {{ post.likeCount }} · 💬 {{ post.commentCount }}</text>
           <view v-if="post.tags.length" class="map-entry-tags">
             <text v-for="label in post.tags.slice(0, 2)" :key="label">{{ label }}</text>
             <text v-if="post.tags.length > 2">+{{ post.tags.length - 2 }}</text>
@@ -152,4 +153,7 @@ onUnload(stopTimer)
 .map-entry-tags { display: flex; flex-wrap: wrap; gap: 4px; color: var(--rf-accent); font-size: 11px; }
 .map-entry-tags text { padding: 2px 5px; border-radius: 5px; background: var(--rf-paper); overflow-wrap: anywhere; }
 @media (min-width: 680px) { .map-feed { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+</style>
+<style scoped>
+.map-entry-stats { display: block; margin-top: 3px; color: #6f7c76; font-size: 11px; }
 </style>

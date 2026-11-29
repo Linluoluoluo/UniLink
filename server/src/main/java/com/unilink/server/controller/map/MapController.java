@@ -25,6 +25,14 @@ public class MapController {
     public R<MapPostVO> detail(@PathVariable Long id) { return R.ok(service.detail(id)); }
     @PostMapping("/posts")
     public R<MapPostVO> create(@Valid @RequestBody CreateReq req) { return R.ok(service.create(req)); }
+    @PostMapping("/posts/{id}/like")
+    public R<MapPostVO> like(@PathVariable Long id) { return R.ok(service.like(id)); }
+    @DeleteMapping("/posts/{id}/like")
+    public R<MapPostVO> unlike(@PathVariable Long id) { return R.ok(service.unlike(id)); }
+    @GetMapping("/posts/{id}/comments")
+    public R<List<MapCommentVO>> comments(@PathVariable Long id) { return R.ok(service.comments(id)); }
+    @PostMapping("/posts/{id}/comments")
+    public R<MapCommentVO> comment(@PathVariable Long id, @Valid @RequestBody CommentReq req) { return R.ok(service.comment(id, req)); }
     @GetMapping("/capsules/unlocked")
     public R<List<MapPostVO>> unlocked() { return R.ok(service.unlocked()); }
 }

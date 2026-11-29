@@ -23,7 +23,13 @@ public final class MapDtos {
     public record MapPostVO(String id, String title, String content, String locationName,
             String locationText, BigDecimal lng, BigDecimal lat, List<String> tags,
             List<String> images, String visibilityMode, LocalDateTime capsuleVisibleAt,
-            LocalDateTime expiresAt, LocalDateTime createdAt) { }
+            LocalDateTime expiresAt, LocalDateTime createdAt, String authorNickname,
+            int likeCount, boolean likedByMe, int commentCount, boolean mine) { }
+
+    public record CommentReq(@NotBlank @Size(max = 500) String content, Long replyToId) { }
+
+    public record MapCommentVO(String id, String nickname, String content, String replyToName,
+            boolean mine, LocalDateTime createdAt) { }
 
     public record MapPlaceVO(String id, String name, BigDecimal lng, BigDecimal lat) { }
 
