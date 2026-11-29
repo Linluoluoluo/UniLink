@@ -1021,12 +1021,13 @@ class OnlineMatchingSimulator:
             SimAction(action_type=0, wait_duration_index=index)
             for index in range(len(self.wait_minutes))
         ]
+        singleton_entity_ids = {
+            group.entity_ids[0] for group in self.core.groups.values()
+            if group.status == GroupStatus.ACTIVE and len(group.entity_ids) == 1
+        }
+        pending_responses = {(item.group_id, item.user_id) for item in self.pending_responses}
         for entity_index, entity_id in enumerate(entity_ids):
-            duplicate_singleton = any(
-                group.status == GroupStatus.ACTIVE and group.entity_ids == [entity_id]
-                for group in self.core.groups.values()
-            )
-            if self._is_entity_selectable(entity_id) and not duplicate_singleton:
+            if self._is_entity_selectable(entity_id) and entity_id not in singleton_entity_ids:
                 actions.append(
                     SimAction(
                         action_type=1,
@@ -1059,14 +1060,13 @@ class OnlineMatchingSimulator:
                             entity_id=entity_id,
                         )
                     )
+            member_ids = self.core.group_user_ids(group_id)
+            if len(member_ids) < 2:
+                continue
             for user_index, user_id in enumerate(user_ids):
-                pending = any(
-                    item.group_id == group_id and item.user_id == user_id
-                    for item in self.pending_responses
-                )
                 if (
-                    len(self.core.group_user_ids(group_id)) >= 2
-                    and not pending
+                    user_id in member_ids
+                    and (group_id, user_id) not in pending_responses
                     and self.core.can_show(group_id, user_id)
                     and self._can_expose(group_id, user_id)
                 ):

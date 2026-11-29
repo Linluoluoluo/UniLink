@@ -165,6 +165,8 @@ python train_online.py --domain team --device cuda --rollout-envs 8 --rollout-st
 
 密集场景的新有效展示指一次发给申请者、至少包含一个新可申请岗位的候选组展示。申请、邀请和入队分别奖励 0.10、0.25 和 3.00，首次有效展示成本 0.005，12 小时内只包含未变化且已展示岗位的重复展示成本 0.05。长等待通过奖励处理。可在 `evaluate_online.py` 追加 `--effective-show-budget` 给所有策略施加相同的有效展示上限，同时记录实际用量、每百次有效展示填岗数及共同达到预算的种子。
 
+长跑可追加 `--checkpoint-every 1`，每轮原子替换 `latest-checkpoint.pt`，重启时可从该文件续训并保留最佳模型。续训时可以显式调低 `--learning-rate`，配合 `--target-kl 0.03` 在 minibatch 估计的 PPO KL 超过阈值时提前结束本轮更新。
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：

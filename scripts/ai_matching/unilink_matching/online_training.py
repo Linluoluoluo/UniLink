@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
+from math import isfinite
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -48,6 +49,7 @@ class OnlineTrainerConfig:
     device: str = "cpu"
     rollout_envs: int = 1
     precision: str = "auto"
+    target_kl: float | None = None
 
     def validate(self) -> None:
         if min(self.updates, self.rollout_steps, self.epochs_per_update, self.minibatch_size) < 1:
@@ -71,6 +73,8 @@ class OnlineTrainerConfig:
             raise ValueError("invalid constrained decoding configuration")
         if not 0 < self.gamma <= 1 or not 0 <= self.gae_lambda <= 1:
             raise ValueError("invalid discount configuration")
+        if self.target_kl is not None and (not isfinite(self.target_kl) or self.target_kl <= 0):
+            raise ValueError("target KL must be finite and positive")
 
 
 @dataclass(frozen=True)
@@ -304,6 +308,7 @@ class OnlinePpoTrainer:
         returns = returns.to(self.device)
         indexes = torch.arange(len(transitions))
         batch_metrics: list[Tensor] = []
+        stop_early = False
 
         self.policy.train()
         for _ in range(self.config.epochs_per_update):
@@ -330,14 +335,19 @@ class OnlinePpoTrainer:
                     loss.total
                     + self.config.compatibility_loss_coefficient * compatibility_loss
                 )
-                self.optimizer.zero_grad(set_to_none=True)
-                total_loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.policy.parameters(), self.config.max_gradient_norm)
-                self.optimizer.step()
                 batch_metrics.append(torch.stack((
                     total_loss.detach(), loss.policy.detach(), loss.value.detach(),
                     loss.entropy.detach(), loss.approximate_kl.detach(), compatibility_loss.detach(),
                 )))
+                if self.config.target_kl is not None and loss.approximate_kl.item() > self.config.target_kl:
+                    stop_early = True
+                    break
+                self.optimizer.zero_grad(set_to_none=True)
+                total_loss.backward()
+                torch.nn.utils.clip_grad_norm_(self.policy.parameters(), self.config.max_gradient_norm)
+                self.optimizer.step()
+            if stop_early:
+                break
 
         names = ("loss", "policyLoss", "valueLoss", "entropy", "approximateKl", "compatibilityLoss")
         return dict(zip(names, torch.stack(batch_metrics).mean(0).cpu().tolist()))
@@ -490,11 +500,14 @@ class OnlinePpoTrainer:
             raise ValueError("checkpoint model type does not match the configured policy")
         self.policy.load_state_dict(checkpoint["policyStateDict"])
         self.optimizer.load_state_dict(checkpoint["optimizerStateDict"])
+        for parameter_group in self.optimizer.param_groups:
+            parameter_group["lr"] = self.config.learning_rate
         self.history = list(checkpoint.get("history", []))
         return checkpoint
 
     def save_checkpoint(self, path: Path, run_metadata: dict[str, Any] | None = None) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + ".tmp")
         torch.save(
             {
                 "policyStateDict": self.policy.state_dict(),
@@ -505,6 +518,7 @@ class OnlinePpoTrainer:
                 "modelType": getattr(self.policy, "MODEL_TYPE", "legacy_masked_actor_critic"),
                 "history": self.history,
             },
-            path,
+            temporary,
         )
+        temporary.replace(path)
 

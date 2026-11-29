@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 import torch
 
@@ -142,6 +144,27 @@ class OnlineSimulatorTest(unittest.TestCase):
         self.assertEqual(len(history), 1)
         self.assertTrue(torch.isfinite(torch.tensor(history[0]["loss"])))
         self.assertFalse(torch.allclose(before, after))
+
+    def test_checkpoint_recovers_history_with_new_learning_rate(self) -> None:
+        config = self.simulator_config(episode_steps=8, build_graph_observations=False)
+        original = OnlinePpoTrainer(
+            MaskedHierarchicalActorCritic(context_dim=128, candidate_dim=128, model_dim=64),
+            OnlineMatchingSimulator(config),
+            OnlineTrainerConfig(updates=1, rollout_steps=2, epochs_per_update=1, minibatch_size=2),
+        )
+        history = original.train()
+        resumed = OnlinePpoTrainer(
+            MaskedHierarchicalActorCritic(context_dim=128, candidate_dim=128, model_dim=64),
+            OnlineMatchingSimulator(config),
+            OnlineTrainerConfig(updates=1, initial_update=1, total_schedule_updates=2, learning_rate=1e-4),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "latest.pt"
+            original.save_checkpoint(checkpoint)
+            resumed.load_checkpoint(checkpoint)
+            self.assertEqual([checkpoint], list(checkpoint.parent.iterdir()))
+        self.assertEqual(history, resumed.history)
+        self.assertEqual(1e-4, resumed.optimizer.param_groups[0]["lr"])
 
     def test_graph_online_ppo_updates_hgt_compatibility_and_set_transformer(self) -> None:
         environment = OnlineMatchingSimulator(self.simulator_config(episode_steps=48))

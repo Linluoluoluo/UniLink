@@ -30,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--minibatch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--target-kl", type=float)
     parser.add_argument("--entropy-initial", type=float, default=0.01)
     parser.add_argument("--entropy-final", type=float, default=0.001)
     parser.add_argument("--episode-steps", type=int)
@@ -61,6 +62,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--run-root", type=Path, default=Path("training_runs"))
     parser.add_argument("--log-every", type=int, default=1)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--checkpoint-every", type=int, default=0)
     parser.add_argument("--resume-from", type=Path)
     return parser.parse_args()
 
@@ -71,6 +73,8 @@ def main() -> None:
         raise RuntimeError("CUDA was requested but is not available")
     if args.log_every < 1:
         raise ValueError("log-every must be positive")
+    if args.checkpoint_every < 0:
+        raise ValueError("checkpoint-every cannot be negative")
     if args.dense_training and (args.domain != "team" or args.active_users not in (None, 128)):
         raise ValueError("--dense-training requires the team domain and a 128-user population")
     if args.fast_feedback and not args.dense_training:
@@ -155,6 +159,7 @@ def main() -> None:
             device=args.device,
             rollout_envs=rollout_envs,
             precision=args.precision,
+            target_kl=args.target_kl,
         ),
     )
     resume_metadata = (
@@ -196,6 +201,8 @@ def main() -> None:
         logger.start(run_config, checkpoint_path)
         if args.dense_training:
             logger.write(f"Dense | window=64/48 | fast-feedback={args.fast_feedback} | end-update={end_update}")
+        if args.target_kl is not None or args.checkpoint_every:
+            logger.write(f"Recovery | target-kl={args.target_kl} | checkpoint-every={args.checkpoint_every}")
         started_at = time.perf_counter()
         saved_score = resume_metadata.get("bestHeldoutReward")
         best_score = float(saved_score) if saved_score is not None else -float("inf")
@@ -245,9 +252,22 @@ def main() -> None:
                              f"effective-shows={evaluation['effectiveShows']:.1f} | "
                              f"duplicates={evaluation['duplicateExposures']:.1f}")
 
+        def checkpoint_metadata():
+            return {
+                "trainId": train_id,
+                "logPath": str(logger.log_path.resolve()),
+                "bestCheckpointPath": str(best_checkpoint_path.resolve()) if best_key else None,
+                "bestUpdate": best_update if best_key else None,
+                "bestHeldoutReward": best_score if best_key else None,
+                "bestSelectionKey": best_key,
+            }
+
         def report(record):
             logger.update(record, time.perf_counter() - started_at)
-            consider_checkpoint(int(record["update"]), record.get("heldoutEvaluation"))
+            update = int(record["update"])
+            consider_checkpoint(update, record.get("heldoutEvaluation"))
+            if args.checkpoint_every and update % args.checkpoint_every == 0:
+                trainer.save_checkpoint(logger.run_dir / "latest-checkpoint.pt", checkpoint_metadata())
 
         try:
             if args.demonstration_steps:
@@ -258,19 +278,7 @@ def main() -> None:
                 logger.write(f"Warm start | loss={losses[0]:.4f}->{losses[-1]:.4f}")
                 consider_checkpoint(initial_update, trainer._heldout_evaluation(), source="demonstration")
             history = trainer.train(on_update=report)
-            trainer.save_checkpoint(
-                checkpoint_path,
-                run_metadata={
-                    "trainId": train_id,
-                    "logPath": str(logger.log_path.resolve()),
-                    "bestCheckpointPath": str(best_checkpoint_path.resolve())
-                    if best_key
-                    else None,
-                    "bestUpdate": best_update if best_key else None,
-                    "bestHeldoutReward": best_score if best_key else None,
-                    "bestSelectionKey": best_key,
-                },
-            )
+            trainer.save_checkpoint(checkpoint_path, checkpoint_metadata())
             logger.finish(history, time.perf_counter() - started_at, checkpoint_path)
         except Exception as error:
             logger.write(f"Failed | {type(error).__name__}: {error}")
