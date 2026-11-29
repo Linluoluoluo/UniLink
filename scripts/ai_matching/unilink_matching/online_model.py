@@ -58,18 +58,18 @@ class OnlineGraphInput:
     def to(self, device: torch.device | str) -> "OnlineGraphInput":
         return OnlineGraphInput(
             graph=self.graph.to(device),
-            candidate_entity_types=self.candidate_entity_types.to(device),
-            candidate_entity_indices=self.candidate_entity_indices.to(device),
-            candidate_user_indices=self.candidate_user_indices.to(device),
-            focus_entity_type=self.focus_entity_type.to(device),
-            focus_entity_index=self.focus_entity_index.to(device),
-            group_entity_types=self.group_entity_types.to(device),
-            group_entity_indices=self.group_entity_indices.to(device),
-            group_entity_padding=self.group_entity_padding.to(device),
-            group_scalar_features=self.group_scalar_features.to(device),
-            pair_features=self.pair_features.to(device),
-            pair_targets=self.pair_targets.to(device),
-            policy_scalar_features=self.policy_scalar_features.to(device),
+            candidate_entity_types=self.candidate_entity_types.to(device, non_blocking=True),
+            candidate_entity_indices=self.candidate_entity_indices.to(device, non_blocking=True),
+            candidate_user_indices=self.candidate_user_indices.to(device, non_blocking=True),
+            focus_entity_type=self.focus_entity_type.to(device, non_blocking=True),
+            focus_entity_index=self.focus_entity_index.to(device, non_blocking=True),
+            group_entity_types=self.group_entity_types.to(device, non_blocking=True),
+            group_entity_indices=self.group_entity_indices.to(device, non_blocking=True),
+            group_entity_padding=self.group_entity_padding.to(device, non_blocking=True),
+            group_scalar_features=self.group_scalar_features.to(device, non_blocking=True),
+            pair_features=self.pair_features.to(device, non_blocking=True),
+            pair_targets=self.pair_targets.to(device, non_blocking=True),
+            policy_scalar_features=self.policy_scalar_features.to(device, non_blocking=True),
             position_pairs=self.position_pairs.to(device) if self.position_pairs is not None else None,
         )
 
@@ -84,8 +84,8 @@ class PositionPairs:
 
     def to(self, device: torch.device | str) -> PositionPairs:
         return PositionPairs(
-            self.intent_indices.to(device), self.position_indices.to(device),
-            self.features.to(device), self.targets.to(device), self.keys,
+            self.intent_indices.to(device, non_blocking=True), self.position_indices.to(device, non_blocking=True),
+            self.features.to(device, non_blocking=True), self.targets.to(device, non_blocking=True), self.keys,
         )
 
 
@@ -325,7 +325,7 @@ class OnlineGraphMatchingPolicy(nn.Module):
             batch_size * group_count, group_entity_count
         ).clone()
         empty_groups = group_padding.all(dim=1)
-        group_padding[empty_groups, 0] = False
+        group_padding[:, 0] &= ~empty_groups
         group_candidates = self.group_encoder(
             group_entities.reshape(
                 batch_size * group_count, group_entity_count, self.hidden_dim
@@ -418,12 +418,12 @@ class OnlineGraphMatchingPolicy(nn.Module):
         batched = batch_online_graph_inputs(graph_inputs).to(device)
         return self._forward_batched(
             batched,
-            action_mask=torch.cat([item.action_mask for item in observations]).to(device),
-            wait_mask=torch.cat([item.wait_mask for item in observations]).to(device),
-            operation_mask=torch.cat([item.operation_mask for item in observations]).to(device),
-            group_mask=torch.cat([item.group_mask for item in observations]).to(device),
-            entity_mask=torch.cat([item.entity_mask for item in observations]).to(device),
-            user_mask=torch.cat([item.user_mask for item in observations]).to(device),
+            action_mask=torch.cat([item.action_mask for item in observations]).to(device, non_blocking=True),
+            wait_mask=torch.cat([item.wait_mask for item in observations]).to(device, non_blocking=True),
+            operation_mask=torch.cat([item.operation_mask for item in observations]).to(device, non_blocking=True),
+            group_mask=torch.cat([item.group_mask for item in observations]).to(device, non_blocking=True),
+            entity_mask=torch.cat([item.entity_mask for item in observations]).to(device, non_blocking=True),
+            user_mask=torch.cat([item.user_mask for item in observations]).to(device, non_blocking=True),
         )
 
     def forward(self, observation: Any) -> PolicyOutput:

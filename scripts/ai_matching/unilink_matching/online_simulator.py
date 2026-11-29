@@ -206,7 +206,7 @@ class PolicyObservation:
 class ConcreteActionDistribution:
     """按动作树因子化采样，不构造或归一化扁平的具体动作全集。"""
 
-    def __init__(self, output: PolicyOutput, observation: PolicyObservation) -> None:
+    def __init__(self, output: PolicyOutput, observation: PolicyObservation, *, mask_device=None) -> None:
         if output.action_type_logits.shape[0] != 1:
             raise ValueError("online simulation currently expects batch size 1")
         self.output = output
@@ -214,10 +214,10 @@ class ConcreteActionDistribution:
         self.actions = observation.actions
         if not self.actions:
             raise ValueError("at least one concrete action is required")
-        device = output.action_type_logits.device
-        self.type_mask = torch.zeros_like(output.action_type_logits[0], dtype=torch.bool)
-        self.wait_mask = torch.zeros_like(output.wait_duration_logits[0], dtype=torch.bool)
-        self.create_entity_mask = torch.zeros_like(output.entity_pointer_logits[0], dtype=torch.bool)
+        device = mask_device if mask_device is not None else output.action_type_logits.device
+        self.type_mask = torch.zeros(output.action_type_logits.shape[1], dtype=torch.bool, device=device)
+        self.wait_mask = torch.zeros(output.wait_duration_logits.shape[1], dtype=torch.bool, device=device)
+        self.create_entity_mask = torch.zeros(output.entity_pointer_logits.shape[1], dtype=torch.bool, device=device)
         group_count = output.group_pointer_logits.shape[1]
         entity_count = output.entity_pointer_logits.shape[1]
         user_count = output.user_pointer_logits.shape[1]
@@ -486,6 +486,7 @@ class ConcreteActionDistribution:
         temperature: float = 1.0,
         top_k: int | None = None,
         generator: torch.Generator | None = None,
+        calculate_entropy: bool = True,
     ) -> tuple[int, SimAction, Tensor, Tensor]:
         """从合法动作树采样。
 
@@ -549,7 +550,8 @@ class ConcreteActionDistribution:
         )
         index_value = self._index_by_parameters[parameters]
         action = self.actions[index_value]
-        return index_value, action, self._log_probability(action), self.entropy()
+        entropy = self.entropy() if calculate_entropy else self.output.value.new_zeros(())
+        return index_value, action, self._log_probability(action), entropy
 
     def evaluate(self, action_index: int) -> tuple[Tensor, Tensor]:
         if not 0 <= action_index < len(self.actions):

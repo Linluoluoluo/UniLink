@@ -5,7 +5,9 @@ from dataclasses import replace
 
 import torch
 
+from unilink_matching.batched_actions import evaluate_factorized_batch, slice_actor
 from unilink_matching.online_model import batch_online_graph_inputs
+from unilink_matching.online_simulator import ConcreteActionDistribution
 from unilink_matching.team_domain import (
     TeamGraphMatchingPolicy, TeamSimulatorConfig, position_coverage, same_target, team_catalog,
 )
@@ -100,3 +102,25 @@ class TeamSimulatorTest(unittest.TestCase):
             batched = model.forward_observations([self.observation, self.observation]).position_logits
         self.assertEqual(len(pairs.keys), len(single))
         torch.testing.assert_close(batched, torch.cat((single, single)))
+
+    def test_batched_ppo_log_probability_and_entropy_match_single_paths(self) -> None:
+        env = self.environment
+        group, _ = env.core.create_group(self.observation.entity_ids[0])
+        for entity_id in self.observation.entity_ids:
+            if env._can_add(group.group_id, entity_id):
+                env.core.edit_group(group.group_id, "ADD", entity_id, expected_version=group.version)
+                break
+        obs = env.observe()
+        indices = [next(i for i, action in enumerate(obs.actions) if action.action_type == kind)
+                   for kind in sorted({action.action_type for action in obs.actions})]
+        self.assertIn(2, {obs.actions[i].action_type for i in indices})
+        observations = [obs] * len(indices)
+        model = TeamGraphMatchingPolicy()
+        out = model.forward_observations(observations)
+        logs, entropies = evaluate_factorized_batch(out, observations, indices)
+        reference = [ConcreteActionDistribution(slice_actor(out, i), obs).evaluate(index)
+                     for i, index in enumerate(indices)]
+        torch.testing.assert_close(logs, torch.stack([result[0] for result in reference]))
+        torch.testing.assert_close(entropies, torch.stack([result[1] for result in reference]))
+        (logs + entropies).mean().backward()
+        self.assertTrue(torch.isfinite(model.policy.action_type_head.weight.grad).all())

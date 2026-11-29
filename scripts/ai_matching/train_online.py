@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import time
 from pathlib import Path
 
@@ -22,6 +23,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=20261125)
     parser.add_argument("--updates", type=int, default=8)
     parser.add_argument("--rollout-steps", type=int, default=96)
+    parser.add_argument("--rollout-envs", type=int, help="parallel observation batch; CUDA defaults to up to 8")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--minibatch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -34,6 +36,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--decode-temperature", type=float, default=0.8)
     parser.add_argument("--decode-top-k", type=int, default=2)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--precision", choices=["auto", "fp32", "bf16"], default="auto")
+    parser.add_argument("--cpu-threads", type=int, help="PyTorch CPU threads; CUDA defaults to one")
     parser.add_argument(
         "--model",
         choices=["graph", "legacy"],
@@ -54,6 +58,14 @@ def main() -> None:
         raise RuntimeError("CUDA was requested but is not available")
     if args.log_every < 1:
         raise ValueError("log-every must be positive")
+    cpu_threads = args.cpu_threads if args.cpu_threads is not None else (1 if args.device == "cuda" else None)
+    if cpu_threads is not None:
+        if cpu_threads < 1:
+            raise ValueError("cpu-threads must be positive")
+        torch.set_num_threads(cpu_threads)
+    rollout_envs = args.rollout_envs
+    if rollout_envs is None:
+        rollout_envs = math.gcd(8, args.rollout_steps) if args.device == "cuda" and args.model == "graph" else 1
     torch.manual_seed(args.seed)
     resume_checkpoint = None
     initial_update = 0
@@ -104,6 +116,8 @@ def main() -> None:
             decode_temperature=args.decode_temperature,
             decode_top_k=args.decode_top_k,
             device=args.device,
+            rollout_envs=rollout_envs,
+            precision=args.precision,
         ),
     )
     resume_metadata = (
@@ -124,6 +138,8 @@ def main() -> None:
         run_config = {
             "updates": args.updates,
             "rolloutSteps": args.rollout_steps,
+            "rolloutEnvs": rollout_envs,
+            "precision": "bf16" if trainer.use_bf16 else "fp32",
             "epochs": args.epochs,
             "minibatchSize": args.minibatch_size,
             "learningRate": args.learning_rate,

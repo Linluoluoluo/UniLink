@@ -147,6 +147,18 @@ python benchmark_action_distribution.py --domain team --tiers 32,64,128
 - 候选组可比较多个招募去向，每个去向独立计算岗位覆盖，同一个人至多占一个席位。模拟器按申请、邀请预留、确认、拒绝或到期推进，培养策略关注真实入队和岗位填补。意向组可展示，正式新建队伍暂未接入。日志的 `events(A/I/J)` 分别表示申请、邀请和接受。
 - 压测分别报告已构图时的模型决策延迟和包含观察构建的总延迟。科研竞赛检查点由评估脚本自动识别。现有搭子 ONNX 导出与 Java 接口继续使用搭子专用张量协议。
 
+#### GPU 训练
+
+`--device cuda` 默认在支持的显卡上启用 BF16，并批量处理多个独立仿真环境的图；每轮 rollout 总样本数及每个环境单独计算 GAE 的口径保持一致。默认会在能整除 rollout 样本数的 1、2、4、8 中选择最多的环境数。PPO 概率、熵和损失使用 FP32；日志含采样、更新和留出评估的分段耗时 `R/U/E`。
+
+```bash
+conda activate lerobot
+python train_online.py --domain team --device cuda --rollout-envs 8 --rollout-steps 96 \
+  --minibatch-size 32 --train-id team-cuda
+```
+
+上面的环境名对应本次 ROG 验证机器，可换成已有的 CUDA PyTorch 环境。显存不足时把 `--minibatch-size` 降到 16，再按需降低 `--rollout-envs`。需要 FP32 对照时使用 `--precision fp32`；需要复现单环境采样口径时使用 `--rollout-envs 1`。
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：

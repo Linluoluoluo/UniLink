@@ -92,7 +92,8 @@ class TrainingRunLogger:
             f"updates={config['updates']} rollout={config['rolloutSteps']} epochs={config['epochs']} "
             f"batch={config['minibatchSize']} lr={config['learningRate']:.6f} "
             f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']} "
-            f"model={config.get('model', 'legacy')}"
+            f"model={config.get('model', 'legacy')} "
+            f"envs={config.get('rolloutEnvs', 1)} precision={config.get('precision', 'fp32')}"
         )
         self.write(
             "Schedule | "
@@ -125,6 +126,7 @@ class TrainingRunLogger:
         actions = record.get("actionCounts", {})
         environment = record.get("environment", {})
         evaluation = record.get("heldoutEvaluation", {})
+        timing = record.get("timing")
         evaluation_text = (
             f"{float(evaluation['reward']):>6.2f}/"
             f"{float(evaluation['selectionRate']) * 100:>4.1f}%/"
@@ -151,6 +153,8 @@ class TrainingRunLogger:
             f"{float(record['approximateKl']):>7.4f}  "
             f"{evaluation_text}  "
             f"{format_duration(elapsed_seconds)}"
+            + (f"  R/U/E={timing['rolloutSeconds']:.1f}/{timing['updateSeconds']:.1f}/"
+               f"{timing['heldoutSeconds']:.1f}s" if timing else "")
         )
 
     def best(self, update: int, reward: float, checkpoint_path: Path) -> None:
