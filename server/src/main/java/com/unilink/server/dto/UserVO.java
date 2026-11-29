@@ -30,4 +30,12 @@ public class UserVO {
     private String academy;
 
     private String major;
+
+    private String grade;
+
+    private String avatar;
+
+    private Boolean hasPassword;
+
+    private Boolean profileInitialized;
 }

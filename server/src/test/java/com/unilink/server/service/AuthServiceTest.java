@@ -18,7 +18,9 @@ import com.unilink.server.dto.DemoMailboxVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
+import com.unilink.server.dto.PasswordLoginReq;
 import com.unilink.server.dto.RegisterReq;
+import com.unilink.server.dto.ResetPasswordReq;
 import com.unilink.server.dto.UserVO;
 import com.unilink.server.entity.School;
 import com.unilink.server.entity.User;
@@ -280,6 +282,7 @@ class AuthServiceTest {
 
         ManualVerifyReq req = new ManualVerifyReq();
         req.setPhoto("aGk=");
+        req.setRealName("李四");
         authService.manualVerify(1L, req);
 
         ArgumentCaptor<VerificationRecord> captor = ArgumentCaptor.forClass(VerificationRecord.class);
@@ -288,6 +291,63 @@ class AuthServiceTest {
         assertEquals("manual", captor.getValue().getType());
         assertEquals("aGk=", captor.getValue().getContent());
         assertEquals("pending", user.getAuthStatus());
+        assertEquals("李四", user.getRealName());
+        verify(userMapper).updateById(user);
+    }
+
+    @Test
+    void registerWithoutNicknameGeneratesPlaceholderAndPasswordLoginSucceeds() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(verificationCodeMapper.selectOne(any()))
+                .thenReturn(codeRecord("u@b.com", "register", "654321", 0, future()));
+        final User[] saved = new User[1];
+        when(userMapper.insert(any(User.class))).thenAnswer(invocation -> {
+            User u = invocation.getArgument(0);
+            u.setId(42L);
+            saved[0] = u;
+            return 1;
+        });
+
+        RegisterReq reg = new RegisterReq();
+        reg.setEmail("u@b.com");
+        reg.setCode("654321");
+        reg.setPassword("secret123");
+        authService.register(reg);
+
+        assertNotNull(saved[0]);
+        assertTrue(saved[0].getNickname().startsWith("新同学_"));
+        assertEquals(Boolean.FALSE, saved[0].getProfileInitialized());
+        assertNotNull(saved[0].getPasswordHash());
+
+        when(userMapper.selectOne(any())).thenReturn(saved[0]);
+        PasswordLoginReq loginReq = new PasswordLoginReq();
+        loginReq.setEmail("u@b.com");
+        loginReq.setPassword("secret123");
+        LoginVO loginVO = authService.loginByPassword(loginReq);
+        assertEquals(42L, TokenUtil.parseUserId(loginVO.getToken(), SECRET));
+
+        loginReq.setPassword("wrong999");
+        BizException wrong = assertThrows(BizException.class, () -> authService.loginByPassword(loginReq));
+        assertEquals(AuthErrorCode.PASSWORD_WRONG.getCode(), wrong.getCode());
+    }
+
+    @Test
+    void resetPasswordByCodeUpdatesHashAndLogsIn() {
+        User user = new User();
+        user.setId(77L);
+        user.setEmail("u@b.com");
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(verificationCodeMapper.selectOne(any()))
+                .thenReturn(codeRecord("u@b.com", "login", "888888", 0, future()));
+
+        ResetPasswordReq req = new ResetPasswordReq();
+        req.setEmail("u@b.com");
+        req.setCode("888888");
+        req.setNewPassword("newpass888");
+        LoginVO vo = authService.resetPasswordByCode(req);
+
+        assertEquals(77L, TokenUtil.parseUserId(vo.getToken(), SECRET));
+        assertTrue(com.unilink.server.common.PasswordUtil.matches("newpass888", user.getPasswordHash()));
         verify(userMapper).updateById(user);
     }
 

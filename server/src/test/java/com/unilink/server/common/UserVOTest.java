@@ -15,6 +15,7 @@ class UserVOTest {
         vo.setNickname("小明");
         String json = new ObjectMapper().writeValueAsString(vo);
         assertFalse(json.toLowerCase().contains("realname"));
+        assertFalse(json.toLowerCase().contains("passwordhash"));
         assertFalse(json.contains("张三"));
     }
 }

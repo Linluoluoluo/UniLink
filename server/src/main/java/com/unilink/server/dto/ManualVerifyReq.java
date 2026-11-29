@@ -10,4 +10,7 @@ public class ManualVerifyReq {
     @NotBlank
     @Size(max = 7000000, message = "学生证照片过大")
     private String photo;
+
+    @Size(max = 32)
+    private String realName;
 }

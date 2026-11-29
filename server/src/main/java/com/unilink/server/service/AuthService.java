@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.unilink.server.common.AuthErrorCode;
 import com.unilink.server.common.BizException;
 import com.unilink.server.common.ErrorCode;
+import com.unilink.server.common.PasswordUtil;
 import com.unilink.server.common.TimeZones;
 import com.unilink.server.common.TokenUtil;
 import com.unilink.server.dto.EmailVerifyReq;
@@ -12,7 +13,9 @@ import com.unilink.server.dto.DemoMailboxVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
+import com.unilink.server.dto.PasswordLoginReq;
 import com.unilink.server.dto.RegisterReq;
+import com.unilink.server.dto.ResetPasswordReq;
 import com.unilink.server.dto.UserVO;
 import com.unilink.server.entity.School;
 import com.unilink.server.entity.User;
@@ -109,10 +112,13 @@ public class AuthService {
             default -> throw new BizException(AuthErrorCode.CODE_INVALID);
         }
         VerificationCode latest = latestCode(email, scene);
-        if (latest != null
-                && Duration.between(latest.getCreatedAt(), LocalDateTime.now(TimeZones.SHANGHAI)).toSeconds()
-                        < codeRetrySeconds) {
-            throw new BizException(AuthErrorCode.CODE_TOO_FREQUENT);
+        if (latest != null) {
+            long elapsed = Duration.between(latest.getCreatedAt(), LocalDateTime.now(TimeZones.SHANGHAI)).toSeconds();
+            if (elapsed < codeRetrySeconds) {
+                long waitSec = Math.max(1L, codeRetrySeconds - Math.max(0L, elapsed));
+                throw new BizException(AuthErrorCode.CODE_TOO_FREQUENT.getCode(),
+                        "发送过于频繁，请 " + waitSec + " 秒后重试");
+            }
         }
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         VerificationCode entity = new VerificationCode();
@@ -156,11 +162,25 @@ public class AuthService {
         }
         User user = new User();
         user.setEmail(req.getEmail());
-        user.setNickname(req.getNickname());
-        user.setRealName(req.getRealName());
+        boolean hasCustomNickname = req.getNickname() != null && !req.getNickname().isBlank();
+        if (hasCustomNickname) {
+            user.setNickname(req.getNickname().trim());
+            user.setProfileInitialized(true);
+        } else {
+            String suffix = String.format("%04d", RANDOM.nextInt(10_000));
+            user.setNickname("新同学_" + suffix);
+            user.setProfileInitialized(false);
+        }
+        user.setRealName(req.getRealName() == null ? "" : req.getRealName().trim());
         user.setIdentity("student");
         user.setAuthStatus("none");
         user.setRole("user");
+        if (req.getPassword() != null && !req.getPassword().isBlank()) {
+            if (req.getPassword().length() < 6 || req.getPassword().length() > 64) {
+                throw new BizException(AuthErrorCode.PASSWORD_INVALID);
+            }
+            user.setPasswordHash(PasswordUtil.hash(req.getPassword()));
+        }
         userMapper.insert(user);
         return buildLoginVO(user);
     }
@@ -171,6 +191,31 @@ public class AuthService {
         if (user == null) {
             throw new BizException(AuthErrorCode.EMAIL_UNREGISTERED);
         }
+        return buildLoginVO(user);
+    }
+
+    public LoginVO loginByPassword(PasswordLoginReq req) {
+        User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail()));
+        if (user == null) {
+            throw new BizException(AuthErrorCode.EMAIL_UNREGISTERED);
+        }
+        if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
+            throw new BizException(AuthErrorCode.PASSWORD_NOT_SET);
+        }
+        if (!PasswordUtil.matches(req.getPassword(), user.getPasswordHash())) {
+            throw new BizException(AuthErrorCode.PASSWORD_WRONG);
+        }
+        return buildLoginVO(user);
+    }
+
+    public LoginVO resetPasswordByCode(ResetPasswordReq req) {
+        User user = userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getEmail, req.getEmail()));
+        if (user == null) {
+            throw new BizException(AuthErrorCode.EMAIL_UNREGISTERED);
+        }
+        verifyCode(req.getEmail(), "login", req.getCode());
+        user.setPasswordHash(PasswordUtil.hash(req.getNewPassword()));
+        userMapper.updateById(user);
         return buildLoginVO(user);
     }
 
@@ -205,6 +250,9 @@ public class AuthService {
         User user = requireUser(userId);
         if ("approved".equals(user.getAuthStatus())) {
             throw new BizException(AuthErrorCode.ALREADY_APPROVED);
+        }
+        if (req.getRealName() != null && !req.getRealName().isBlank()) {
+            user.setRealName(req.getRealName().trim());
         }
         VerificationRecord record = new VerificationRecord();
         record.setUserId(userId);

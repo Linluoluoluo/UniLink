@@ -10,6 +10,9 @@ public enum AuthErrorCode implements BizError {
     PHOTO_TOO_LARGE(40107, "学生证照片过大"),
     ALREADY_APPROVED(40106, "已完成身份认证"),
     REVIEWED(40108, "该认证记录已审核"),
+    PASSWORD_NOT_SET(40109, "该账号尚未设置密码，请先使用验证码登录"),
+    PASSWORD_WRONG(40110, "邮箱或密码错误"),
+    PASSWORD_INVALID(40111, "密码长度需为 6 至 64 位"),
     ADMIN_REQUIRED(40301, "需要管理员权限"),
     NOT_APPROVED(40302, "请先完成身份认证"),
     USER_NOT_FOUND(40401, "用户不存在");

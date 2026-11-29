@@ -7,7 +7,9 @@ import com.unilink.server.dto.DemoMailboxCodeVO;
 import com.unilink.server.dto.LoginReq;
 import com.unilink.server.dto.LoginVO;
 import com.unilink.server.dto.ManualVerifyReq;
+import com.unilink.server.dto.PasswordLoginReq;
 import com.unilink.server.dto.RegisterReq;
+import com.unilink.server.dto.ResetPasswordReq;
 import com.unilink.server.dto.SendCodeReq;
 import com.unilink.server.dto.UserVO;
 import com.unilink.server.service.AuthService;
@@ -47,6 +49,16 @@ public class AuthController {
     @PostMapping("/login")
     public R<LoginVO> login(@Valid @RequestBody LoginReq req) {
         return R.ok(authService.login(req));
+    }
+
+    @PostMapping("/login-password")
+    public R<LoginVO> loginByPassword(@Valid @RequestBody PasswordLoginReq req) {
+        return R.ok(authService.loginByPassword(req));
+    }
+
+    @PostMapping("/reset-password")
+    public R<LoginVO> resetPassword(@Valid @RequestBody ResetPasswordReq req) {
+        return R.ok(authService.resetPasswordByCode(req));
     }
 
     @PostMapping("/email-verify")

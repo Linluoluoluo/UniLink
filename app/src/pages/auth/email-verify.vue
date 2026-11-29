@@ -1,117 +1,140 @@
 <template>
-  <view class="page refined-page rf-plum rf-auth">
-    <view class="rf-title-block">
-      <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
-      <text class="rf-title">校园邮箱认证</text>
-    </view>
-    <view class="form ul-panel rf-fields">
-      <view class="rf-field"><text class="rf-label">校园邮箱</text><input v-model="email" class="input" aria-label="校园邮箱" placeholder="校园邮箱（如 student@a.edu.cn）"></view>
-      <text class="rf-label">验证码</text>
-      <view class="code-row">
-        <input v-model="code" class="input code-input" aria-label="验证码" placeholder="验证码">
-        <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
-          {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
-        </button>
+  <view class="novo-shell">
+    <view class="novo-header">
+      <view class="novo-wordmark" @click="goBack">
+        <text class="novo-wordmark-serif">Uni</text>
+        <text class="novo-wordmark-sans">Link</text>
       </view>
-      <text class="hint">仅支持校园邮箱域名白名单内的邮箱，认证通过后绑定本校</text>
-      <button class="primary-btn" :disabled="loading" @click="onVerify">提交认证</button>
+    </view>
+
+    <view class="novo-main">
+      <view class="novo-container">
+        <text class="novo-title novo-title--tight">校园邮箱认证</text>
+        <view class="novo-back-link" @click="goBack">
+          <text>← 返回认证方式选择</text>
+        </view>
+
+        <view class="novo-stack novo-stack--lg">
+          <view class="novo-field">
+            <text class="novo-label">高校教育邮箱</text>
+            <view class="novo-input-wrap">
+              <input
+                v-model="campusEmail"
+                class="novo-input"
+                placeholder="例如：student@hainanu.edu.cn"
+              >
+            </view>
+          </view>
+
+          <view class="novo-field">
+            <text class="novo-label">邮箱验证码</text>
+            <view class="novo-code-row">
+              <view class="novo-input-wrap" style="flex: 1">
+                <input
+                  v-model="code"
+                  class="novo-input"
+                  maxlength="6"
+                  placeholder="6 位数字验证码"
+                  @confirm="onSubmit"
+                >
+              </view>
+              <button
+                type="button"
+                class="novo-code-btn"
+                :disabled="countdown > 0 || sending"
+                @click="onSendCode"
+              >
+                {{ sending ? '发送中…' : countdown > 0 ? `${countdown}s 后重试` : '获取验证码' }}
+              </button>
+            </view>
+          </view>
+
+          <text class="novo-muted-text" style="line-height: 1.55">
+            仅支持高校域名白名单内的教育邮箱（如 `@hainanu.edu.cn`）；若暂无教育邮箱，请返回选择学生证人工核验。
+          </text>
+
+          <button
+            type="button"
+            class="novo-btn-primary"
+            :disabled="submitting || !campusEmail.trim() || code.trim().length !== 6"
+            @click="onSubmit"
+          >
+            {{ submitting ? '核验中…' : '验证并下一步设置昵称' }}
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <view class="novo-footer">
+      <text>© 2026 UniLink.</text>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { sendCode, verifyCampusEmail } from '@/api/auth'
+import { routeAfterAuth, sendCode, verifyCampusEmail } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import { useCodeCountdown } from '@/utils/countdown'
 
-const email = ref('')
+const campusEmail = ref('')
 const code = ref('')
-const loading = ref(false)
+const submitting = ref(false)
 const sending = ref(false)
-const countdown = ref(0)
-let timer: ReturnType<typeof setInterval> | null = null
+
+const { countdown, start, syncFromError } = useCodeCountdown('verify', () => campusEmail.value)
 
 async function onSendCode() {
-  if (!email.value) {
-    uni.showToast({ title: '请输入校园邮箱', icon: 'none' })
+  const target = campusEmail.value.trim()
+  if (!target) {
+    uni.showToast({ title: '请输入高校教育邮箱', icon: 'none' })
     return
   }
   sending.value = true
   try {
-    const result = await sendCode(email.value, 'verify')
-    if (result.devCode) {
-      uni.showToast({ title: `开发模式验证码：${result.devCode}`, icon: 'none', duration: 5000 })
+    const res = await sendCode(target, 'verify')
+    start(60)
+    if (res.devCode) {
+      uni.showToast({ title: `测试验证码：${res.devCode}`, icon: 'none', duration: 5000 })
     } else {
-      uni.showToast({ title: '验证码已发送', icon: 'none' })
+      uni.showToast({ title: '验证码已发送至校园邮箱', icon: 'none' })
     }
-    startCountdown()
-  } catch (e) {
-    console.error(e)
+  } catch (err) {
+    syncFromError(err)
   } finally {
     sending.value = false
   }
 }
 
-function startCountdown() {
-  countdown.value = 60
-  if (timer) {
-    clearInterval(timer)
-  }
-  timer = setInterval(() => {
-    countdown.value -= 1
-    if (countdown.value <= 0 && timer) {
-      clearInterval(timer)
-      timer = null
-    }
-  }, 1000)
-}
-
-async function onVerify() {
-  if (!email.value || !code.value) {
-    uni.showToast({ title: '请输入校园邮箱与验证码', icon: 'none' })
+async function onSubmit() {
+  const target = campusEmail.value.trim()
+  if (!target || code.value.trim().length !== 6) {
+    uni.showToast({ title: '请输入校园邮箱与 6 位验证码', icon: 'none' })
     return
   }
-  loading.value = true
+  submitting.value = true
   try {
-    await verifyCampusEmail(email.value, code.value)
+    await verifyCampusEmail(target, code.value.trim())
     const store = useUserStore()
-    await store.fetchMe()
-    uni.showToast({ title: '认证成功', icon: 'none' })
-    uni.reLaunch({ url: '/pages/index/index' })
-  } catch (e) {
-    console.error(e)
+    const me = await store.fetchMe()
+    uni.showToast({ title: '高校认证通过', icon: 'none' })
+    routeAfterAuth(me)
+  } catch (err) {
+    console.error(err)
   } finally {
-    loading.value = false
+    submitting.value = false
+  }
+}
+
+function goBack() {
+  if (getCurrentPages().length > 1) {
+    uni.navigateBack()
+  } else {
+    uni.reLaunch({ url: '/pages/auth/guide' })
   }
 }
 </script>
 
 <style scoped>
-.form {
-  width: 100%;
-  margin-top: 60rpx;
-}
-
-.code-row {
-  display: flex;
-  align-items: center;
-  margin-top: 24rpx;
-}
-
-.code-input {
-  flex: 1;
-}
-
-.code-row .sub-btn {
-  margin-left: 20rpx;
-}
-
-.hint {
-  display: block;
-  margin-top: 16rpx;
-  font-size: 22rpx;
-  color: #9b6d16;
-}
+@import './novo-auth.css';
 </style>
-
-<style scoped src="../../components/refined-mobile.css"></style>

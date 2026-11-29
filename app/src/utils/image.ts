@@ -13,6 +13,53 @@ export function chooseImageAsBase64(): Promise<string> {
   })
 }
 
+export function chooseAvatarAsBase64(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const path = res.tempFilePaths[0]
+        cropSquareAvatar(path).then(resolve).catch(reject)
+      },
+      fail: reject,
+    })
+  })
+}
+
+function cropSquareAvatar(path: string): Promise<string> {
+  // #ifdef H5
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      const size = 256
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        toBase64(path).then(resolve).catch(reject)
+        return
+      }
+      const side = Math.min(img.width, img.height)
+      const sx = Math.max(0, (img.width - side) / 2)
+      const sy = Math.max(0, (img.height - side) / 2)
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => {
+      toBase64(path).then(resolve).catch(reject)
+    }
+    img.src = path
+  })
+  // #endif
+  // #ifndef H5
+  return toBase64(path)
+  // #endif
+}
+
 function toBase64(path: string): Promise<string> {
   // #ifdef H5
   return new Promise((resolve, reject) => {

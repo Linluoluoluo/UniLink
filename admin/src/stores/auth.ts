@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchMe as fetchMeApi, loginByEmailCode, type AdminUser } from '@/api/auth'
+import {
+  fetchMe as fetchMeApi,
+  loginByEmailCode,
+  loginByPassword,
+  resetPasswordByCode,
+  type AdminUser,
+} from '@/api/auth'
 import { clearToken, getToken, setToken } from '@/utils/request'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -9,6 +15,20 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(email: string, code: string) {
     const result = await loginByEmailCode(email, code)
+    token.value = result.token
+    setToken(result.token)
+    me.value = result.user
+  }
+
+  async function loginPassword(email: string, password: string) {
+    const result = await loginByPassword(email, password)
+    token.value = result.token
+    setToken(result.token)
+    me.value = result.user
+  }
+
+  async function resetPassword(email: string, code: string, newPassword: string) {
+    const result = await resetPasswordByCode(email, code, newPassword)
     token.value = result.token
     setToken(result.token)
     me.value = result.user
@@ -25,5 +45,5 @@ export const useAuthStore = defineStore('auth', () => {
     clearToken()
   }
 
-  return { token, me, login, fetchMe, logout }
+  return { token, me, login, loginPassword, resetPassword, fetchMe, logout }
 })

@@ -32,4 +32,12 @@ public class User extends BaseEntity {
     private String academy;
 
     private String major;
+
+    private String grade;
+
+    private String avatar;
+
+    private String passwordHash;
+
+    private Boolean profileInitialized;
 }

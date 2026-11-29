@@ -17,11 +17,12 @@ public class RegisterReq {
     @Pattern(regexp = "\\d{6}", message = "验证码为 6 位数字")
     private String code;
 
-    @NotBlank
     @Size(max = 32)
     private String nickname;
 
-    @NotBlank
     @Size(max = 32)
     private String realName;
+
+    @Size(max = 64)
+    private String password;
 }

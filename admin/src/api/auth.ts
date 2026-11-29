@@ -13,6 +13,9 @@ export interface AdminUser {
   college: string | null
   academy: string | null
   major: string | null
+  grade?: string | null
+  avatar?: string | null
+  hasPassword?: boolean
 }
 
 export interface LoginResult {
@@ -34,6 +37,26 @@ export function sendLoginCode(email: string): Promise<SendCodeResult> {
 
 export function loginByEmailCode(email: string, code: string): Promise<LoginResult> {
   return request<LoginResult>({ url: '/auth/login', method: 'POST', data: { email, code } })
+}
+
+export function loginByPassword(email: string, password: string): Promise<LoginResult> {
+  return request<LoginResult>({
+    url: '/auth/login-password',
+    method: 'POST',
+    data: { email, password },
+  })
+}
+
+export function resetPasswordByCode(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<LoginResult> {
+  return request<LoginResult>({
+    url: '/auth/reset-password',
+    method: 'POST',
+    data: { email, code, newPassword },
+  })
 }
 
 export function fetchMe(): Promise<AdminUser> {
