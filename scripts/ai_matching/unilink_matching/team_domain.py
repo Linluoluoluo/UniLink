@@ -50,12 +50,19 @@ class TeamSimulatorConfig(OnlineSimulatorConfig):
     arrival_rate_per_hour_max: float = 0.55
     repeat_show_cooldown_steps: int = 24
     dual_entry_probability: float = 0.28
+    dense_training: bool = False
 
     def with_active_users(self, count: int) -> TeamSimulatorConfig:
         """Use a full opening population while keeping the policy's per-step shortlist."""
         if count < 1:
             raise ValueError("active users must be positive")
         return replace(self, initial_users_min=count, initial_users_max=count, maximum_active_users=count)
+
+    def with_dense_training(self) -> TeamSimulatorConfig:
+        return replace(
+            self.with_active_users(128), dense_training=True,
+            maximum_entity_candidates=64, maximum_user_candidates=48,
+        )
 
 
 @dataclass(frozen=True)

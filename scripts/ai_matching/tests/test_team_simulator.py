@@ -44,6 +44,44 @@ class TeamSimulatorTest(unittest.TestCase):
         environment._arrive_user()
         self.assertEqual(128, len(environment.users))
 
+    def test_dense_training_widens_windows_and_only_penalizes_long_wait(self) -> None:
+        env = TeamMatchingSimulator(TeamSimulatorConfig().with_dense_training())
+        env.fast_feedback = True
+        obs = env.reset(seed=19)
+        self.assertEqual((128, 64, 48), (env.active_user_count, len(obs.entity_ids), len(obs.user_ids)))
+        self.assertTrue(obs.wait_mask.all())
+        self.assertTrue(env.fork(env.config).fast_feedback)
+        self.assertFalse(env.fork(env.config, for_evaluation=True).fast_feedback)
+        action = next(action for action in obs.actions if action.wait_duration_index == 2)
+        _, _, _, info = env.step(action)
+        self.assertLess(info["actionableLongWaitPenalty"], 0)
+
+    def test_dense_exposure_snapshot_survives_later_edits_and_deduplicates(self) -> None:
+        env = TeamMatchingSimulator(TeamSimulatorConfig().with_dense_training())
+        env.reset(seed=19)
+        intent, post = next(
+            (intent, post) for intent in env.entities.values() if intent.entity_type == "INTENT"
+            for post in env.entities.values() if post.entity_type == "POST"
+            if env._candidate_positions(intent, post)
+        )
+        group, _ = env.core.create_group(intent.entity_id)
+        env.core.edit_group(group.group_id, "ADD", post.entity_id, expected_version=group.version)
+        user = env.users[intent.owner_user_id]
+        response, adjustment = env._on_show(group.group_id, user)
+        self.assertAlmostEqual(-0.005, env.core.SHOW_COST + adjustment)
+        self.assertEqual(1, env.metrics.values["effectiveShows"])
+        env.effective_show_budget = 1
+        self.assertTrue(env.effective_show_limit_reached())
+        self.assertFalse(env._can_expose(group.group_id, user.user_id))
+        duplicate, adjustment = env._on_show(group.group_id, user)
+        self.assertIsNone(duplicate)
+        self.assertAlmostEqual(-0.05, env.core.SHOW_COST + adjustment)
+        env.core.edit_group(group.group_id, "REMOVE", post.entity_id, expected_version=group.version)
+        outcomes = iter((1.0, 0.0))
+        env.response_rng.random = lambda: next(outcomes, 0.0)
+        self.assertAlmostEqual(0.10, env._process_response(response))
+        self.assertIn((user.user_id, post.entity_id), env.applications)
+
     def test_each_student_counts_once_in_a_destination(self) -> None:
         self.assertEqual(1, position_coverage({"alice": ("a", "b")}, {"a": 1, "b": 1}))
         self.assertEqual(2, position_coverage(

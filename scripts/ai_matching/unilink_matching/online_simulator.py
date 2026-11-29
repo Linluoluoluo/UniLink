@@ -102,6 +102,7 @@ class PendingResponse:
     due_step: int
     group_id: str
     user_id: str
+    positions: tuple[tuple[str, str, str], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -623,6 +624,9 @@ class OnlineMatchingSimulator:
         self.metrics: CounterLike = CounterLike()
         self.last_observation: PolicyObservation | None = None
 
+    def fork(self, config: OnlineSimulatorConfig, *, for_evaluation: bool = False):
+        return type(self)(config, self.schema)
+
     def reset(self, seed: int | None = None) -> PolicyObservation:
         self.episode_index += 1
         episode_seed = seed if seed is not None else self.config.seed + self.episode_index * 1009
@@ -1080,6 +1084,9 @@ class OnlineMatchingSimulator:
     def _can_expose(self, group_id: str, user_id: str) -> bool:
         return True
 
+    def _on_show(self, group_id: str, user: SimulatedUser) -> tuple[PendingResponse | None, float]:
+        return PendingResponse(self.current_step + user.response_delay_steps, group_id, user.user_id), 0.0
+
     def _extend_graph(self, node_features, relation_edges, user_indexes, entity_indexes, activity_indexes):
         return None
 
@@ -1521,9 +1528,8 @@ class OnlineMatchingSimulator:
             raise ValueError(f"action is not legal in the current state: {action.as_dict()}")
 
         potential_before = self._candidate_group_potential()
-        actionable_demand_before = (
-            potential_before.viable_group_count == 0 and self._has_actionable_demand()
-        )
+        legacy_shaping = "potentialDiscount" not in self.schema["ppo"]
+        actionable_demand_before = legacy_shaping and self._has_wait_opportunity(potential_before)
         reward = 0.0
         actionable_long_wait_penalty = 0.0
         operation_minutes = self._episode_minutes(self.config.base_step_minutes)
@@ -1534,6 +1540,8 @@ class OnlineMatchingSimulator:
             long_wait_minutes = int(
                 self.schema["ppo"]["softConstraintThresholds"]["longWaitMinutes"]
             )
+            if not legacy_shaping and operation_minutes >= long_wait_minutes:
+                actionable_demand_before = self._has_wait_opportunity(potential_before)
             if actionable_demand_before and operation_minutes >= long_wait_minutes:
                 actionable_long_wait_penalty = (
                     self.schema["ppo"]["reward"]["actionableLongWaitPenaltyPer30Minutes"]
@@ -1571,23 +1579,24 @@ class OnlineMatchingSimulator:
             reward += cost
             user = self.users[action.user_id]
             user.exposure_count += 1
-            self.pending_responses.append(
-                PendingResponse(
-                    due_step=self.current_step + user.response_delay_steps,
-                    group_id=action.group_id,
-                    user_id=action.user_id,
-                )
-            )
+            response, extra_reward = self._on_show(action.group_id, user)
+            if response is not None:
+                self.pending_responses.append(response)
+            reward += extra_reward
             self.metrics.increment("showActions")
         else:
             raise ValueError(f"unknown action type: {action.action_type}")
 
         potential_after_action = self._candidate_group_potential()
-        candidate_group_reward = potential_after_action.total - potential_before.total
-        reward += candidate_group_reward
         reward += self._advance_minutes(operation_minutes)
         current_potential = self._candidate_group_potential()
         done = self.current_step >= self.config.episode_steps
+        discount = self.schema["ppo"].get("potentialDiscount")
+        target = potential_after_action.total if discount is None else (
+            0.0 if done else discount * current_potential.total
+        )
+        candidate_group_reward = target - potential_before.total
+        reward += candidate_group_reward
         observation = self.observe()
         info = {
             "currentStep": self.current_step,
@@ -1608,6 +1617,9 @@ class OnlineMatchingSimulator:
 
     def _episode_minutes(self, operation_minutes: int) -> int:
         return operation_minutes
+
+    def _has_wait_opportunity(self, potential: CandidateGroupPotential) -> bool:
+        return potential.viable_group_count == 0 and self._has_actionable_demand()
 
 
 class CounterLike:

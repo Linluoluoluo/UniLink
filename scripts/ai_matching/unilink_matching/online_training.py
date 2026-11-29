@@ -18,6 +18,7 @@ from .online_simulator import (
     ConcreteActionDistribution,
     OnlineMatchingSimulator,
     PolicyObservation,
+    SimAction,
     policy_forward,
 )
 from .training import clipped_ppo_loss, generalized_advantage_estimate
@@ -118,8 +119,7 @@ class OnlinePpoTrainer:
             self.policy.parameters(), lr=config.learning_rate, **optimizer_options
         )
         self.environments = [environment] + [
-            type(environment)(replace(environment.config, seed=environment.config.seed + index * 1000003),
-                              environment.schema)
+            environment.fork(replace(environment.config, seed=environment.config.seed + index * 1000003))
             for index in range(1, config.rollout_envs)
         ]
         self.observations = [item.reset() for item in self.environments]
@@ -250,6 +250,46 @@ class OnlinePpoTrainer:
             compatibility_loss,
         )
 
+    def warm_start_from_demonstrations(
+        self,
+        select_action: Callable[[OnlineMatchingSimulator, PolicyObservation], SimAction],
+        steps: int,
+        epochs: int,
+    ) -> list[float]:
+        environments = [
+            item.fork(replace(item.config, seed=item.config.seed + 780001), for_evaluation=True)
+            for item in self.environments
+        ]
+        observations = [item.reset() for item in environments]
+        transitions: list[RolloutTransition] = []
+        unused = torch.zeros(())
+        for step in range(steps):
+            index = step % len(environments)
+            env, obs = environments[index], observations[index]
+            action = select_action(env, obs)
+            next_obs, reward, done, _ = env.step(action)
+            transitions.append(RolloutTransition(obs, obs.actions.index(action), unused, unused, reward, done))
+            observations[index] = env.reset() if done else next_obs
+
+        self.policy.train()
+        losses = []
+        self.optimizer.state.clear()
+        for _ in range(epochs):
+            permutation = torch.randperm(len(transitions)).tolist()
+            batch_losses = []
+            for start in range(0, len(permutation), self.config.minibatch_size):
+                batch = [transitions[index] for index in permutation[start:start + self.config.minibatch_size]]
+                log_probability, _, _, compatibility = self._evaluate_batch(batch)
+                loss = -log_probability.mean() + self.config.compatibility_loss_coefficient * compatibility
+                self.optimizer.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(self.policy.parameters(), self.config.max_gradient_norm)
+                self.optimizer.step()
+                batch_losses.append(loss.detach())
+            losses.append(torch.stack(batch_losses).mean().item())
+        self.optimizer.state.clear()
+        return losses
+
     def _update_policy(
         self,
         transitions: list[RolloutTransition],
@@ -308,6 +348,9 @@ class OnlinePpoTrainer:
         episode_rewards: list[float] = []
         selection_rates: list[float] = []
         formal_groups: list[int] = []
+        filled_positions: list[int] = []
+        effective_shows: list[int] = []
+        duplicate_shows: list[int] = []
         viable_group_means: list[float] = []
         diversity_means: list[float] = []
         action_counts = {name: 0 for name in MaskedHierarchicalActorCritic.ACTION_TYPES}
@@ -322,7 +365,7 @@ class OnlinePpoTrainer:
                     self.environment.config, seed=seed,
                     build_graph_observations=hasattr(self.policy, "forward_observation"),
                 )
-                environment = type(self.environment)(simulator_config, self.environment.schema)
+                environment = self.environment.fork(simulator_config, for_evaluation=True)
                 active.append(HeldoutEpisode(environment, environment.reset(seed=seed),
                                              torch.Generator().manual_seed(seed + 99173)))
             while active:
@@ -353,6 +396,9 @@ class OnlinePpoTrainer:
                     episode_rewards.append(item.total_reward)
                     selection_rates.append(int(metrics.get("formalSelections", 0)) / arrivals)
                     formal_groups.append(int(metrics.get("formalGroups", 0)))
+                    filled_positions.append(int(metrics.get("filledPositions", 0)))
+                    effective_shows.append(int(metrics.get("effectiveShows", 0)))
+                    duplicate_shows.append(int(metrics.get("duplicateExposures", 0)))
                     viable_group_means.append(item.viable_total / item.decisions)
                     diversity_means.append(item.diversity_total / item.decisions)
                     long_waits += int(metrics.get("actionableLongWaits", 0))
@@ -371,6 +417,9 @@ class OnlinePpoTrainer:
             "reward": average(episode_rewards),
             "selectionRate": average(selection_rates),
             "formalGroups": average(formal_groups),
+            "filledPositions": average(filled_positions),
+            "effectiveShows": average(effective_shows),
+            "duplicateExposures": average(duplicate_shows),
             "meanViableGroups": average(viable_group_means),
             "meanCandidateGroupDiversity": average(diversity_means),
             "waitShare": action_counts["WAIT"] / max(1, total_actions),

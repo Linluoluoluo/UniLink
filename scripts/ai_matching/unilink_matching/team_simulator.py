@@ -51,6 +51,15 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
                 applicationSubmitted=0.06, invitationIssued=0.12, seatFilled=0.35,
                 duplicateExposurePenalty=-0.12,
             )
+            if config.dense_training:
+                schema["ppo"]["potentialDiscount"] = 0.99
+                schema["ppo"]["reward"].update(
+                    firstFormalSelection=0.0, applicationSubmitted=0.10, invitationIssued=0.25,
+                    seatFilled=3.0, formalGroupEstablished=0.0, duplicateExposurePenalty=-0.05,
+                    actionableLongWaitPenaltyPer30Minutes=-0.05,
+                    candidateGroupQuantityPotential=0.05, candidateGroupCoveragePotential=0.10,
+                    candidateGroupDiversityPotential=0.05,
+                )
         if any(minutes % config.base_step_minutes for minutes in schema["ppo"]["waitMinutes"]):
             raise ValueError("the team clock must divide all three wait durations")
         super().__init__(config, schema)
@@ -58,6 +67,13 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         self.applications: dict[tuple[str, str], Application] = {}
         self.memberships: dict[str, set[tuple[str, int | None]]] = {}
         self.exposures: dict[tuple[str, frozenset[str]], int] = {}
+        self.fast_feedback = False
+        self.effective_show_budget: int | None = None
+
+    def fork(self, config, *, for_evaluation=False):
+        environment = super().fork(config, for_evaluation=for_evaluation)
+        environment.fast_feedback = self.fast_feedback and not for_evaluation
+        return environment
 
     def reset(self, seed: int | None = None):
         self.applications.clear()
@@ -66,6 +82,12 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         self.closed_applications: set[tuple[str, str]] = set()
         self.first_joined_users: set[str] = set()
         self.coverage_cache: dict[tuple[str, ...], tuple[int, int, int]] = {}
+        self.position_cache: dict[tuple[str, str], tuple[Position, ...]] = {}
+        self.score_cache: dict[tuple[str, str], float] = {}
+        self.position_exposures: dict[tuple[str, str, int], int] = {}
+        self.population_ticks = 0
+        self.population_sum = 0
+        self.dense_ticks = 0
         episode_seed = seed if seed is not None else self.config.seed + (self.episode_index + 1) * 1009
         selector = random.Random(episode_seed ^ 0x44A153)
         self.response_rng = random.Random(episode_seed ^ 0x32372B)
@@ -75,6 +97,23 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
 
     def _ticks(self, hours: float) -> int:
         return max(1, math.ceil(hours * 60 / self.config.base_step_minutes))
+
+    def _arrival_multiplier(self) -> float:
+        typical = super()._arrival_multiplier()
+        if self.config.dense_training and self.active_user_count < 112:
+            replenishment_per_hour = min(4.0, 2.0 + (112 - self.active_user_count) / 8)
+            return max(typical, replenishment_per_hour / self.arrival_rate_per_hour)
+        return typical
+
+    def _focus_entity(self):
+        if not self.config.dense_training:
+            return super()._focus_entity()
+        by_owner = {}
+        for entity_id, entity in self.entities.items():
+            if self._is_entity_selectable(entity_id):
+                by_owner.setdefault(entity.owner_user_id, entity)
+        eligible = list(by_owner.values())
+        return eligible[self.current_step % len(eligible)] if eligible else None
 
     def _arrive_user(self) -> None:
         if self.active_user_count >= self.config.maximum_active_users:
@@ -87,7 +126,7 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
             patience_steps=self._ticks(self.rng.uniform(48, 192)),
             base_acceptance_probability=self.rng.betavariate(5, 2),
             ignore_probability=self.rng.betavariate(1.5, 9),
-            response_delay_steps=self._ticks(self.rng.uniform(1, 12)),
+            response_delay_steps=self._ticks(self.rng.uniform(*(0.5, 3) if self.fast_feedback else (1, 12))),
             exit_probability_per_hour=self.rng.betavariate(1.2, 48) / 24,
             merge_acceptance_probability=0,
         )
@@ -169,6 +208,14 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
             return []
         return [p for p in post.positions if position_eligible(intent, p, self.current_step)]
 
+    def _candidate_positions(self, intent: TeamEntity, post: TeamEntity) -> tuple[Position, ...]:
+        if not self.config.dense_training:
+            return tuple(self._eligible_positions(intent, post))
+        key = (intent.entity_id, post.entity_id)
+        if key not in self.position_cache:
+            self.position_cache[key] = tuple(self._eligible_positions(intent, post))
+        return self.position_cache[key]
+
     def _can_add(self, group_id: str, entity_id: str) -> bool:
         if not super()._can_add(group_id, entity_id):
             return False
@@ -193,7 +240,7 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         for post in (item for item in entities if item.entity_type == "POST"):
             capacities = {p.id:p.available for p in post.positions if p.available > 0 and p.deadline_step > self.current_step}
             options = {
-                intent.owner_user_id: tuple(p.id for p in self._eligible_positions(intent, post)
+                intent.owner_user_id: tuple(p.id for p in self._candidate_positions(intent, post)
                     if position_score(position_features(intent, p)) >= 0.48)
                 for intent in intents
             }
@@ -216,12 +263,33 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         return any(self._entity_compatibility(a,b) >= 0.5 and self._viable_group(frozenset((a.entity_id,b.entity_id)))
                    for a,b in combinations(active,2))
 
+    def _has_wait_opportunity(self, potential) -> bool:
+        if not self.config.dense_training:
+            return super()._has_wait_opportunity(potential)
+        observation = self.last_observation
+        if self.effective_show_limit_reached():
+            return False
+        if any(action.action_type == 3 and self._new_opportunities(action.group_id, action.user_id)
+               for action in observation.actions):
+            return True
+        if potential.viable_group_count:
+            return False
+        candidates = [self.entities[entity_id] for entity_id in observation.entity_ids if entity_id is not None]
+        posts = [entity for entity in candidates if entity.entity_type == "POST"]
+        return any(
+            (intent.owner_user_id, post.entity_id) not in self.applications
+            and (intent.owner_user_id, post.entity_id) not in self.closed_applications
+            and self._entity_compatibility(intent, post) >= 0.50
+            for intent in candidates if intent.entity_type == "INTENT"
+            for post in posts
+        )
+
     def _pair_features(self, left: TeamEntity, right: TeamEntity) -> list[float]:
         target = subject_similarity(left, right)
         options = []
         if left.entity_type != right.entity_type:
             intent, post = (left,right) if left.entity_type == "INTENT" else (right,left)
-            options = [position_features(intent,p) for p in self._eligible_positions(intent,post)]
+            options = [position_features(intent,p) for p in self._candidate_positions(intent,post)]
         if options:
             direct, related, bonus, role, willing, hours, period, _ = max(options, key=position_score)
             return [target, direct + 0.40 * related, max(role, 0.6*willing), hours, period, bonus]
@@ -234,6 +302,14 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         return [target, 0, 0, 0, 0, 0]
 
     def _entity_compatibility(self, left: TeamEntity, right: TeamEntity) -> float:
+        if not self.config.dense_training:
+            return self._uncached_compatibility(left, right)
+        key = tuple(sorted((left.entity_id, right.entity_id)))
+        if key not in self.score_cache:
+            self.score_cache[key] = self._uncached_compatibility(left, right)
+        return self.score_cache[key]
+
+    def _uncached_compatibility(self, left: TeamEntity, right: TeamEntity) -> float:
         if (left.owner_user_id == right.owner_user_id or not same_target(left,right)
                 or tuple(sorted((left.owner_user_id,right.owner_user_id))) in self.blocked_pairs):
             return 0.0
@@ -242,12 +318,18 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
         if left.entity_type != right.entity_type:
             intent, post = (left,right) if left.entity_type == "INTENT" else (right,left)
             return max((0.18 * subject_similarity(intent,post) + 0.82 * position_score(position_features(intent,p))
-                        for p in self._eligible_positions(intent,post)), default=0.0)
+                        for p in self._candidate_positions(intent,post)), default=0.0)
         if "existing" in (left.participation,right.participation):
             return 0.0
         return sum(a*b for a,b in zip(self._pair_features(left,right), (0.36,0.24,0.18,0.1,0.08,0.04)))
 
+    def effective_show_limit_reached(self) -> bool:
+        return (self.effective_show_budget is not None
+                and self.metrics.values.get("effectiveShows", 0) >= self.effective_show_budget)
+
     def _can_expose(self, group_id: str, user_id: str) -> bool:
+        if self.effective_show_limit_reached():
+            return False
         signature = frozenset(self.core.groups[group_id].entity_ids)
         members = [self.entities[entity_id] for entity_id in sorted(signature)]
         intents = [item for item in members if item.entity_type == "INTENT"]
@@ -257,7 +339,7 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
                 user_id in (intent.owner_user_id,post.owner_user_id)
                 and self._is_entity_selectable(intent.entity_id)
                 and self._is_entity_selectable(post.entity_id)
-                and self._eligible_positions(intent,post)
+                and self._candidate_positions(intent,post)
                 for intent in intents for post in posts
             )
         else:
@@ -267,6 +349,45 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
             return False
         last_seen = self.exposures.get((user_id, signature))
         return last_seen is None or self.current_step - last_seen >= self.config.repeat_show_cooldown_steps
+
+    def _exposure_positions(self, group_id: str, user_id: str):
+        group = self.core.groups[group_id]
+        intents = [self.entities[key] for key in group.entity_ids
+                   if self.entities[key].owner_user_id == user_id and self.entities[key].entity_type == "INTENT"
+                   and self._is_entity_selectable(key)]
+        posts = [self.entities[key] for key in self.core.group_post_ids(group_id)
+                 if (user_id,key) not in self.applications and (user_id,key) not in self.closed_applications]
+        return [(intent,post,p) for intent in intents for post in posts
+                for p in self._candidate_positions(intent,post)]
+
+    def _new_opportunities(self, group_id: str, user_id: str):
+        fresh = []
+        for intent, post, position in self._exposure_positions(group_id, user_id):
+            key = (user_id, position.id, position.available)
+            seen = self.position_exposures.get(key)
+            if seen is None or self.current_step - seen >= self.config.repeat_show_cooldown_steps:
+                fresh.append((intent, post, position))
+        return fresh
+
+    def _on_show(self, group_id, user):
+        if not self.config.dense_training:
+            return super()._on_show(group_id,user)
+        signature = frozenset(self.core.groups[group_id].entity_ids)
+        self.exposures[user.user_id, signature] = self.current_step
+        fresh = self._new_opportunities(group_id, user.user_id)
+        if not fresh:
+            if self._exposure_positions(group_id, user.user_id):
+                self.metrics.increment("duplicateExposures")
+                return None, self.schema["ppo"]["reward"]["duplicateExposurePenalty"] - self.core.SHOW_COST
+            self.metrics.increment("nonApplicantShows")
+            return None, 0.0
+        for _, _, p in fresh:
+            self.position_exposures[user.user_id, p.id, p.available] = self.current_step
+        self.metrics.increment("effectiveShows")
+        return PendingResponse(
+            self.current_step + user.response_delay_steps, group_id, user.user_id,
+            tuple((intent.entity_id, post.entity_id, p.id) for intent,post,p in fresh),
+        ), -0.005 - self.core.SHOW_COST
 
     def _entity_embedding(self, entity: TeamEntity):
         vector = torch.zeros(self.config.embedding_dim)
@@ -380,7 +501,7 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
             for post, position_indices in posts:
                 if not self._is_entity_selectable(post.entity_id):
                     continue
-                for position in self._eligible_positions(intent,post):
+                for position in self._candidate_positions(intent,post):
                     pair = position_features(intent,position)
                     intent_indices.append(intent_index)
                     pos_indices.append(position_indices[position.id])
@@ -415,7 +536,8 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
     def step(self, action):
         if action.action_type in (1,2):
             self.coverage_cache.clear()
-        if action.action_type == 3 and self.last_observation is not None and action in self.last_observation.actions:
+        if (not self.config.dense_training and action.action_type == 3
+                and self.last_observation is not None and action in self.last_observation.actions):
             signature = frozenset(self.core.groups[action.group_id].entity_ids)
             duplicate = any(
                 user == action.user_id and past != signature
@@ -436,30 +558,35 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
     def _process_response(self, response: PendingResponse) -> float:
         group = self.core.groups.get(response.group_id)
         user = self.users[response.user_id]
-        if group is None or group.status != GroupStatus.ACTIVE or not user.active:
+        if not user.active or (response.positions is None and (group is None or group.status != GroupStatus.ACTIVE)):
             self.metrics.increment("invalidatedResponses")
             return self.schema["ppo"]["reward"]["candidateInvalidationPenalty"]
         if self.response_rng.random() < user.ignore_probability:
             return 0.0
-        options = []
-        for member in group.entity_ids:
-            intent = self.entities[member]
-            if intent.owner_user_id != user.user_id or intent.entity_type != "INTENT":
-                continue
-            for post_id in self.core.group_post_ids(group.group_id):
-                post = self.entities[post_id]
-                key = (user.user_id, post_id)
-                if key not in self.applications and key not in self.closed_applications:
-                    options.extend((position_score(position_features(intent,p)), intent, post, p)
-                                   for p in self._eligible_positions(intent,post))
+        if response.positions is None:
+            eligible = self._exposure_positions(response.group_id, user.user_id)
+        else:
+            eligible = []
+            for intent_id, post_id, position_id in response.positions:
+                key = (user.user_id,post_id)
+                if key in self.applications or key in self.closed_applications:
+                    continue
+                intent, post = self.entities[intent_id], self.entities[post_id]
+                eligible.extend((intent,post,p) for p in self._eligible_positions(intent,post)
+                                if p.id == position_id)
+            if not eligible:
+                self.metrics.increment("invalidatedResponses")
+                return self.schema["ppo"]["reward"]["candidateInvalidationPenalty"]
+        options = [(position_score(position_features(intent,p)),intent,post,p) for intent,post,p in eligible]
         if not options:
             return 0.0  # Intent-only groups are suggestions, pending the formal new-team decision.
         score,intent,post,position = max(options,key=lambda option:option[0])
         if self.response_rng.random() >= user.base_acceptance_probability * (0.25 + 0.75*score):
             return 0.0
         key = (user.user_id, post.entity_id)
+        review_hours = self.response_rng.uniform(*(1, 6) if self.fast_feedback else (2, 20))
         self.applications[key] = Application(
-            intent.entity_id,post.entity_id,position,self.current_step+self._ticks(self.response_rng.uniform(2,20))
+            intent.entity_id,post.entity_id,position,self.current_step+self._ticks(review_hours)
         )
         self.metrics.increment("applications")
         return self.schema["ppo"]["reward"]["applicationSubmitted"]
@@ -473,6 +600,8 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
 
     def _expire_and_depart(self) -> float:
         self.coverage_cache.clear()
+        self.position_cache.clear()
+        self.score_cache.clear()
         active_members = {key for key in self.first_joined_users if self.users[key].active}
         reward = super()._expire_and_depart()
         self.metrics.increment("postSelectionExits", sum(not self.users[key].active for key in active_members))
@@ -500,7 +629,8 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
                 else:
                     position.reserved += 1
                     app.invite_expires_step = self.current_step + self._ticks(48)
-                    app.due_step = self.current_step + self._ticks(self.response_rng.uniform(2,60))
+                    confirm_hours = self.response_rng.uniform(*(2, 12) if self.fast_feedback else (2, 60))
+                    app.due_step = self.current_step + self._ticks(confirm_hours)
                     self.metrics.increment("invitations")
                     reward += rewards["invitationIssued"]
             elif self.response_rng.random() >= self.users[user_id].base_acceptance_probability:
@@ -527,4 +657,8 @@ class TeamMatchingSimulator(OnlineMatchingSimulator):
             if not self.entities[app.intent_id].active:
                 self._close(key,"closedApplications")
         self.core.cleanup_invalid_entities()
+        count = self.active_user_count
+        self.population_ticks += 1
+        self.population_sum += count
+        self.dense_ticks += count >= 112
         return reward
