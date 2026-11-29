@@ -33,12 +33,12 @@
       </view>
 
       <view v-if="student" class="ul-panel capability-card">
-        <view class="section-head"><view><text class="ul-section-title">技能与组队偏好</text></view><button class="text-action" @click="open('/pages/team/profile')">编辑技能卡</button></view>
+        <view class="section-head"><view><text class="ul-section-title">技能与组队偏好</text></view><button class="text-action" @click="open('/pages/team/profile')">{{ teamProfile ? '编辑技能卡' : '完善技能卡' }}</button></view>
         <template v-if="teamProfile">
           <view v-if="teamProfile.skillTags.length" class="skill-list"><text v-for="skill in teamProfile.skillTags.slice(0, 8)" :key="skill">{{ skill }}</text></view>
           <view class="capability-meta"><text>每周可投入 <strong>{{ teamProfile.weeklyHours || '待补充' }}{{ teamProfile.weeklyHours ? 'h' : '' }}</strong></text><text>目标赛事 <strong>{{ teamProfile.targetEvent || '待补充' }}</strong></text></view>
         </template>
-        <view v-else class="capability-empty"><text>完善技能与目标赛事，系统才能推荐真正缺你的队伍。</text><button class="ul-primary" @click="open('/pages/team/profile')">完善技能卡</button></view>
+        <text v-else class="ul-muted">待添加技能和目标赛事</text>
       </view>
 
       <view class="profile-section-title"><view><text class="ul-section-title">账号与安全</text></view></view>
@@ -52,7 +52,7 @@
 
     <view v-if="previewVisible && me" class="preview-mask" @click="previewVisible = false">
       <view class="public-card" @click.stop>
-        <button class="preview-close" @click="previewVisible = false">×</button>
+        <button class="preview-close" aria-label="关闭名片预览" @click="previewVisible = false">×</button>
         <view class="public-avatar">{{ nameInitial(me.nickname) }}</view>
         <text class="public-name">{{ me.nickname }}</text>
         <text class="public-school">{{ me.schoolName }} · {{ me.identity === 'alumni' ? '校友' : '在校生' }} · 已认证</text>

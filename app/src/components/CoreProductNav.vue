@@ -9,10 +9,11 @@
         :aria-current="item.key === active ? 'page' : undefined"
         @click="open(item)"
       >
-        <RecruitmentIcon v-if="recruitment" :name="recruitmentIcons[item.key]" />
-        <text v-else class="core-nav-icon" aria-hidden="true">{{ item.icon }}</text>
+        <view class="core-nav-mark">
+          <RecruitmentIcon :name="navIcons[item.key]" />
+          <text v-if="item.key === 'activity' && taskCount" class="task-badge" :aria-label="`${taskCount} 项待处理`">{{ taskCount > 99 ? '99+' : taskCount }}</text>
+        </view>
         <text>{{ item.label }}</text>
-        <text v-if="item.key === 'activity' && taskCount" class="task-badge" :aria-label="`${taskCount} 项待处理`">{{ taskCount > 99 ? '99+' : taskCount }}</text>
       </button>
     </view>
   </view>
@@ -29,22 +30,21 @@ type NavKey = 'buddy' | 'team' | 'reunion' | 'activity' | 'messages' | 'profile'
 interface NavItem {
   key: NavKey
   label: string
-  icon: string
   url: string
 }
 
 const props = defineProps<{ active: NavKey; student: boolean; pendingCount?: number; recruitment?: boolean }>()
-const recruitmentIcons = { buddy: 'people', team: 'team', reunion: 'campus', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
+const navIcons = { buddy: 'people', team: 'team', reunion: 'campus', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
 const loadedCount = ref(0)
 const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
 const items: NavItem[] = [
-  { key: 'buddy', label: '找搭子', icon: '◎', url: '/pages/buddy/list' },
-  { key: 'team', label: '组队', icon: '◇', url: '/pages/team/list' },
-  { key: 'reunion', label: '回校局', icon: '⌂', url: '/pages/reunion/list' },
-  { key: 'activity', label: '我的安排', icon: '◷', url: '/pages/activity/list' },
-  { key: 'messages', label: '消息', icon: '◌', url: '/pages/chat/list' },
-  { key: 'profile', label: '我的', icon: '♙', url: '/pages/profile/index' },
+  { key: 'buddy', label: '找搭子', url: '/pages/buddy/list' },
+  { key: 'team', label: '组队', url: '/pages/team/list' },
+  { key: 'reunion', label: '回校局', url: '/pages/reunion/list' },
+  { key: 'activity', label: '我的安排', url: '/pages/activity/list' },
+  { key: 'messages', label: '消息', url: '/pages/chat/list' },
+  { key: 'profile', label: '我的', url: '/pages/profile/index' },
 ]
 const visibleItems = computed(() => items.filter(item => props.student ? item.key !== 'reunion' : !['buddy', 'team'].includes(item.key)))
 
@@ -64,23 +64,21 @@ function open(item: NavItem) {
 <style scoped>
 .core-nav-space { flex: 0 0 calc(60px + env(safe-area-inset-bottom, 0px)); }
 .core-nav {
+  --recruit-icon-size: 18px;
   position: fixed;
   left: 0;
   right: 0;
-  bottom: max(5px, env(safe-area-inset-bottom, 0px));
+  bottom: 0;
   z-index: 20;
   display: grid;
-  gap: 4px;
-  width: calc(100% - 24px);
-  max-width: 620px;
-  margin: 0 auto;
-  padding: 5px;
+  gap: 2px;
+  width: 100%;
+  padding: 5px max(4px, calc((100% - 720px) / 2)) calc(5px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  border: 1px solid rgba(216, 226, 219, 0.88);
-  border-radius: 0 0 17px 17px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 -6px 22px rgba(30, 67, 51, 0.09);
-  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--rf-line, var(--ul-border, #d8e2db));
+  border-radius: 0 0 12px 12px;
+  background: var(--rf-surface, #fffefa);
+  box-shadow: 0 -5px 18px #22392d12;
 }
 
 .core-nav-item {
@@ -88,36 +86,30 @@ function open(item: NavItem) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
-  min-height: 42px;
+  min-height: 48px;
   margin: 0;
-  padding: 0 10px;
+  padding: 2px;
   border-radius: 12px;
-  color: #748078;
+  color: var(--rf-muted, #516459);
   background: transparent;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.2;
 }
 
 .core-nav-item::after { border: 0; }
 .core-nav-item.active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); font-weight: 600; }
-.core-nav-icon { font-size: 15px; }
-.task-badge { position: absolute; right: 3px; top: 2px; min-width: 13px; padding: 1px 3px; text-align: center; color: #fff; background: #b6384d; border-radius: 10px; font-size: 9px; }
+.core-nav-mark { position: relative; display: flex; }
+.task-badge { position: absolute; left: calc(100% - 2px); top: -5px; min-width: 13px; padding: 1px 3px; text-align: center; color: #fff; background: #a62d48; border-radius: 10px; font-size: 9px; font-variant-numeric: tabular-nums; }
 
 .core-nav--recruitment {
-  --recruit-icon-size: 16px;
-  width: calc(100% - 32px);
-  max-width: 780px;
   background: var(--recruit-surface);
   border-color: var(--recruit-line);
   box-shadow: 0 -4px 12px var(--recruit-shadow);
 }
-.core-nav--recruitment .core-nav-item { flex-direction: column; gap: 3px; min-height: 44px; padding: 2px; color: var(--recruit-muted); font-size: 11px; }
+.core-nav--recruitment .core-nav-item { color: var(--recruit-muted); }
 .core-nav--recruitment .core-nav-item.active { color: var(--recruit-accent); background: var(--recruit-soft); }
 
-@media (max-width: 520px) {
-  .core-nav-item { flex-direction: column; gap: 2px; padding: 4px 2px; }
-  .core-nav-icon { font-size: 14px; }
-}
 </style>

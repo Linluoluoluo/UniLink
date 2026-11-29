@@ -1,7 +1,7 @@
 <template>
   <view class="page refined-page ul-page activity-page">
     <view class="ul-page-header activity-header">
-      <text class="ul-title">我的安排</text>
+      <text class="ul-section-title">事项与行程</text>
       <button class="ul-secondary refresh-action" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '刷新' }}</button>
     </view>
     <template v-if="ready">
@@ -15,15 +15,18 @@
       </view>
       <view v-if="error" class="activity-error" role="status">部分安排未加载，请刷新重试。</view>
       <template v-if="tab === 'pending'">
+        <view v-if="loading && !pending.length" class="timeline-skeleton" role="status" aria-label="正在加载待办">
+          <view v-for="row in 3" :key="row" class="timeline-placeholder"><view /><view /></view>
+        </view>
         <view v-if="pending.length" class="timeline-list">
           <button v-for="notice in pending" :key="notice.id" class="timeline-item task-item" @click="openNotice(notice)">
-            <view class="timeline-marker" aria-hidden="true">!</view>
+            <view class="timeline-marker" aria-hidden="true"><RecruitmentIcon :name="notice.kind === 'report' ? 'calendar' : notice.kind === 'consultation' ? 'chat' : notice.kind === 'invitation' || notice.kind === 'application' ? 'team' : 'clock'" /></view>
             <view class="timeline-content">
               <text class="timeline-kicker">{{ noticeKind(notice.kind) }}</text>
               <text class="timeline-title">{{ notice.title }}</text>
               <text class="timeline-copy">{{ notice.message }}</text>
             </view>
-            <text class="rf-tag is-warm">处理 ›</text>
+            <RecruitmentIcon name="next" />
           </button>
         </view>
         <view v-else-if="!loading && !error" class="ul-panel ul-state"><text class="ul-state-title">暂时没有待处理事项</text></view>
@@ -73,6 +76,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import CoreProductNav from '@/components/CoreProductNav.vue'
 import { listActivities, listNotices, type ActivityItem, type ActivityNotice } from '@/api/activity'
 import { applicationStatusLabel, beijingTime, listMyApplications, listTeams, type Team, type TeamApplication } from '@/api/team'
@@ -220,6 +224,7 @@ onShow(load)
 <style scoped src="../buddy/buddy-ui.css"></style>
 <style scoped>
 .page.ul-page.activity-page { max-width: 780px; min-height: calc(100vh - var(--window-top, 44px)); gap: 14px; }
+.page .activity-header { min-height: 40px; padding: 0; border: 0; background: transparent; }
 .refresh-action { min-height: 40px; font-size: 12px; }
 .activity-tabs, .scope-row { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #e9eeea; }
 .activity-tabs button, .scope-row button { display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 42px; margin: 0; padding: 0 2px; border-radius: 9px; color: #4e6357; background: transparent; font-size: 12px; line-height: 1.3; }
@@ -230,17 +235,22 @@ onShow(load)
 .scope-row button { min-width: 61px; padding: 0 8px; }
 .scope-row button[aria-pressed="true"] { background: #ddefe3; }
 .timeline-list { display: grid; gap: 10px; }
-.timeline-item { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: start; gap: 9px; width: 100%; padding: 0; margin: 0; color: inherit; background: transparent; text-align: left; line-height: 1.5; }
+.timeline-skeleton { display: grid; gap: 8px; }
+.timeline-placeholder { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 9px; min-height: 63px; padding: 8px 11px; border: 1px solid var(--rf-line); border-radius: 12px; background: var(--rf-surface); }
+.timeline-placeholder > view { height: 32px; border-radius: 8px; background: var(--rf-paper); }
+.timeline-placeholder > view:last-child { height: 13px; width: 68%; }
+.page .timeline-item { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; min-height: 68px; padding: 10px; margin: 0; border: 1px solid var(--rf-line); border-radius: 12px; color: var(--rf-ink); background: var(--rf-surface); text-align: left; line-height: 1.4; }
+.page .task-item { grid-template-columns: 36px minmax(0, 1fr) auto; background: var(--rf-surface); color: var(--rf-accent); }
+.page .task-item .timeline-marker { min-height: 36px; border-radius: 9px; }
 .timeline-date, .timeline-marker { min-height: 55px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; background: #e5f1e8; color: #235d49; font-size: 12px; }
 .timeline-marker { color: #8a3850; background: #f9e6eb; font-size: 20px; }
 .team-marker { color: #735418; background: #faefd6; }
-.timeline-content { min-width: 0; padding: 12px 14px; border: 1px solid #e2eae2; border-radius: 14px; background: #fff; box-shadow: 0 5px 17px rgba(39,70,55,.045); }
+.timeline-content { min-width: 0; }
 .timeline-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .timeline-kicker { color: #396c58; font-size: 11px; }
 .timeline-title, .timeline-copy { display: block; margin-top: 5px; overflow-wrap: anywhere; }
 .timeline-title { font-size: 15px; font-weight: 700; }
 .timeline-copy { color: #52695d; font-size: 12px; }
-.timeline-action { min-height: 40px; width: fit-content; margin-top: 10px; font-size: 12px; }
 .activity-error { border-radius: 8px; padding: 8px 10px; background: #fff3dd; color: #785016; font-size: 12px; }
 .application-panel { display: grid; gap: 6px; padding: 15px; }
 .application-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 46px; padding: 6px 0; margin: 0; border-radius: 0; border-bottom: 1px solid #e8eee7; background: transparent; text-align: left; font-size: 13px; line-height: 1.5; }

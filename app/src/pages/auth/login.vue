@@ -2,7 +2,7 @@
   <view class="page refined-page rf-plum rf-auth">
     <view class="rf-title-block">
       <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
-      <text class="rf-title">登录 UniLink</text>
+      <text class="rf-title">邮箱登录</text>
     </view>
     <view class="form ul-panel rf-fields">
       <view class="rf-field"><text class="rf-label">邮箱</text><input v-model="email" class="input" aria-label="邮箱" placeholder="邮箱"></view>

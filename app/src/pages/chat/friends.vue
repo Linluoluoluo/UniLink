@@ -1,9 +1,7 @@
 <template>
   <view class="page refined-page rf-chat ul-page">
     <view class="ul-page-header">
-      <view>
-        <text class="ul-title">好友</text>
-      </view>
+      <text class="ul-section-title">联系人</text>
       <view class="rf-compact-actions"><button class="ul-secondary" @click="openSearch">找同学</button><button class="rf-link" @click="openBlocks">黑名单</button></view>
     </view>
     <view class="tabs rf-tabs">
@@ -126,7 +124,7 @@ onShow(async () => {
 .name { display: block; font-weight: 700; }
 .actions { display: flex; gap: 8px; flex-shrink: 0; }
 .actions button { min-height: 36px; padding: 0 12px; font-size: 12px; }
-@media (max-width: 600px) { .row { flex-direction: column; align-items: stretch; } }
+@media (max-width: 360px) { .row { flex-wrap: wrap; } }
 </style>
 
 <style scoped src="../../components/refined-mobile.css"></style>

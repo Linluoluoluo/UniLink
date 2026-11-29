@@ -14,10 +14,9 @@
     @publish="save"
   >
     <PublishSection title="技能标签" icon="◇" tone="activity" :summary="'已选 ' + selectedTags.length + '/10'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
-      <view class="pub-options" aria-label="技能标签">
-        <button v-for="tag in tagNames" :key="tag" class="pub-chip" :aria-pressed="selectedTags.includes(tag)" @click="toggleTag(tag)">
-          <text aria-hidden="true">{{ selectedTags.includes(tag) ? '✓' : '+' }}</text>{{ tag }}
-        </button>
+      <CompactChoicePicker label="选择技能" :summary="selectedTags.length + ' / 10'" :options="tagOptions" :selected="selectedTags" multiple @choose="toggleTag" />
+      <view v-if="selectedTags.length" class="pub-options" aria-label="已选技能">
+        <button v-for="tag in selectedTags" :key="tag" class="pub-chip" aria-pressed="true" :aria-label="'移除技能 ' + tag" @click="toggleTag(tag)">{{ tag }} <text aria-hidden="true">×</text></button>
       </view>
       <view class="pub-inline">
         <input v-model="newTag" class="pub-control" maxlength="16" aria-label="新建技能标签" placeholder="新增技能标签" @confirm="addTag">
@@ -29,9 +28,7 @@
       <view class="pub-field">
         <text>目标赛事</text>
         <input v-model="targetEvent" class="pub-control" maxlength="40" aria-label="目标赛事" placeholder="例如：数学建模竞赛">
-        <view class="pub-options">
-          <button v-for="name in eventNames" :key="name" class="pub-choice" :aria-pressed="targetEvent === name" @click="targetEvent = name">{{ name }}</button>
-        </view>
+        <CompactChoicePicker v-if="eventOptions.length" label="已收录赛事" :summary="eventOptions.some(item => item.value === targetEvent) ? targetEvent : '查看赛事'" :options="eventOptions" :selected="[targetEvent]" @choose="targetEvent = $event" />
       </view>
     </PublishSection>
   </PublishComposer>
@@ -40,6 +37,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import CompactChoicePicker from '@/components/CompactChoicePicker.vue'
 import PublishComposer from '@/components/PublishComposer.vue'
 import PublishSection from '@/components/PublishSection.vue'
 import PublishStepper from '@/components/PublishStepper.vue'
@@ -59,8 +57,8 @@ const targetEvent = ref('')
 const creatingTag = ref(false)
 const saving = ref(false)
 
-const eventNames = computed(() => [...new Set(competitions.value.map(competition => competition.name))])
-const tagNames = computed(() => [...new Set([...tags.value.map(tag => tag.name), ...selectedTags.value])])
+const eventOptions = computed(() => [...new Set(competitions.value.map(competition => competition.name))].map(value => ({ value, label: value })))
+const tagOptions = computed(() => [...new Set([...tags.value.map(tag => tag.name), ...selectedTags.value])].map(value => ({ value, label: value })))
 const steps = computed(() => [
   selectedTags.value.length > 0,
   Boolean(targetEvent.value.trim()) && Number.isInteger(weeklyHours.value) && weeklyHours.value >= 0 && weeklyHours.value <= 80,

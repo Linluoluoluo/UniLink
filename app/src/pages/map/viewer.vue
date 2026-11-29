@@ -16,9 +16,10 @@
       </view>
       <view class="map-legend">
         <text class="legend-item"><text class="legend-dot legend-post" /> 地图帖</text>
-        <text class="legend-note">地名随缩放显示 · © OpenMapTiles © OpenStreetMap contributors</text>
+        <text class="legend-note">© OpenMapTiles · © OpenStreetMap contributors</text>
       </view>
-      <view v-if="loadError" class="map-error" @click="refresh"><text>地图数据加载失败，点击重试</text></view>
+      <button v-if="loadError" class="map-feedback" @click="refresh">地图暂不可用 · 重试</button>
+      <text v-else-if="!mapReady" class="map-feedback" role="status">正在加载地图…</text>
     </view>
     <!-- #endif -->
     <!-- #ifndef H5 -->
@@ -65,6 +66,7 @@ import { Protocol } from 'pmtiles'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 const selectedPost = ref<MapPost | null>(null)
+const mapReady = ref(false)
 function openPost(id: string) { uni.navigateTo({ url: '/pages/map/detail?id=' + encodeURIComponent(id) }) }
 
 const pmtilesProtocol = new Protocol()
@@ -256,7 +258,11 @@ function initMap() {
     })
     map.addControl(new AttributionControl({ compact: true }))
     map.addControl(new NavigationControl({ showCompass: false }))
-    map.on('error', (e) => { console.error('map error', e.error) })
+    map.on('load', () => { mapReady.value = true; loadError.value = false })
+    map.on('error', (e) => {
+      if (!mapReady.value) loadError.value = true
+      console.error('map error', e.error)
+    })
     loadError.value = false
   } catch (error) {
     console.error(error)
@@ -270,14 +276,9 @@ function postElement(post: MapPost): HTMLElement {
   el.className = 'ul-map-post'
   const symbol = document.createElement('span')
   symbol.className = 'ul-map-post-symbol'
-  symbol.textContent = post.visibilityMode === 'capsule' ? '⏳' : '📍'
+  el.classList.toggle('ul-map-post--capsule', post.visibilityMode === 'capsule')
+  symbol.textContent = post.visibilityMode === 'capsule' ? '◷' : '•'
   el.appendChild(symbol)
-  if (post.title) {
-    const label = document.createElement('span')
-    label.className = 'ul-map-post-label'
-    label.textContent = post.title
-    el.appendChild(label)
-  }
   return el
 }
 
@@ -307,7 +308,13 @@ function resetView() {
 }
 
 function refresh() {
-  if (!map) { loadError.value = false; initMap() }
+  if (!map || !mapReady.value) {
+    clearMarkers()
+    map?.remove()
+    map = undefined
+    loadError.value = false
+    initMap()
+  }
   void loadPosts()
 }
 
@@ -397,11 +404,11 @@ onShow(async () => {
 
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-.legend-post { background: #e0742c; }
+.legend-post { background: #345140; }
 
 .legend-note { color: #aab1c0; font-size: 10px; }
 
-.map-error {
+.map-feedback {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3;
   padding: 14px 22px; border-radius: 12px; background: #fff; color: #26324d;
   font-size: 13px; box-shadow: 0 8px 24px rgba(38, 50, 77, 0.18);
@@ -423,15 +430,14 @@ onShow(async () => {
 
 <style>
 .ul-map-post {
-  display: flex; align-items: center; gap: 4px; padding: 4px 10px;
-  border: 0; border-radius: 999px; background: rgba(224, 116, 44, 0.94); color: #fff;
-  font-size: 11px; font-weight: 600; white-space: nowrap;
-  box-shadow: 0 3px 8px rgba(120, 62, 20, 0.3); cursor: pointer;
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 2px solid #fffdf4; border-radius: 50%; background: #345140; color: #fff;
+  box-shadow: 0 3px 7px #24352746; cursor: pointer;
 }
 
-.ul-map-post-symbol { font-size: 12px; line-height: 1; }
-
-.ul-map-post-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.ul-map-post--capsule { background: #684679; }
+.ul-map-post:focus-visible { outline: 2px solid #345140; outline-offset: 2px; }
+.ul-map-post-symbol { font-size: 16px; line-height: 1; }
 
 .maplibregl-ctrl-attrib { font-size: 10px; }
 </style>

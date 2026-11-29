@@ -10,7 +10,7 @@
       </view>
       <view class="pub-hero">
         <view class="pub-hero-copy">
-          <text class="pub-kind">{{ kind }}</text>
+          <text v-if="kind !== pageTitle && kind !== headline" class="pub-kind">{{ kind }}</text>
           <text class="pub-headline">{{ headline }}</text>
         </view>
         <text class="pub-mark" aria-hidden="true">{{ mark }}</text>

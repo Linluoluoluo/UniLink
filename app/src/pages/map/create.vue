@@ -34,12 +34,7 @@
       </view>
     </PublishSection>
     <PublishSection title="地点" icon="⌖" tone="schedule" :summary="locationSummary || '待填地点'" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
-      <view v-if="places.length" class="pub-field">
-        <text>校园地点</text>
-        <view class="pub-options">
-          <button v-for="place in places" :key="place.id" class="pub-choice" :aria-pressed="selectedPlace === place.id" @click="selectPlace(place)">{{ place.name }}</button>
-        </view>
-      </view>
+      <CompactChoicePicker v-if="places.length" label="校园地点" :summary="placeName || '选择预设地点'" :options="placeOptions" :selected="[selectedPlace]" @choose="selectPlace" />
       <view class="pub-field">
         <text>自定义地点</text>
         <view class="pub-place">
@@ -52,11 +47,9 @@
     <PublishSection v-if="mode === 'capsule'" title="解锁设置" icon="◷" tone="recruit" :summary="steps[2] ? date + ' ' + time : '待选解锁时间'" :open="activeStep === 2" :done="Boolean(steps[2])" @toggle="toggleStep(2)">
       <PublishDateTime v-model:date="date" v-model:time="time" label="解锁时间" />
       <view class="pub-field">
-        <view class="pub-field-head"><text>标签</text><text class="pub-muted">{{ selectedTags.length }}/5</text></view>
-        <view class="pub-options">
-          <button v-for="tag in visibleTags" :key="tag" class="pub-chip" :aria-pressed="selectedTags.includes(tag)" @click="toggleTag(tag)">
-            <text aria-hidden="true">{{ selectedTags.includes(tag) ? '✓' : '+' }}</text>{{ tag }}
-          </button>
+        <CompactChoicePicker label="选择标签" :summary="selectedTags.length + ' / 5'" :options="tagOptions" :selected="selectedTags" multiple @choose="toggleTag" />
+        <view v-if="selectedTags.length" class="pub-options" aria-label="已选标签">
+          <button v-for="tag in selectedTags" :key="tag" class="pub-chip" aria-pressed="true" :aria-label="'移除标签 ' + tag" @click="toggleTag(tag)">{{ tag }} <text aria-hidden="true">×</text></button>
         </view>
         <view class="pub-inline">
           <input v-model="customTag" class="pub-control" maxlength="32" aria-label="自定义标签" placeholder="自定义标签" @confirm="addTag">
@@ -78,6 +71,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import CompactChoicePicker from '@/components/CompactChoicePicker.vue'
 import PublishComposer from '@/components/PublishComposer.vue'
 import PublishDateTime from '@/components/PublishDateTime.vue'
 import PublishSection from '@/components/PublishSection.vue'
@@ -99,15 +93,16 @@ const time = ref('12:00')
 const placeName = computed(() => places.value.find(place => place.id === selectedPlace.value)?.name ?? '')
 onLoad(options => { if (options?.mode === 'capsule') mode.value = 'capsule' })
 const locationSummary = computed(() => placeName.value || customLocation.value.trim())
-const visibleTags = computed(() => [...new Set([...tags.value, ...selectedTags.value])])
+const tagOptions = computed(() => [...new Set([...tags.value, ...selectedTags.value])].map(value => ({ value, label: value })))
+const placeOptions = computed(() => places.value.map(place => ({ value: place.id, label: place.name })))
 const steps = computed(() => {
   const required = [Boolean(title.value.trim()), Boolean(locationSummary.value)]
   if (mode.value === 'capsule') required.push(new Date(date.value + 'T' + time.value + ':00+08:00').getTime() > Date.now())
   return required
 })
 function toggleStep(step: number) { activeStep.value = activeStep.value === step ? -1 : step }
-function selectPlace(place: MapPlace) {
-  selectedPlace.value = selectedPlace.value === place.id ? '' : place.id
+function selectPlace(placeId: string) {
+  selectedPlace.value = selectedPlace.value === placeId ? '' : placeId
   if (selectedPlace.value) customLocation.value = ''
 }
 function onCustomLocation() { if (customLocation.value.trim()) selectedPlace.value = '' }
