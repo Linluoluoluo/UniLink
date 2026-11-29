@@ -152,6 +152,18 @@ http://100.78.4.119:5174
 
 详细邮件配置见 [`docs/05-email-mailpit.md`](docs/05-email-mailpit.md)，Tailscale 访问与排错见 [`docs/remote-network.md`](docs/remote-network.md)。
 
+### 7. 打安卓安装包（WebView 壳）
+
+安卓包是 `app/android-shell/` 里的原生 WebView 壳，内置 H5 构建产物，通过 `https://appassets.unilink.local` 加载。需要 JDK 17 与 Android SDK（build-tools + platform）。H5 必须用完整的 HTTPS API 地址构建，否则安装包内无法访问后端：
+
+```powershell
+cd app
+$env:VITE_API_BASE_URL = 'https://<后端域名>/api'; npm run build:h5
+npm run build:apk
+```
+
+产物在 `app/dist/android/UniLink.apk`。首次构建会在 `app/android-shell/.signing/` 生成本地签名密钥库（不入库，请备份；换密钥后旧包需先卸载才能安装新包）。也可以通过 `UNILINK_KEYSTORE`、`UNILINK_KEYSTORE_PASS`、`UNILINK_KEY_ALIAS` 指定已有密钥库。
+
 ## 提交前检查
 
 ```powershell

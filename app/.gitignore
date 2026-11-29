@@ -12,6 +12,11 @@ node_modules
 dist
 *.local
 
+# Android shell signing keys (generated locally by android-shell/build-apk.mjs)
+android-shell/.signing/
+*.jks
+*.keystore
+
 # Editor directories and files
 .idea
 *.suo

@@ -35,6 +35,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['android-shell/**/*.mjs'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
     files: ['**/*.d.ts'],
     rules: {
       '@typescript-eslint/no-empty-object-type': 'off',
