@@ -167,6 +167,8 @@ python train_online.py --domain team --device cuda --rollout-envs 8 --rollout-st
 
 长跑可追加 `--checkpoint-every 1`，每轮原子替换 `latest-checkpoint.pt`，重启时可从该文件续训并保留最佳模型。续训时可以显式调低 `--learning-rate`，配合 `--target-kl 0.03` 在 minibatch 估计的 PPO KL 超过阈值时提前结束本轮更新。
 
+等预算评估达到展示上限后，统一将已有申请和邀请推进到该场结束，避免继续运行只会影响候选组状态的策略推理。
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：

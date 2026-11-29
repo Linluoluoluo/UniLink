@@ -12,6 +12,7 @@ import statistics
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timezone, timedelta
 from itertools import combinations
 from pathlib import Path
@@ -218,6 +219,7 @@ def run_episode(
     policy_generator.manual_seed(seed + 99173)
     total_reward = 0.0
     decisions = 0
+    budget_drain_actions = 0
     inference_seconds = 0.0
     action_counts: Counter[str] = Counter()
     max_active_users = environment.active_user_count
@@ -233,7 +235,18 @@ def run_episode(
     done = False
     while not done:
         started = time.perf_counter()
-        if policy_name == "trained":
+        settling_budget = (
+            isinstance(environment, TeamMatchingSimulator) and environment.effective_show_limit_reached()
+        )
+        if settling_budget:
+            # Pending applications and invitations depend on the displayed positions, not later group edits.
+            if environment.config.build_graph_observations:
+                environment.config = replace(environment.config, build_graph_observations=False)
+            action = next(
+                action for action in reversed(observation.actions) if action.action_type == 0
+            )
+            budget_drain_actions += 1
+        elif policy_name == "trained":
             with torch.inference_mode():
                 device_observation = observation.to(device)
                 output = policy_forward(trained_policy, device_observation)
@@ -254,7 +267,8 @@ def run_episode(
             action = action_rng.choice(actions_by_type[selected_type])
         else:
             raise ValueError(f"unknown policy: {policy_name}")
-        inference_seconds += time.perf_counter() - started
+        if not settling_budget:
+            inference_seconds += time.perf_counter() - started
         observation, reward, done, info = environment.step(action)
         total_reward += reward
         decisions += 1
@@ -299,6 +313,7 @@ def run_episode(
             "expiredInvitations": int(metrics.get("expiredInvitations", 0)),
             "filledPositions": filled_positions,
             "effectiveShows": effective_shows,
+            "budgetDrainActions": budget_drain_actions,
             "nonApplicantShows": int(metrics.get("nonApplicantShows", 0)),
             "effectiveShowBudgetReached": effective_show_budget is not None
                 and effective_shows >= effective_show_budget,
@@ -326,7 +341,7 @@ def run_episode(
         "meanCandidateGroupDiversity": diversity_total / max(1, decisions),
         "meanCandidateGroupCoverage": coverage_total / max(1, decisions),
         "candidateGroupReward": candidate_group_reward_total,
-        "inferenceMillisecondsPerDecision": inference_seconds * 1000.0 / max(1, decisions),
+        "inferenceMillisecondsPerDecision": inference_seconds * 1000.0 / max(1, decisions - budget_drain_actions),
         **{f"actions.{name}": action_counts.get(name, 0) for name in MaskedHierarchicalActorCritic.ACTION_TYPES},
     }
 
@@ -396,7 +411,7 @@ def aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
     team_fields = (
         "applications", "invitations", "acceptedInvitations", "expiredInvitations", "filledPositions",
         "duplicateExposures", "invitationAcceptanceRate", "effectiveShows", "nonApplicantShows",
-        "effectiveShowBudgetReached",
+        "effectiveShowBudgetReached", "budgetDrainActions",
     ) if "applications" in records[0] else ()
     dense_fields = ("meanConcurrentUsers", "shareAtLeast112") if "meanConcurrentUsers" in records[0] else ()
     effective_shows = sum(int(record.get("effectiveShows", 0)) for record in records)
@@ -510,6 +525,7 @@ def main() -> None:
         "seedStart": args.seed_start,
         "independentSeeds": args.seeds,
         "effectiveShowBudget": args.effective_show_budget,
+        "afterEffectiveShowBudget": "settle_until_episode_end" if args.effective_show_budget is not None else None,
         "episodeMinutes": checkpoint["simulatorConfig"]["episode_steps"]
         * checkpoint["simulatorConfig"]["base_step_minutes"],
         "trainedDecode": {
