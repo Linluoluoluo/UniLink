@@ -65,4 +65,6 @@ public final class TeamDtos {
 
     public record MatchingVO(String teamId, String teamName, String competitionName,
             int matches, List<String> missingTags) { }
+
+    public record MatchingStatusVO(boolean enabled, boolean available, String policyName, String error) { }
 }

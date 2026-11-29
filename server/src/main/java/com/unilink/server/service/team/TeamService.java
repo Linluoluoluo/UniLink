@@ -26,17 +26,23 @@ public class TeamService {
     private final TeamMapper mapper;
     private final SchoolMapper schools;
     private final Clock clock;
+    private final TeamMatchingPlanner matchingPlanner;
     @Autowired private com.unilink.server.service.activity.ActivityService workflows;
 
     @Autowired
-    public TeamService(TeamMapper mapper, SchoolMapper schools) {
-        this(mapper, schools, Clock.system(TimeZones.SHANGHAI));
+    public TeamService(TeamMapper mapper, SchoolMapper schools, TeamMatchingPlanner matchingPlanner) {
+        this(mapper, schools, Clock.system(TimeZones.SHANGHAI), matchingPlanner);
     }
 
     TeamService(TeamMapper mapper, SchoolMapper schools, Clock clock) {
+        this(mapper, schools, clock, null);
+    }
+
+    TeamService(TeamMapper mapper, SchoolMapper schools, Clock clock, TeamMatchingPlanner matchingPlanner) {
         this.mapper = mapper;
         this.schools = schools;
         this.clock = clock;
+        this.matchingPlanner = matchingPlanner;
     }
 
     private LocalDateTime now() { return LocalDateTime.now(clock); }
@@ -371,12 +377,23 @@ public class TeamService {
         if (profile == null || profile.getTargetEvent() == null || profile.getTargetEvent().isBlank()) {
             throw new BizException(TeamErrorCode.PROFILE);
         }
+        if (matchingPlanner != null) {
+            var modelResult = matchingPlanner.recommend(schoolId, userId, profile, fromJson(profile.getSkillTags()), now());
+            if (modelResult.isPresent()) return modelResult.get();
+        }
         return mapper.matchingTeams(schoolId, userId, 10).stream()
                 .map(c -> new MatchingVO(c.getTeamId().toString(), c.getTeamName(), c.getCompetitionName(),
                         c.getMatches() == null ? 0 : c.getMatches(),
                         c.getMissingTags() == null || c.getMissingTags().isBlank()
                                 ? List.of() : List.of(c.getMissingTags().split(","))))
                 .toList();
+    }
+
+    public MatchingStatusVO matchingStatus() {
+        if (!"admin".equals(UserContext.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN);
+        }
+        return matchingPlanner.status();
     }
 
     // ---- 通用 ----

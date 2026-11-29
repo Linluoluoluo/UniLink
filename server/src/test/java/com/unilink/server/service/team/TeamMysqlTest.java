@@ -39,6 +39,7 @@ class TeamMysqlTest {
     static String password;
 
     @Autowired TeamService service;
+    @Autowired TeamMatchingPlanner matchingPlanner;
     @Autowired JdbcTemplate jdbc;
     @Autowired TestRestTemplate http;
     @Autowired ObjectMapper json;
@@ -221,6 +222,27 @@ class TeamMysqlTest {
         as(303);
         service.saveProfile(new SaveProfileReq(List.of("演讲答辩"),8,"挑战杯"));
         assertTrue(service.matching().isEmpty());
+    }
+
+    @Test void nativeMatchingOverHttpOnlyRecommendsAvailableSameSchoolTeams() throws Exception {
+        TeamVO eligible = createTeam(2);
+        as(303);
+        TeamVO expired = createTeam(1);
+        as(306);
+        createTeam(2);
+        jdbc.update("UPDATE team SET recruit_deadline=UTC_TIMESTAMP() + INTERVAL 7 HOUR WHERE id=?", expired.id());
+        as(302);
+        service.saveProfile(new SaveProfileReq(List.of("数学建模"), 12, "数学建模竞赛"));
+        assertTrue(matchingPlanner.status().available());
+
+        var response = http.exchange("/team/matching", HttpMethod.GET, new HttpEntity<>(headers(302)), String.class);
+        assertTrue(response.getStatusCode().is2xxSuccessful(), response.getBody());
+        JsonNode body = json.readTree(response.getBody());
+        assertEquals(0, body.path("code").asInt(), response.getBody());
+        assertEquals(1, body.path("data").size());
+        assertEquals(eligible.id(), body.path("data").get(0).path("teamId").asText());
+        assertTrue(matchingPlanner.status().available());
+        assertEquals(0, count("SELECT COUNT(*) FROM team_application"));
     }
 
     @Test void listIsFilteredByCompetitionAndSkipsClosedAndModeratedTeams() {

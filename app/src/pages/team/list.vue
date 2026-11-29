@@ -24,7 +24,7 @@
           <button class="ul-secondary" @click="loadMatching">重试</button>
         </view>
         <view v-else-if="!matches.length && !matchLoading" class="ul-panel ul-state">
-          <text class="ul-state-title">目标赛事下暂无匹配岗位</text>
+          <text class="ul-state-title">当前目标暂无匹配的在招岗位</text>
           <button class="ul-secondary" @click="goProfile">调整技能卡</button>
         </view>
         <view v-else class="recruitment-feed">
