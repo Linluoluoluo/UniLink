@@ -10,6 +10,8 @@ const TOKEN_KEY = 'unilink_token'
 
 const CODE_SUCCESS = 0
 const CODE_UNAUTHORIZED = 40100
+// uni.request 默认 60 秒超时；网络被代理 / VPN 黑洞时按钮会卡在「发送中」整整一分钟。
+const REQUEST_TIMEOUT_MS = 20000
 
 export function getToken(): string {
   return (uni.getStorageSync(TOKEN_KEY) || '') as string
@@ -47,14 +49,31 @@ function rawRequest(
       method: options.method ?? 'GET',
       data: options.data,
       header,
+      timeout: REQUEST_TIMEOUT_MS,
       success: resolve,
       fail: reject,
     })
   })
 }
 
+// 文案里不要出现「数字 + 秒」，验证码倒计时会把它当成服务端的重试等待时间解析。
+function networkErrorMessage(err: unknown): string {
+  const timedOut =
+    typeof err === 'object' && err !== null && 'errMsg' in err && String(err.errMsg).includes('timeout')
+  return timedOut ? '网络连接超时，请检查网络或代理后重试' : '网络连接失败，请检查网络或代理后重试'
+}
+
 export async function request<T>(options: RequestOptions): Promise<T> {
-  const res = await rawRequest(options)
+  let res: UniApp.RequestSuccessCallbackResult
+  try {
+    res = await rawRequest(options)
+  } catch (err) {
+    const msg = networkErrorMessage(err)
+    if (options.showErrToast !== false) {
+      uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+    }
+    throw new Error(msg)
+  }
   if (res.statusCode < 200 || res.statusCode >= 300) {
     const msg = `网络请求失败（HTTP ${res.statusCode}）`
     if (options.showErrToast !== false) {
