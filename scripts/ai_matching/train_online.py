@@ -31,6 +31,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--entropy-final", type=float, default=0.001)
     parser.add_argument("--episode-steps", type=int)
     parser.add_argument("--domain", choices=["buddy", "team"], default="buddy")
+    parser.add_argument(
+        "--active-users", type=int,
+        help="team only: start each episode with this many distinct users and cap concurrent users at this number",
+    )
     parser.add_argument("--eval-seeds", type=int, default=4)
     parser.add_argument("--eval-seed-start", type=int, default=20300001)
     parser.add_argument("--decode-temperature", type=float, default=0.8)
@@ -81,12 +85,22 @@ def main() -> None:
     )
     if args.domain == "team" and args.model != "graph":
         raise ValueError("the team domain uses the HGT graph policy")
+    if args.active_users is not None and args.domain != "team":
+        raise ValueError("--active-users applies to the team domain")
+    if args.resume_from is not None and args.domain == "team":
+        previous = resume_checkpoint["simulatorConfig"]
+        previous_opening = previous["initial_users_min"]
+        previous_fixed = previous_opening == previous["initial_users_max"] == previous["maximum_active_users"]
+        if args.active_users is None and previous_fixed:
+            args.active_users = previous_opening
     config_type = TeamSimulatorConfig if args.domain == "team" else OnlineSimulatorConfig
     simulator_config = config_type(
         seed=args.seed,
         episode_steps=config_type.episode_steps if args.episode_steps is None else args.episode_steps,
     )
     if args.domain == "team":
+        if args.active_users is not None:
+            simulator_config = simulator_config.with_active_users(args.active_users)
         environment = TeamMatchingSimulator(simulator_config)
         policy = TeamGraphMatchingPolicy(input_dim=simulator_config.embedding_dim)
     elif args.model == "graph":
@@ -154,6 +168,7 @@ def main() -> None:
             "seed": args.seed,
             "model": args.model,
             "domain": args.domain,
+            "activeUsers": args.active_users,
         }
         logger.start(run_config, checkpoint_path)
         started_at = time.perf_counter()

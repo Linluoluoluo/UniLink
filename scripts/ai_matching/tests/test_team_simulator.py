@@ -32,6 +32,18 @@ class TeamSimulatorTest(unittest.TestCase):
         self.assertTrue(done)
         self.assertEqual(8, info["currentStep"])
 
+    def test_full_opening_population_counts_users_independently_of_demands(self) -> None:
+        config = TeamSimulatorConfig(episode_steps=8).with_active_users(128)
+        environment = TeamMatchingSimulator(config)
+        observation = environment.reset(seed=19)
+        self.assertEqual(128, environment.active_user_count)
+        self.assertEqual(128, len({item.owner_user_id for item in environment.entities.values()}))
+        self.assertGreater(len(environment.entities), 128)
+        self.assertEqual(32, len(observation.entity_ids))
+        self.assertEqual(24, len(observation.user_ids))
+        environment._arrive_user()
+        self.assertEqual(128, len(environment.users))
+
     def test_each_student_counts_once_in_a_destination(self) -> None:
         self.assertEqual(1, position_coverage({"alice": ("a", "b")}, {"a": 1, "b": 1}))
         self.assertEqual(2, position_coverage(

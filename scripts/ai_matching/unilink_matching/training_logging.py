@@ -94,6 +94,7 @@ class TrainingRunLogger:
             f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']} "
             f"model={config.get('model', 'legacy')} "
             f"envs={config.get('rolloutEnvs', 1)} precision={config.get('precision', 'fp32')}"
+            + (f" opening/cap={config['activeUsers']}" if config.get("activeUsers") is not None else "")
         )
         self.write(
             "Schedule | "
