@@ -229,7 +229,7 @@ function remainingLabel(post: BuddyPost) {
   const available = remaining(post)
   return available ? '剩 ' + available + ' 位' : '已满员'
 }
-function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
+function openCampus() { uni.redirectTo({ url: '/pages/info/list' }) }
 function selectMatching(open: boolean) {
   if (matchingOpen.value === open) return
   matchingOpen.value = open

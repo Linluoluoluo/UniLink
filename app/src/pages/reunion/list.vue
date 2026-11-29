@@ -59,7 +59,7 @@ async function load(more = false) {
   } catch (error) { if (requestRevision === revision) loadError.value = true; console.error(error) }
   finally { if (requestRevision === revision) loading.value = false }
 }
-function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
+function openCampus() { uni.redirectTo({ url: '/pages/info/list' }) }
 function publish() { uni.navigateTo({ url: '/pages/reunion/create' }) }
 function open(id: string) { uni.navigateTo({ url: `/pages/reunion/detail?id=${id}` }) }
 function stopTimer() { if (timer) clearInterval(timer); timer = undefined }

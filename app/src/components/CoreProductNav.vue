@@ -25,7 +25,7 @@ import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { listNotices } from '@/api/activity'
 import { pendingActivityTasks } from '@/pages/activity/notice-routing'
 
-type NavKey = 'buddy' | 'team' | 'reunion' | 'activity' | 'messages' | 'profile'
+type NavKey = 'buddy' | 'team' | 'reunion' | 'campus' | 'activity' | 'messages' | 'profile'
 
 interface NavItem {
   key: NavKey
@@ -34,7 +34,7 @@ interface NavItem {
 }
 
 const props = defineProps<{ active: NavKey; student: boolean; pendingCount?: number; recruitment?: boolean }>()
-const navIcons = { buddy: 'people', team: 'team', reunion: 'campus', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
+const navIcons = { buddy: 'people', team: 'team', reunion: 'campus', campus: 'news', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
 const loadedCount = ref(0)
 const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
@@ -42,6 +42,7 @@ const items: NavItem[] = [
   { key: 'buddy', label: '找搭子', url: '/pages/buddy/list' },
   { key: 'team', label: '组队', url: '/pages/team/list' },
   { key: 'reunion', label: '回校局', url: '/pages/reunion/list' },
+  { key: 'campus', label: '校园', url: '/pages/info/list' },
   { key: 'activity', label: '我的安排', url: '/pages/activity/list' },
   { key: 'messages', label: '消息', url: '/pages/chat/list' },
   { key: 'profile', label: '我的', url: '/pages/profile/index' },

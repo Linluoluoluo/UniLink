@@ -210,7 +210,7 @@ function selectCompetition(id: string) {
   competitionId.value = id
   void load(false)
 }
-function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
+function openCampus() { uni.redirectTo({ url: '/pages/info/list' }) }
 function resetFilters() {
   roleQuery.value = ''
   skillIndex.value = 0
