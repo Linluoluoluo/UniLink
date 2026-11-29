@@ -10,6 +10,7 @@ import com.unilink.server.entity.School;
 import com.unilink.server.entity.buddy.BuddyModels.Post;
 import com.unilink.server.entity.treehole.TreeholeModels.*;
 import com.unilink.server.mapper.SchoolMapper;
+import com.unilink.server.mapper.interaction.PostInteractionMapper;
 import com.unilink.server.mapper.treehole.TreeholeMapper;
 import java.lang.reflect.*;
 import java.time.*;
@@ -81,9 +82,9 @@ class TreeholeServiceTest {
         TreeholeRow row = new TreeholeRow();
         row.setId(10L); row.setAnonymousNickname("「池塘边的鲨鱼 #007」");
         row.setContent("深夜 emo"); row.setHugCount(3); row.setHidden(false); row.setCreatedAt(now);
-        when(mapper.feed(1L, 0, 20)).thenReturn(List.of(row));
+        when(mapper.feed(1L, null, "latest", 0, 20)).thenReturn(List.of(row));
         when(mapper.huggedPostIds(eq(1L), eq(2L), any())).thenReturn(List.of());
-        when(mapper.feedCount(1L)).thenReturn(1L);
+        when(mapper.feedCount(1L, null)).thenReturn(1L);
         PageVO<TreeholePostVO> page = service.list(1, 20);
         assertEquals(1, page.total());
         TreeholePostVO vo = page.items().get(0);
@@ -95,9 +96,9 @@ class TreeholeServiceTest {
     @Test void listMarksHuggedByMe() {
         TreeholeRow row = new TreeholeRow();
         row.setId(10L); row.setAnonymousNickname("「池塘边的鲨鱼 #007」"); row.setContent("x"); row.setCreatedAt(now);
-        when(mapper.feed(1L, 0, 20)).thenReturn(List.of(row));
+        when(mapper.feed(1L, null, "latest", 0, 20)).thenReturn(List.of(row));
         when(mapper.huggedPostIds(eq(1L), eq(2L), any())).thenReturn(List.of(10L));
-        when(mapper.feedCount(1L)).thenReturn(1L);
+        when(mapper.feedCount(1L, null)).thenReturn(1L);
         assertTrue(service.list(1, 20).items().get(0).huggedByMe());
     }
 
@@ -271,5 +272,58 @@ class TreeholeServiceTest {
         assertEquals("李锦涛", vo.authorNickname());
         assertEquals("lijt@x.edu", vo.authorEmail());
         assertEquals("「池塘边的鲨鱼 #007」", vo.anonymousNickname());
+    }
+
+    private PostInteractionMapper interactions() {
+        PostInteractionMapper interactions = mock(PostInteractionMapper.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "interactions", interactions);
+        when(interactions.lockPost(1L, 10L, "treehole")).thenReturn(post);
+        return interactions;
+    }
+
+    @Test void hostCommentIsNamedHost() {
+        PostInteractionMapper interactions = interactions();
+        TreeholeCommentVO vo = service.comment(10L, new CommentReq("谢谢大家", null));
+        assertEquals("洞主", vo.anonymousName());
+        assertTrue(vo.host());
+        verify(interactions).insertComment(anyLong(), eq(1L), eq(10L), eq(2L), eq("谢谢大家"), eq("洞主"), isNull(), eq(now));
+        verify(interactions).incComment(1L, 10L, now);
+        assertNoIdentityFields(TreeholeCommentVO.class);
+    }
+
+    @Test void guestCommentersGetStableSequentialNames() {
+        PostInteractionMapper interactions = interactions();
+        UserContext.set(3L, 1L, "user", "approved");
+        when(interactions.guestCommenters(1L, 10L, 2L)).thenReturn(1);
+        assertEquals("同学B", service.comment(10L, new CommentReq("抱抱你", null)).anonymousName());
+
+        when(interactions.existingAnonymousName(1L, 10L, 3L)).thenReturn("同学B");
+        assertEquals("同学B", service.comment(10L, new CommentReq("再来一句", null)).anonymousName());
+    }
+
+    @Test void replyCarriesTargetAnonymousNameOnly() {
+        PostInteractionMapper interactions = interactions();
+        UserContext.set(3L, 1L, "user", "approved");
+        com.unilink.server.entity.interaction.InteractionModels.CommentRef target =
+                new com.unilink.server.entity.interaction.InteractionModels.CommentRef();
+        target.setId(50L); target.setPostId(10L); target.setAuthorId(2L); target.setAnonymousName("洞主"); target.setHidden(false);
+        when(interactions.comment(1L, 50L)).thenReturn(target);
+        TreeholeCommentVO vo = service.comment(10L, new CommentReq("同感", 50L));
+        assertEquals("洞主", vo.replyToName());
+        assertEquals("同学A", vo.anonymousName());
+    }
+
+    @Test void bannedUserCannotComment() {
+        interactions();
+        when(mapper.banned(1L, 2L)).thenReturn(true);
+        assertEquals(40300, assertThrows(BizException.class,
+                () -> service.comment(10L, new CommentReq("x", null))).getCode());
+    }
+
+    @Test void unknownTopicRejected() {
+        assertEquals(40000, assertThrows(BizException.class,
+                () -> service.create(new CreateReq("x", "八卦"))).getCode());
+        service.create(new CreateReq("x", "学业"));
+        assertEquals("学业", createdPost().getTopic());
     }
 }

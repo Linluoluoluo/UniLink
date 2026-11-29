@@ -4,6 +4,7 @@ import com.unilink.server.common.R;
 import com.unilink.server.dto.treehole.TreeholeDtos.*;
 import com.unilink.server.service.treehole.TreeholeService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,4 +22,13 @@ public class TreeholeAdminController {
     @GetMapping("/treehole/posts")
     public R<PageVO<TreeholeAdminPostVO>> posts(@RequestParam Long schoolId, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) { return R.ok(service.adminPosts(schoolId, page, pageSize)); }
+    @GetMapping("/treehole/posts/{id}/comments")
+    public R<List<TreeholeAdminCommentVO>> comments(@PathVariable Long id, @RequestParam Long schoolId) {
+        return R.ok(service.adminComments(schoolId, id));
+    }
+    @PutMapping("/treehole/comments/{id}/hide")
+    public R<Void> hideComment(@PathVariable Long id, @RequestParam Long schoolId) {
+        service.adminHideComment(schoolId, id);
+        return R.ok();
+    }
 }

@@ -15,6 +15,8 @@ public final class TreeholeModels {
         private Integer hugCount;
         private Boolean hidden;
         private LocalDateTime createdAt;
+        private String topic;
+        private Integer commentCount;
     }
 
     /** 管理后台查询行：可溯源真实发帖人 */
@@ -30,6 +32,8 @@ public final class TreeholeModels {
         private Boolean hidden;
         private String moderationReason;
         private LocalDateTime createdAt;
+        private String topic;
+        private Integer commentCount;
     }
 
     /** 举报查询行：前台不暴露，仅供管理后台 */

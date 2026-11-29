@@ -7,7 +7,11 @@ import java.util.List;
 public final class TreeholeDtos {
     private TreeholeDtos() { }
 
-    public record CreateReq(@NotBlank @Size(max = 2000) String content) { }
+    public record CreateReq(@NotBlank @Size(max = 2000) String content, @Size(max = 16) String topic) {
+        public CreateReq(String content) { this(content, null); }
+    }
+
+    public record CommentReq(@NotBlank @Size(max = 500) String content, Long replyToId) { }
 
     public record ReportReq(@NotBlank @Size(max = 100) String reason) { }
 
@@ -18,7 +22,11 @@ public final class TreeholeDtos {
 
     /** 红线：前台 VO 只允许匿名字段，禁止出现任何真实身份字段 */
     public record TreeholePostVO(String id, String anonymousNickname, String content,
-            int hugCount, boolean huggedByMe, LocalDateTime createdAt) { }
+            int hugCount, boolean huggedByMe, LocalDateTime createdAt, String topic, int commentCount) { }
+
+    /** 红线：评论 VO 同样只有匿名称呼；host 表示洞主本人回复，mine 仅告诉当前用户「这是你」 */
+    public record TreeholeCommentVO(String id, String anonymousName, String content, String replyToName,
+            boolean host, boolean mine, LocalDateTime createdAt) { }
 
     /** 管理后台专用：举报人可溯源（前台无此接口） */
     public record TreeholeReportVO(String id, String postId, String reporterId, String reporterNickname,
@@ -26,5 +34,8 @@ public final class TreeholeDtos {
 
     public record TreeholeAdminPostVO(String id, String authorId, String authorNickname,
             String authorEmail, String anonymousNickname, String content, int hugCount,
-            boolean hidden, String moderationReason, LocalDateTime createdAt) { }
+            boolean hidden, String moderationReason, LocalDateTime createdAt, String topic, int commentCount) { }
+
+    public record TreeholeAdminCommentVO(String id, String postId, String authorId, String authorNickname,
+            String authorEmail, String anonymousName, String content, boolean hidden, LocalDateTime createdAt) { }
 }

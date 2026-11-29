@@ -15,15 +15,20 @@ public interface TreeholeMapper extends BaseMapper<Post> {
     void resolvedBy(@Param("s") long s,@Param("id") long id,@Param("actor") long actor);
 
     /** 红线：树洞 feed 不 join unilink_user，任何查询不得带真实身份字段 */
-    String FEED_FILTER = "FROM post p WHERE p.school_id=#{schoolId} AND p.type='treehole' AND p.hidden=FALSE";
+    String FEED_FILTER = "FROM post p WHERE p.school_id=#{schoolId} AND p.type='treehole' AND p.hidden=FALSE"
+            + "<if test=\"topic != null and topic != ''\"> AND p.topic=#{topic}</if>";
 
-    @Select("SELECT p.id,p.anonymous_nickname,p.content,p.hug_count,p.hidden,p.created_at " + FEED_FILTER
-            + " ORDER BY p.created_at DESC,p.id DESC LIMIT #{limit} OFFSET #{offset}")
-    List<TreeholeRow> feed(@Param("schoolId") Long schoolId,
+    @Select("<script>SELECT p.id,p.anonymous_nickname,p.content,p.hug_count,p.hidden,p.created_at,p.topic,p.comment_count "
+            + FEED_FILTER
+            + "<choose><when test=\"sort == 'hot'\"> ORDER BY (p.hug_count + p.comment_count * 2) DESC,p.created_at DESC,p.id DESC</when>"
+            + "<when test=\"sort == 'replied'\"> ORDER BY COALESCE(p.last_commented_at,p.created_at) DESC,p.id DESC</when>"
+            + "<otherwise> ORDER BY p.created_at DESC,p.id DESC</otherwise></choose>"
+            + " LIMIT #{limit} OFFSET #{offset}</script>")
+    List<TreeholeRow> feed(@Param("schoolId") Long schoolId, @Param("topic") String topic, @Param("sort") String sort,
             @Param("offset") int offset, @Param("limit") int limit);
 
-    @Select("SELECT COUNT(*) " + FEED_FILTER)
-    long feedCount(@Param("schoolId") Long schoolId);
+    @Select("<script>SELECT COUNT(*) " + FEED_FILTER + "</script>")
+    long feedCount(@Param("schoolId") Long schoolId, @Param("topic") String topic);
 
     @Select("SELECT * FROM post WHERE school_id=#{schoolId} AND id=#{id} AND type='treehole'")
     Post post(@Param("schoolId") Long schoolId, @Param("id") Long id);
@@ -81,7 +86,7 @@ public interface TreeholeMapper extends BaseMapper<Post> {
             @Param("action") String action, @Param("note") String note, @Param("now") LocalDateTime now);
 
     @Select("SELECT p.id,p.author_id,u.nickname author_nickname,u.email author_email,p.anonymous_nickname,"
-            + "p.content,p.hug_count,p.hidden,p.moderation_reason,p.created_at FROM post p"
+            + "p.content,p.hug_count,p.hidden,p.moderation_reason,p.created_at,p.topic,p.comment_count FROM post p"
             + " JOIN unilink_user u ON u.id=p.author_id AND u.school_id=p.school_id"
             + " WHERE p.school_id=#{schoolId} AND p.type='treehole'"
             + " ORDER BY p.created_at DESC,p.id DESC LIMIT #{limit} OFFSET #{offset}")

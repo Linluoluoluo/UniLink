@@ -27,11 +27,12 @@
             <template #empty><el-empty :description="schoolId === null ? '选择学校后查看帖子' : '这个学校还没有树洞帖子'" :image-size="85" /></template>
             <el-table-column label="内容" min-width="240"><template #default="{ row }"><div class="post-preview">{{ row.content }}</div></template></el-table-column>
             <el-table-column label="匿名昵称" min-width="150"><template #default="{ row }"><div class="person"><span class="person-avatar">🎭</span><span class="row-title">{{ row.anonymousNickname }}</span></div></template></el-table-column>
-            <el-table-column label="抱抱" width="80"><template #default="{ row }"><span class="row-number">🤗 {{ row.hugCount }}</span></template></el-table-column>
+            <el-table-column label="话题" width="90"><template #default="{ row }"><span class="row-note">{{ row.topic ? '#' + row.topic : '—' }}</span></template></el-table-column>
+            <el-table-column label="互动" width="110"><template #default="{ row }"><span class="row-number">🤗 {{ row.hugCount }} · 💬 {{ row.commentCount }}</span></template></el-table-column>
             <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="row.hidden ? 'danger' : 'success'">{{ row.hidden ? '已下架' : '正常' }}</el-tag></template></el-table-column>
             <el-table-column label="下架原因" min-width="135"><template #default="{ row }"><span class="row-note">{{ row.moderationReason || '—' }}</span></template></el-table-column>
             <el-table-column label="发布时间" width="165"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
-            <el-table-column label="操作" width="96"><template #default="{ row }"><el-button size="small" @click="tracePost = row">查看详情</el-button></template></el-table-column>
+            <el-table-column label="操作" width="96"><template #default="{ row }"><el-button size="small" @click="openTrace(row)">查看详情</el-button></template></el-table-column>
           </el-table>
           <div class="table-footer"><p>{{ postTotal }} 条帖子</p><el-pagination v-model:current-page="postPage" :page-size="20" :total="postTotal" layout="prev, pager, next" @current-change="loadPosts" /></div>
         </div>
@@ -43,6 +44,13 @@
         <p class="review-note">{{ tracePost.content }}</p>
         <dl class="review-detail-list"><div><dt>真实发帖人</dt><dd>{{ tracePost.authorNickname }}</dd></div><div><dt>邮箱</dt><dd>{{ tracePost.authorEmail }}</dd></div><div><dt>发布时间</dt><dd>{{ formatTime(tracePost.createdAt) }}</dd></div></dl>
         <p v-if="tracePost.moderationReason" class="review-note">{{ tracePost.moderationReason }}</p>
+        <h3 class="trace-title">匿名评论溯源 · {{ traceComments.length }}</h3>
+        <p v-if="!traceComments.length" class="row-note">暂无评论</p>
+        <div v-for="comment in traceComments" :key="comment.id" class="trace-comment" :class="{ 'is-hidden': comment.hidden }">
+          <div class="trace-comment-head"><strong>{{ comment.anonymousName }}</strong><span class="row-note">真实身份：{{ comment.authorNickname }} · {{ comment.authorEmail }}</span></div>
+          <p>{{ comment.content }}</p>
+          <div class="trace-comment-foot"><span class="row-note">{{ formatTime(comment.createdAt) }}</span><el-tag v-if="comment.hidden" type="info" size="small">已下架</el-tag><el-button v-else size="small" type="danger" plain @click="hideComment(comment.id)">下架评论</el-button></div>
+        </div>
       </div>
     </el-drawer>
     <el-drawer v-model="resolveVisible" title="处理举报" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
@@ -64,7 +72,7 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'
-import { actionLabel, listTreeholePosts, listTreeholeReports, resolveTreeholeReport, statusLabel, type TreeholeAdminPost, type TreeholeReport } from '@/api/treehole'
+import { actionLabel, hideTreeholeComment, listTreeholeComments, listTreeholePosts, listTreeholeReports, resolveTreeholeReport, statusLabel, type TreeholeAdminComment, type TreeholeAdminPost, type TreeholeReport } from '@/api/treehole'
 const schoolId = ref<number | null>(null)
 const tab = ref('reports')
 const statusFilter = ref('')
@@ -73,6 +81,7 @@ const posts = ref<TreeholeAdminPost[]>([]), postPage = ref(1), postTotal = ref(0
 const loading = ref(false)
 const resolveVisible = ref(false), resolving = ref(false)
 const tracePost = ref<TreeholeAdminPost | null>(null)
+const traceComments = ref<TreeholeAdminComment[]>([])
 const resolveTarget = ref<TreeholeReport | null>(null)
 const resolveAction = ref('hide'), resolveNote = ref('')
 let revision = 0
@@ -95,6 +104,22 @@ async function loadPosts() {
   const selectedPage = postPage.value
   try { const result = await listTreeholePosts(selectedSchool, selectedPage); if (schoolId.value !== selectedSchool || postPage.value !== selectedPage) return; posts.value = result.items; postTotal.value = result.total }
   catch (error) { console.error(error) }
+}
+async function openTrace(post: TreeholeAdminPost) {
+  tracePost.value = post
+  traceComments.value = []
+  if (schoolId.value === null) return
+  try { traceComments.value = await listTreeholeComments(schoolId.value, post.id) }
+  catch (error) { console.error(error) }
+}
+async function hideComment(id: string) {
+  if (schoolId.value === null || tracePost.value === null) return
+  try {
+    await hideTreeholeComment(schoolId.value, id)
+    ElMessage.success('评论已下架，前台立即不可见')
+    traceComments.value = await listTreeholeComments(schoolId.value, tracePost.value.id)
+    await loadPosts()
+  } catch (error) { console.error(error) }
 }
 function openResolve(report: TreeholeReport) {
   resolveTarget.value = report
@@ -121,5 +146,10 @@ function formatTime(s: string): string { return s ? s.replace('T', ' ').slice(0,
 @import './buddy-ui.css';
 .report-filter { display: flex; align-items: center; gap: 18px; }.report-filter h2 { margin: 0; }
 .post-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #65758f; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.trace-title { margin: 18px 0 4px; font-size: 15px; }
+.trace-comment { padding: 12px; border: 1px solid #e6ebf2; border-radius: 10px; background: #fbfcfe; }
+.trace-comment.is-hidden { opacity: .6; }
+.trace-comment p { margin: 8px 0; color: #44526b; font-size: 13px; line-height: 1.7; }
+.trace-comment-head, .trace-comment-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .action-list { display: flex; flex-direction: column; align-items: flex-start; gap: 13px; }.action-list .el-radio { height: auto; margin-right: 0; white-space: normal; }
 </style>

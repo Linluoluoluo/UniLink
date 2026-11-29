@@ -1,24 +1,34 @@
 <template>
   <view class="page refined-page rf-plum ul-page">
     <view class="ul-page-header">
-      <view class="rf-title-block"><text class="ul-section-title">同校匿名交流</text><text class="rf-muted">{{ total }} 条</text></view>
+      <view class="rf-title-block"><text class="ul-section-title">同校匿名交流</text><text class="rf-muted">{{ total }} 条 · 前台永不显示真实身份</text></view>
       <button class="ul-primary publish-btn" @click="publish"><text>＋</text> 说出心事</button>
     </view>
+    <view class="hole-sorts" aria-label="排序方式">
+      <button v-for="item in treeholeSorts" :key="item.value" class="hole-sort" :aria-pressed="sort === item.value" @click="changeSort(item.value)">{{ item.label }}</button>
+    </view>
+    <scroll-view scroll-x class="hole-topics" aria-label="话题筛选">
+      <view class="hole-topic-row">
+        <button class="hole-topic" :aria-pressed="!topic" @click="changeTopic('')">全部</button>
+        <button v-for="item in treeholeTopics" :key="item" class="hole-topic" :aria-pressed="topic === item" @click="changeTopic(item)">#{{ item }}</button>
+      </view>
+    </scroll-view>
     <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
     <view v-else class="treehole-feed">
       <view v-for="post in posts" :key="post.id" class="ul-panel treehole-card" @click="open(post.id)">
         <view class="treehole-head">
           <text class="treehole-avatar">🎭</text>
           <view style="flex: 1; min-width: 0"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }}</text></view>
+          <text v-if="post.topic" class="hole-topic-tag">#{{ post.topic }}</text>
         </view>
-        <text class="treehole-content">{{ post.content }}</text>
+        <text class="treehole-content hole-clamp">{{ post.content }}</text>
         <view class="treehole-footer">
           <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click.stop="toggleHug(post)">🤗 抱抱 {{ post.hugCount }}</button>
-          <button class="report-link" @click.stop="open(post.id)">查看详情 ›</button>
+          <button class="hole-reply" @click.stop="open(post.id)">💬 {{ post.commentCount ? `${post.commentCount} 条回复` : '来回复' }}</button>
         </view>
       </view>
     </view>
-    <view v-if="!posts.length && !loading && !loadError" class="ul-panel ul-state"><text class="ul-state-symbol">🌳</text><text class="ul-state-title">树洞里还没有心事</text></view>
+    <view v-if="!posts.length && !loading && !loadError" class="ul-panel ul-state"><text class="ul-state-symbol">🌳</text><text class="ul-state-title">{{ topic ? `#${topic} 下还没有心事` : '树洞里还没有心事' }}</text></view>
     <button v-if="posts.length < total && !loadError" class="ul-secondary load-more" :disabled="loading" @click="load(true)">加载更多心事</button>
     <text v-if="loading" class="loading-text">正在倾听树洞…</text>
   </view>
@@ -27,12 +37,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
-import { hugTreehole, listTreeholePosts, timeAgo, unhugTreehole, type TreeholePost } from '@/api/treehole'
+import { hugTreehole, listTreeholePosts, timeAgo, treeholeSorts, treeholeTopics, unhugTreehole, type TreeholePost, type TreeholeSort } from '@/api/treehole'
 import { ensureCampus } from '@/pages/buddy/guard'
 const posts = ref<TreeholePost[]>([])
 const loading = ref(false)
 const loadError = ref(false)
 const total = ref(0)
+const topic = ref('')
+const sort = ref<TreeholeSort>('latest')
 let page = 0
 let revision = 0
 let timer: ReturnType<typeof setInterval> | undefined
@@ -42,13 +54,15 @@ async function load(more = false) {
   loading.value = true
   loadError.value = false
   try {
-    const result = await listTreeholePosts(nextPage)
+    const result = await listTreeholePosts(nextPage, topic.value, sort.value)
     if (requestRevision !== revision) return
     posts.value = more ? [...posts.value, ...result.items] : result.items
-    total.value = result.total; page = nextPage
+    total.value = Number(result.total); page = nextPage
   } catch (error) { if (requestRevision === revision) loadError.value = true; console.error(error) }
   finally { if (requestRevision === revision) loading.value = false }
 }
+function changeTopic(value: string) { topic.value = value; load(false) }
+function changeSort(value: TreeholeSort) { sort.value = value; load(false) }
 async function toggleHug(post: TreeholePost) {
   try {
     const updated = post.huggedByMe ? await unhugTreehole(post.id) : await hugTreehole(post.id)
@@ -76,3 +90,16 @@ onUnload(stopTimer)
 <style scoped src="./treehole-ui.css"></style>
 
 <style scoped src="../../components/refined-mobile.css"></style>
+<style scoped>
+.hole-sorts { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #ece6ef; }
+.hole-sort { flex: 1; min-height: 36px; margin: 0; padding: 0; border-radius: 10px; color: #6c5a74; background: transparent; font-size: 13px; line-height: 36px; }
+.hole-sort[aria-pressed="true"] { color: #4c2f5c; background: #fffdfb; font-weight: 750; box-shadow: 0 2px 6px #4c2f5c14; }
+.hole-sort::after, .hole-topic::after, .hole-reply::after { border: 0; }
+.hole-topics { width: 100%; white-space: nowrap; }
+.hole-topic-row { display: inline-flex; gap: 6px; padding-bottom: 2px; }
+.hole-topic { flex-shrink: 0; min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid #e3d9e6; border-radius: 999px; color: #6c5a74; background: #fffdfb; font-size: 12px; line-height: 30px; }
+.hole-topic[aria-pressed="true"] { border-color: transparent; color: #fff; background: #6b4a7b; font-weight: 700; }
+.hole-topic-tag { flex-shrink: 0; padding: 2px 8px; border-radius: 7px; color: #6b4a7b; background: #f1e7f4; font-size: 11px; font-weight: 700; }
+.hole-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.hole-reply { flex-shrink: 0; min-height: 38px; margin: 0; padding: 0 12px; border-radius: 20px; color: #6b4a7b; background: #f5eef7; font-size: 12px; font-weight: 600; line-height: 38px; }
+</style>

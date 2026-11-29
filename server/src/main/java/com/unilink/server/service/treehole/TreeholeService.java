@@ -5,7 +5,9 @@ import com.unilink.server.common.*;
 import com.unilink.server.dto.treehole.TreeholeDtos.*;
 import com.unilink.server.entity.buddy.BuddyModels.Post;
 import com.unilink.server.entity.treehole.TreeholeModels.*;
+import com.unilink.server.entity.interaction.InteractionModels.*;
 import com.unilink.server.mapper.SchoolMapper;
+import com.unilink.server.mapper.interaction.PostInteractionMapper;
 import com.unilink.server.mapper.treehole.TreeholeMapper;
 import com.unilink.server.treehole.TreeholeErrorCode;
 import java.time.*;
@@ -22,12 +24,17 @@ public class TreeholeService {
     private static final List<String> ANIMALS = List.of(
             "鲨鱼", "猫", "刺猬", "企鹅", "狐狸", "考拉", "兔子", "海豚", "猫头鹰", "水獭");
     private static final Set<String> ACTIONS = Set.of("hide", "warn", "ban", "dismiss");
+    /** 参考北大树洞的话题标签：发帖时可选，列表可按话题筛选 */
+    public static final List<String> TOPICS = List.of("日常", "学业", "情感", "求助", "吐槽", "失物招领");
+    private static final Set<String> SORTS = Set.of("latest", "hot", "replied");
+    private static final String HOST_NAME = "洞主";
 
     private final TreeholeMapper mapper;
     private final SchoolMapper schools;
     private final Clock clock;
     private final Random random;
     @Autowired private com.unilink.server.service.activity.ActivityService workflows;
+    @Autowired private PostInteractionMapper interactions;
 
     @Autowired
     public TreeholeService(TreeholeMapper mapper, SchoolMapper schools) {
@@ -75,21 +82,27 @@ public class TreeholeService {
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(authorId); post.setType("treehole");
         post.setTitle(""); post.setContent(req.content());
-        post.setStatus("visible"); post.setHidden(false); post.setHugCount(0);
+        post.setTopic(topic(req.topic()));
+        post.setStatus("visible"); post.setHidden(false); post.setHugCount(0); post.setCommentCount(0);
         post.setAnonymousNickname(nickname());
         mapper.insert(post);
         return toVO(post, false);
     }
 
-    public PageVO<TreeholePostVO> list(int page, int size) {
+    public PageVO<TreeholePostVO> list(int page, int size) { return list(page, size, null, "latest"); }
+
+    public PageVO<TreeholePostVO> list(int page, int size, String topic, String sort) {
         Long schoolId = school();
         Long userId = UserContext.requireUserId();
         page(page, size);
-        List<TreeholeRow> rows = mapper.feed(schoolId, (page - 1) * size, size);
+        String cleanTopic = topic(topic);
+        String cleanSort = sort == null || sort.isBlank() ? "latest" : sort.trim();
+        if (!SORTS.contains(cleanSort)) { throw new BizException(ErrorCode.BAD_REQUEST, "未知排序方式"); }
+        List<TreeholeRow> rows = mapper.feed(schoolId, cleanTopic, cleanSort, (page - 1) * size, size);
         Set<Long> hugged = rows.isEmpty()?Set.of():new HashSet<>(mapper.huggedPostIds(schoolId, userId,
                 rows.stream().map(TreeholeRow::getId).toList()));
         List<TreeholePostVO> items = rows.stream().map(row -> toVO(row, hugged)).toList();
-        return new PageVO<>(items, mapper.feedCount(schoolId), page, size);
+        return new PageVO<>(items, mapper.feedCount(schoolId, cleanTopic), page, size);
     }
 
     public TreeholePostVO detail(Long id) {
@@ -123,6 +136,61 @@ public class TreeholeService {
         int removed = mapper.deleteHug(schoolId, id, userId);
         if (removed == 1) { mapper.decHug(schoolId, id, now()); }
         return toVO(requireVisible(schoolId, id), false);
+    }
+
+    public List<String> topics() { return TOPICS; }
+
+    public List<TreeholeCommentVO> comments(Long postId) {
+        Long schoolId = school();
+        Long userId = UserContext.requireUserId();
+        requireVisible(schoolId, postId);
+        return interactions.anonymousComments(schoolId, postId, userId).stream().map(this::toCommentVO).toList();
+    }
+
+    /**
+     * 匿名评论（参考北大树洞「洞主 / Alice / Bob」）：同一帖子内同一人的称呼固定，
+     * 帖主显示为「洞主」，其他人按首次评论顺序依次为「同学A、同学B…」。锁帖子行保证并发下编号不重复。
+     */
+    @Transactional
+    public TreeholeCommentVO comment(Long postId, CommentReq req) {
+        Long schoolId = school();
+        Long userId = UserContext.requireUserId();
+        if (Boolean.TRUE.equals(mapper.banned(schoolId, userId))) {
+            throw new BizException(ErrorCode.FORBIDDEN, "你的树洞发言权限已暂停，其他模块不受影响");
+        }
+        Post post = interactions.lockPost(schoolId, postId, "treehole");
+        if (post == null || Boolean.TRUE.equals(post.getHidden())) { throw new BizException(TreeholeErrorCode.POST_NOT_FOUND); }
+        String content = req.content().trim();
+        if (content.isEmpty()) { throw new BizException(ErrorCode.BAD_REQUEST, "评论内容不能为空"); }
+        String replyTo = null;
+        if (req.replyToId() != null) {
+            CommentRef target = interactions.comment(schoolId, req.replyToId());
+            if (target == null || !postId.equals(target.getPostId()) || Boolean.TRUE.equals(target.getHidden())) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "回复的评论不存在");
+            }
+            replyTo = target.getAnonymousName();
+        }
+        String name = anonymousName(schoolId, post, userId);
+        long id = IdWorker.getId();
+        LocalDateTime time = now();
+        interactions.insertComment(id, schoolId, postId, userId, content, name, replyTo, time);
+        interactions.incComment(schoolId, postId, time);
+        return new TreeholeCommentVO(Long.toString(id), name, content, replyTo, HOST_NAME.equals(name), true, time);
+    }
+
+    private String anonymousName(Long schoolId, Post post, Long userId) {
+        if (userId.equals(post.getAuthorId())) { return HOST_NAME; }
+        String existing = interactions.existingAnonymousName(schoolId, post.getId(), userId);
+        if (existing != null) { return existing; }
+        int index = interactions.guestCommenters(schoolId, post.getId(), post.getAuthorId());
+        return index < 26 ? "同学" + (char) ('A' + index) : "同学" + (index + 1);
+    }
+
+    private String topic(String value) {
+        if (value == null || value.isBlank()) { return null; }
+        String clean = value.trim();
+        if (!TOPICS.contains(clean)) { throw new BizException(ErrorCode.BAD_REQUEST, "未知树洞话题"); }
+        return clean;
     }
 
     public void report(Long postId, ReportReq req) {
@@ -175,6 +243,31 @@ public class TreeholeService {
         return new PageVO<>(items, mapper.adminPostCount(schoolId), page, size);
     }
 
+    public List<TreeholeAdminCommentVO> adminComments(Long schoolId, Long postId) {
+        adminSchool(schoolId);
+        return interactions.adminComments(schoolId, postId).stream().map(row -> new TreeholeAdminCommentVO(
+                row.getId().toString(), row.getPostId().toString(), row.getAuthorId().toString(),
+                row.getAuthorNickname(), row.getAuthorEmail(), row.getAnonymousName(), row.getContent(),
+                Boolean.TRUE.equals(row.getHidden()), row.getCreatedAt())).toList();
+    }
+
+    @Transactional
+    public void adminHideComment(Long schoolId, Long commentId) {
+        adminSchool(schoolId);
+        CommentRef ref = interactions.comment(schoolId, commentId);
+        if (ref == null) { throw new BizException(ErrorCode.NOT_FOUND, "评论不存在"); }
+        if (interactions.hideComment(schoolId, commentId) == 1) {
+            interactions.decComment(schoolId, ref.getPostId(), now());
+            workflows.audit(schoolId, "treehole-comment-hide", commentId, "管理员下架评论", "visible", "hidden");
+        }
+    }
+
+    private TreeholeCommentVO toCommentVO(AnonymousCommentRow row) {
+        return new TreeholeCommentVO(row.getId().toString(), row.getAnonymousName(), row.getContent(),
+                row.getReplyToName(), HOST_NAME.equals(row.getAnonymousName()), Boolean.TRUE.equals(row.getMine()),
+                row.getCreatedAt());
+    }
+
     private Post requireVisible(Long schoolId, Long id) {
         Post post = mapper.post(schoolId, id);
         if (post == null || Boolean.TRUE.equals(post.getHidden())) {
@@ -185,12 +278,14 @@ public class TreeholeService {
 
     private TreeholePostVO toVO(TreeholeRow row, Set<Long> hugged) {
         return new TreeholePostVO(row.getId().toString(), row.getAnonymousNickname(), row.getContent(),
-                row.getHugCount() == null ? 0 : row.getHugCount(), hugged.contains(row.getId()), row.getCreatedAt());
+                row.getHugCount() == null ? 0 : row.getHugCount(), hugged.contains(row.getId()), row.getCreatedAt(),
+                row.getTopic(), row.getCommentCount() == null ? 0 : row.getCommentCount());
     }
 
     private TreeholePostVO toVO(Post post, boolean huggedByMe) {
         return new TreeholePostVO(post.getId().toString(), post.getAnonymousNickname(), post.getContent(),
-                post.getHugCount() == null ? 0 : post.getHugCount(), huggedByMe, post.getCreatedAt());
+                post.getHugCount() == null ? 0 : post.getHugCount(), huggedByMe, post.getCreatedAt(),
+                post.getTopic(), post.getCommentCount() == null ? 0 : post.getCommentCount());
     }
 
     private TreeholeReportVO toReportVO(ReportRow row) {
@@ -203,6 +298,7 @@ public class TreeholeService {
         return new TreeholeAdminPostVO(row.getId().toString(), row.getAuthorId().toString(),
                 row.getAuthorNickname(), row.getAuthorEmail(), row.getAnonymousNickname(), row.getContent(),
                 row.getHugCount() == null ? 0 : row.getHugCount(), Boolean.TRUE.equals(row.getHidden()),
-                row.getModerationReason(), row.getCreatedAt());
+                row.getModerationReason(), row.getCreatedAt(), row.getTopic(),
+                row.getCommentCount() == null ? 0 : row.getCommentCount());
     }
 }

@@ -4,10 +4,25 @@ export interface PageResult<T> { items: T[]; total: number; page: number; pageSi
 export interface TreeholePost {
   id: string; anonymousNickname: string; content: string | null
   hugCount: number; huggedByMe: boolean; createdAt: string
+  topic: string | null; commentCount: number
 }
-export interface CreateTreehole { content: string }
-export function listTreeholePosts(page: number) {
-  return request<PageResult<TreeholePost>>({ url: '/treehole/posts', data: { page, pageSize: 20 } })
+/** 红线：评论只有匿名称呼。host = 洞主本人；mine = 当前用户自己发的 */
+export interface TreeholeComment {
+  id: string; anonymousName: string; content: string; replyToName: string | null
+  host: boolean; mine: boolean; createdAt: string
+}
+export type TreeholeSort = 'latest' | 'hot' | 'replied'
+export const treeholeSorts: { value: TreeholeSort; label: string }[] = [
+  { value: 'latest', label: '最新' }, { value: 'hot', label: '热门' }, { value: 'replied', label: '最新回复' },
+]
+export const treeholeTopics = ['日常', '学业', '情感', '求助', '吐槽', '失物招领']
+export interface CreateTreehole { content: string; topic?: string | null }
+export function listTreeholePosts(page: number, topic = '', sort: TreeholeSort = 'latest') {
+  return request<PageResult<TreeholePost>>({ url: '/treehole/posts', data: { page, pageSize: 20, topic, sort } })
+}
+export function listTreeholeComments(id: string) { return request<TreeholeComment[]>({ url: `/treehole/posts/${id}/comments` }) }
+export function commentTreehole(id: string, content: string, replyToId: string | null) {
+  return request<TreeholeComment>({ url: `/treehole/posts/${id}/comments`, method: 'POST', data: { content, replyToId } })
 }
 export function getTreeholePost(id: string) { return request<TreeholePost>({ url: `/treehole/posts/${id}` }) }
 export function createTreeholePost(data: CreateTreehole) { return request<TreeholePost>({ url: '/treehole/posts', method: 'POST', data: { ...data } }) }

@@ -10,6 +10,17 @@ export interface TreeholeAdminPost {
   id: string; authorId: string; authorNickname: string; authorEmail: string
   anonymousNickname: string; content: string; hugCount: number
   hidden: boolean; moderationReason: string | null; createdAt: string
+  topic: string | null; commentCount: number
+}
+export interface TreeholeAdminComment {
+  id: string; postId: string; authorId: string; authorNickname: string; authorEmail: string
+  anonymousName: string; content: string; hidden: boolean; createdAt: string
+}
+export function listTreeholeComments(schoolId: number, postId: string) {
+  return request<TreeholeAdminComment[]>({ url: `/admin/treehole/posts/${postId}/comments?schoolId=${schoolId}` })
+}
+export function hideTreeholeComment(schoolId: number, id: string) {
+  return request<void>({ url: `/admin/treehole/comments/${id}/hide?schoolId=${schoolId}`, method: 'PUT' })
 }
 export function listTreeholeReports(schoolId: number, status: string, page: number) {
   const parameters = new URLSearchParams({ schoolId: String(schoolId), page: String(page), pageSize: '20' })
