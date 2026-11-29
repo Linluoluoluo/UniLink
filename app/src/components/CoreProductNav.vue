@@ -11,16 +11,18 @@
       >
         <text class="core-nav-icon" aria-hidden="true">{{ item.icon }}</text>
         <text>{{ item.label }}</text>
-        <text v-if="item.key === active" class="active-dot" aria-hidden="true" />
+        <text v-if="item.key === 'activity' && taskCount" class="task-badge" :aria-label="`${taskCount} 项待处理`">{{ taskCount > 99 ? '99+' : taskCount }}</text>
       </button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { listNotices } from '@/api/activity'
+import { pendingActivityTasks } from '@/pages/activity/notice-routing'
 
-type NavKey = 'discover' | 'buddy' | 'team' | 'activity' | 'profile'
+type NavKey = 'buddy' | 'team' | 'reunion' | 'activity' | 'messages' | 'profile'
 
 interface NavItem {
   key: NavKey
@@ -29,23 +31,29 @@ interface NavItem {
   url: string
 }
 
-const props = withDefaults(defineProps<{ active: NavKey; student?: boolean }>(), { student: true })
+const props = defineProps<{ active: NavKey; student: boolean; pendingCount?: number }>()
+const loadedCount = ref(0)
+const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
 const items: NavItem[] = [
-  { key: 'discover', label: '发现', icon: '⌂', url: '/pages/index/index' },
   { key: 'buddy', label: '找搭子', icon: '◎', url: '/pages/buddy/list' },
   { key: 'team', label: '组队', icon: '◇', url: '/pages/team/list' },
-  { key: 'activity', label: '活动', icon: '◷', url: '/pages/activity/list' },
+  { key: 'reunion', label: '回校局', icon: '⌂', url: '/pages/reunion/list' },
+  { key: 'activity', label: '我的安排', icon: '◷', url: '/pages/activity/list' },
+  { key: 'messages', label: '消息', icon: '◌', url: '/pages/chat/list' },
   { key: 'profile', label: '我的', icon: '♙', url: '/pages/profile/index' },
 ]
-const visibleItems = computed(() => props.student ? items : items.filter(item => ['discover', 'activity', 'profile'].includes(item.key)))
+const visibleItems = computed(() => items.filter(item => props.student ? item.key !== 'reunion' : !['buddy', 'team'].includes(item.key)))
+
+onMounted(async () => {
+  if (props.pendingCount !== undefined) return
+  try {
+    loadedCount.value = pendingActivityTasks(await listNotices(), props.student).length
+  } catch (error) { console.error(error) }
+})
 
 function open(item: NavItem) {
   if (item.key === props.active) return
-  if (item.key === 'discover') {
-    uni.reLaunch({ url: item.url })
-    return
-  }
   uni.redirectTo({ url: item.url })
 }
 </script>
@@ -92,9 +100,9 @@ function open(item: NavItem) {
 .core-nav-item::after { border: 0; }
 .core-nav-item.active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); font-weight: 600; }
 .core-nav-icon { font-size: 15px; }
-.active-dot { position: absolute; right: 8px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--ul-coral, #eb745f); }
+.task-badge { position: absolute; right: 3px; top: 2px; min-width: 13px; padding: 1px 3px; text-align: center; color: #fff; background: #b6384d; border-radius: 10px; font-size: 9px; }
 
-@media (max-width: 420px) {
+@media (max-width: 520px) {
   .core-nav-item { flex-direction: column; gap: 2px; padding: 4px 2px; }
   .core-nav-icon { font-size: 14px; }
 }

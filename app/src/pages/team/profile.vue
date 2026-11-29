@@ -34,17 +34,6 @@
         </view>
       </view>
     </PublishSection>
-    <PublishSection title="我的申请" icon="▤" tone="recruit" :summary="myApplications.length + ' 条记录'" :open="activeStep === 2" :done="false" @toggle="toggleStep(2)">
-      <view class="application-tools"><button class="pub-action" :disabled="loadingMine" @click="loadMine">{{ loadingMine ? '刷新中…' : '刷新' }}</button></view>
-      <text v-if="!myApplications.length && !loadingMine" class="pub-muted">暂无申请记录</text>
-      <button v-for="application in myApplications" :key="application.id" class="application-row" @click="openTeam(application.teamId)">
-        <view class="application-info">
-          <text class="application-status" :class="'status-' + application.status">{{ applicationStatusLabel(application.status) }}</text>
-          <text class="pub-muted">{{ beijingTime(application.createdAt) }} · {{ application.skillTags.join(' / ') }}</text>
-        </view>
-        <text aria-hidden="true">↗</text>
-      </button>
-    </PublishSection>
   </PublishComposer>
 </template>
 
@@ -55,8 +44,8 @@ import PublishComposer from '@/components/PublishComposer.vue'
 import PublishSection from '@/components/PublishSection.vue'
 import PublishStepper from '@/components/PublishStepper.vue'
 import {
-  applicationStatusLabel, beijingTime, createSkillTag, getMyTeamProfile, listCompetitions,
-  listMyApplications, listSkillTags, saveMyTeamProfile, type Competition, type SkillTag, type TeamApplication,
+  createSkillTag, getMyTeamProfile, listCompetitions,
+  listSkillTags, saveMyTeamProfile, type Competition, type SkillTag,
 } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
@@ -69,8 +58,6 @@ const weeklyHours = ref(10)
 const targetEvent = ref('')
 const creatingTag = ref(false)
 const saving = ref(false)
-const myApplications = ref<TeamApplication[]>([])
-const loadingMine = ref(false)
 
 const eventNames = computed(() => [...new Set(competitions.value.map(competition => competition.name))])
 const tagNames = computed(() => [...new Set([...tags.value.map(tag => tag.name), ...selectedTags.value])])
@@ -114,13 +101,6 @@ async function save() {
   } catch (error) { console.error(error) } finally { saving.value = false }
 }
 
-async function loadMine() {
-  loadingMine.value = true
-  try { myApplications.value = await listMyApplications() } catch (error) { console.error(error) } finally { loadingMine.value = false }
-}
-
-function openTeam(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
-
 onShow(async () => {
   const user = await ensureCampus()
   if (!user) return
@@ -132,16 +112,5 @@ onShow(async () => {
     weeklyHours.value = profile.weeklyHours || (profile.skillTags.length || profile.targetEvent ? 0 : 10)
     targetEvent.value = profile.targetEvent || ''
   } catch (error) { console.error(error) }
-  await loadMine()
 })
 </script>
-
-<style scoped>
-.application-tools { display: flex; justify-content: flex-end; }
-.application-row { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--pub-line); text-align: left; background: transparent; }
-.application-info { display: grid; gap: 4px; min-width: 0; }
-.application-status { font-weight: 650; }
-.status-pending { color: var(--pub-gold); }
-.status-accepted { color: var(--pub-green); }
-.status-rejected { color: var(--pub-error); }
-</style>
