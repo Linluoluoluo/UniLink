@@ -14,11 +14,11 @@
         <el-menu-item index="/alumni"><el-icon><School /></el-icon><span>校友管理</span></el-menu-item>
         <el-menu-item index="/treehole"><el-icon><Moon /></el-icon><span>树洞管理</span></el-menu-item>
         <el-menu-item index="/buddy"><el-icon><Coffee /></el-icon><span>搭子局管理</span></el-menu-item>
-        <el-menu-item index="/punctuality"><el-icon><Star /></el-icon><span>靠谱值与赴约记录</span></el-menu-item>
         <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><span>私聊与好友</span></el-menu-item>
         <el-menu-item index="/groups"><el-icon><UserFilled /></el-icon><span>建群管理</span></el-menu-item>
         <el-menu-item index="/workflow"><el-icon><List /></el-icon><span>活动与处理历史</span></el-menu-item>
         <el-menu-item index="/teams"><el-icon><Trophy /></el-icon><span>组队科研管理</span></el-menu-item>
+        <el-menu-item index="/info"><el-icon><Notebook /></el-icon><span>校园资讯</span></el-menu-item>
       </el-menu>
       <div v-if="authStore.me" class="aside-status"><span class="status-dot" />{{ authStore.me.schoolName || '校园管理' }}</div>
     </el-aside>
@@ -49,9 +49,9 @@ import {
   Coffee,
   List,
   Moon,
+  Notebook,
   Postcard,
   School,
-  Star,
   Trophy,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -66,11 +66,11 @@ const pageTitles: Record<string, string> = {
   '/alumni': '校友管理',
   '/treehole': '树洞管理',
   '/buddy': '搭子局管理',
-  '/punctuality': '靠谱值与赴约记录',
   '/chat': '私聊与好友',
   '/groups': '建群管理',
   '/workflow': '活动与处理历史',
   '/teams': '组队科研管理',
+  '/info': '校园资讯',
 }
 const pageTitle = computed(() => pageTitles[route.path] ?? '校园运营')
 
