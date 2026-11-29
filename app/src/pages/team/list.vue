@@ -1,15 +1,18 @@
 <template>
-  <view class="page ul-page recruitment-page team-page">
+  <view class="page ul-page recruitment-page recruitment-blackberry">
     <view class="recruitment-heading">
-      <text class="ul-title">科研竞赛组队</text>
-      <view v-if="student" class="recruitment-actions">
-        <button class="ul-primary recruitment-action" @click="goCreate">＋ 发起组队</button>
+      <view class="recruitment-label">
+        <button v-if="student" class="recruitment-context" aria-label="打开校园" @click="openCampus">
+          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text> <RecruitmentIcon name="down" />
+        </button>
+        <text class="ul-title">科研组队</text>
       </view>
+      <button v-if="student" class="ul-primary recruitment-action" @click="goCreate"><RecruitmentIcon name="plus" />发起组队</button>
     </view>
     <template v-if="student">
       <view class="recruitment-switch" aria-label="找队伍方式">
         <button :aria-pressed="!matching" @click="selectMatching(false)">招募中</button>
-        <button :aria-pressed="matching" @click="selectMatching(true)">匹配推荐</button>
+        <button :aria-pressed="matching" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />匹配推荐</button>
       </view>
       <template v-if="matching">
         <view v-if="needProfile" class="ul-panel ul-state">
@@ -26,23 +29,35 @@
         </view>
         <view v-else class="recruitment-feed">
           <button v-for="match in matches" :key="match.teamId" class="recruitment-card" @click="open(match.teamId)">
-            <view class="team-card-top"><text>{{ match.competitionName }}</text><text class="recruitment-cue">匹配 {{ match.matches }} 个岗位</text></view>
-            <text class="recruitment-card-title">{{ match.teamName }}</text>
-            <view class="recruitment-card-meta"><text v-for="tag in match.missingTags" :key="tag" class="team-skill">{{ tag }}</text></view>
+            <view class="recruitment-mark"><RecruitmentIcon name="sparkle" /></view>
+            <view class="recruitment-card-body">
+              <view class="recruitment-card-top"><text class="recruitment-card-title">{{ match.teamName }}</text><text class="recruitment-cue">匹配 {{ match.matches }} 岗</text></view>
+              <view class="recruitment-card-meta"><text>{{ match.competitionName }}</text></view>
+            </view>
+            <view class="recruitment-card-foot">
+              <view class="team-roles"><text v-for="tag in match.missingTags" :key="tag" class="team-skill">{{ tag }}</text></view>
+              <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
+            </view>
           </button>
         </view>
         <text v-if="matchLoading" class="recruitment-note" role="status">正在匹配岗位…</text>
       </template>
       <template v-else>
         <view class="recruitment-filters">
-          <view class="recruitment-filter-row" aria-label="赛事筛选">
+          <view class="recruitment-filter-row is-types" aria-label="赛事筛选">
             <button class="recruitment-filter" :aria-pressed="!competitionId" @click="selectCompetition('')">全部赛事</button>
-            <button v-for="competition in competitions" :key="competition.id" class="recruitment-filter" :aria-pressed="competitionId === competition.id" @click="selectCompetition(competition.id)">{{ competition.name }}</button>
+            <button v-for="competition in primaryCompetitions" :key="competition.id" class="recruitment-filter" :aria-pressed="competitionId === competition.id" @click="selectCompetition(competition.id)">{{ shortCompetition(competition.name) }}</button>
+            <picker v-if="competitions.length > primaryCompetitions.length" :range="competitionNames" :value="competitionIndex" @change="selectCompetition(competitions[Number($event.detail.value) - 1]?.id ?? '')">
+              <view class="recruitment-filter team-more" :aria-pressed="!!hiddenCompetition"><RecruitmentIcon name="filters" /> <text>{{ hiddenCompetition ? shortCompetition(hiddenCompetition.name) : '更多' }}</text></view>
+            </picker>
           </view>
           <view class="role-filters">
-            <input v-model="roleQuery" class="ul-input" aria-label="搜索岗位" placeholder="搜索岗位或职责">
+            <view class="role-search">
+              <RecruitmentIcon name="search" />
+              <input v-model="roleQuery" aria-label="搜索岗位" placeholder="搜索岗位或职责">
+            </view>
             <picker class="skill-picker" :range="skillNames" :value="skillIndex" @change="skillIndex = Number($event.detail.value)">
-              <view class="recruitment-filter" :aria-pressed="skillIndex > 0">{{ skillNames[skillIndex] }} ⌄</view>
+              <view class="recruitment-filter" :aria-pressed="skillIndex > 0"><text>{{ skillNames[skillIndex] }}</text><RecruitmentIcon name="down" /></view>
             </picker>
           </view>
         </view>
@@ -50,28 +65,41 @@
           <text class="ul-state-title">暂时无法加载队伍</text>
           <button class="ul-secondary" @click="load(false)">重试</button>
         </view>
-        <view v-else class="recruitment-feed">
-          <button v-for="team in visibleTeams" :key="team.id" class="recruitment-card" @click="open(team.id)">
-            <view class="team-card-top"><text>{{ team.competitionName }}</text><text class="recruitment-cue">剩 {{ team.openSlots }} 个名额</text></view>
-            <text class="recruitment-card-title">{{ team.name }}</text>
-            <view class="recruitment-card-meta">
-              <text>{{ team.weeklyHours == null ? '每周投入待商议' : '每周 ' + team.weeklyHours + ' 小时' }}</text>
-              <text v-if="team.durationWeeks != null">持续 {{ team.durationWeeks }} 周</text>
+        <view v-else class="recruitment-groups">
+          <view v-for="group in teamGroups" :key="group.id" class="recruitment-group">
+            <view class="recruitment-group-label"><text>{{ group.name }}</text><view class="recruitment-group-rule" aria-hidden="true" /></view>
+            <view class="recruitment-feed">
+              <button v-for="{ team, gaps } in group.items" :key="team.id" class="recruitment-card" @click="open(team.id)">
+                <view class="recruitment-mark" :class="{ 'is-neutral': team.openSlots > 1 }"><RecruitmentIcon name="team" /></view>
+                <view class="recruitment-card-body">
+                  <view class="recruitment-card-top">
+                    <text class="recruitment-card-title">{{ team.name }}</text>
+                    <text class="recruitment-cue" :class="{ 'is-open': team.openSlots > 1 }">剩 {{ team.openSlots }} 位</text>
+                  </view>
+                  <view class="recruitment-card-meta">
+                    <view class="recruitment-meta-item"><RecruitmentIcon name="clock" /><text>{{ team.weeklyHours == null ? '投入待商议' : '每周 ' + team.weeklyHours + ' 小时' }}<template v-if="team.durationWeeks != null"> · {{ team.durationWeeks }} 周</template></text></view>
+                    <view v-if="team.recruitDeadline" class="recruitment-meta-item"><RecruitmentIcon name="calendar" /><text>{{ team.recruitDeadline.slice(5, 10).replace('-', '/') }} 截止</text></view>
+                  </view>
+                </view>
+                <view class="recruitment-card-foot">
+                  <view class="team-roles">
+                    <text v-for="gap in gaps.slice(0, 3)" :key="gap.id" class="team-skill">{{ gap.tagName }} · {{ gapRemaining(gap) }}</text>
+                    <text v-if="gaps.length > 3" class="team-skill">+{{ gaps.length - 3 }}</text>
+                  </view>
+                  <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
+                </view>
+              </button>
             </view>
-            <view class="team-roles">
-              <text v-for="gap in matchingGaps(team).slice(0, 3)" :key="gap.id" class="team-skill">{{ gap.tagName }} · {{ gapRemaining(gap) }} 位</text>
-              <text v-if="matchingGaps(team).length > 3" class="ul-muted">另有 {{ matchingGaps(team).length - 3 }} 个岗位</text>
-              <text class="recruitment-arrow" aria-hidden="true">›</text>
-            </view>
-          </button>
+          </view>
         </view>
-        <view v-if="!visibleTeams.length && !loading && !loadError" class="ul-panel ul-state">
+        <view v-if="!teamGroups.length && !loading && !loadError" class="ul-panel ul-state">
           <text class="ul-state-title">{{ teams.length < total ? '已加载的队伍中暂无匹配岗位' : '当前筛选下暂无招募' }}</text>
+          <button v-if="competitionId || skillIndex || roleQuery" class="ul-secondary" @click="resetFilters">查看全部</button>
         </view>
         <button v-if="teams.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多队伍</button>
         <text v-if="loading" class="recruitment-note" role="status">正在加载队伍…</text>
       </template>
-      <CoreProductNav active="team" :student="true" />
+      <CoreProductNav active="team" :student="true" recruitment />
     </template>
     <view v-else-if="entryError" class="ul-panel ul-state">
       <text class="ul-state-title">暂时无法进入组队</text>
@@ -84,10 +112,12 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { getMyTeamProfile, listCompetitions, listMatchingTeams, listSkillTags, listTeams, type Competition, type SkillTag, type Team, type TeamGap, type TeamMatching } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
 const student = ref(false)
+const schoolName = ref('')
 const entryError = ref(false)
 const matching = ref(false)
 const competitionId = ref('')
@@ -109,7 +139,22 @@ let legacyScope = ''
 
 const skillNames = computed(() => ['全部技能', ...skillTags.value.map(tag => tag.name)])
 const skillId = computed(() => skillTags.value[skillIndex.value - 1]?.id)
-const visibleTeams = computed(() => teams.value.filter(team => matchingGaps(team).length > 0))
+const primaryCompetitions = computed(() => competitions.value.slice(0, 3))
+const competitionNames = computed(() => ['全部赛事', ...competitions.value.map(item => item.name)])
+const competitionIndex = computed(() => competitions.value.findIndex(item => item.id === competitionId.value) + 1)
+const hiddenCompetition = computed(() => competitions.value.find((item, index) => index >= primaryCompetitions.value.length && item.id === competitionId.value))
+const teamGroups = computed(() => {
+  const groups = new Map<string, { id: string; name: string; items: { team: Team; gaps: TeamGap[] }[] }>()
+  for (const team of teams.value) {
+    const gaps = matchingGaps(team)
+    if (!gaps.length) continue
+    const group = groups.get(team.competitionId) ?? { id: team.competitionId, name: team.competitionName, items: [] }
+    group.items.push({ team, gaps })
+    groups.set(team.competitionId, group)
+  }
+  return [...groups.values()]
+})
+function shortCompetition(name: string) { return name === '数学建模竞赛' ? '数模' : name === '创新创业训练' ? '创新训练' : name }
 
 function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
 function matchingGaps(team: Team) {
@@ -165,6 +210,12 @@ function selectCompetition(id: string) {
   competitionId.value = id
   void load(false)
 }
+function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
+function resetFilters() {
+  roleQuery.value = ''
+  skillIndex.value = 0
+  selectCompetition('')
+}
 function goCreate() { uni.navigateTo({ url: '/pages/team/create' }) }
 function goProfile() { uni.navigateTo({ url: '/pages/team/profile' }) }
 function open(id: string) { uni.navigateTo({ url: '/pages/team/detail?id=' + id }) }
@@ -177,6 +228,7 @@ async function show() {
     if (user.identity === 'alumni') { uni.redirectTo({ url: '/pages/reunion/list' }); return }
     if (legacyScope) { uni.redirectTo({ url: '/pages/activity/list?tab=teams&scope=' + legacyScope }); return }
     student.value = true
+    schoolName.value = user.schoolName || ''
     if (!competitions.value.length) void listCompetitions().then(items => { competitions.value = items }).catch(error => console.error(error))
     if (!skillTags.value.length) void listSkillTags().then(items => { skillTags.value = items }).catch(error => console.error(error))
     if (matching.value) await loadMatching()
@@ -194,14 +246,14 @@ onShow(show)
 <style scoped src="../buddy/buddy-ui.css"></style>
 <style scoped src="../../components/recruitment-list.css"></style>
 <style scoped>
-.team-page { --recruit-accent: #966016; --recruit-strong: #75460e; --recruit-shadow: #95622329; --recruit-soft: #fff0cf; --recruit-line: #e9d4a2; }
-.role-filters { display: flex; align-items: center; gap: 8px; }
-.role-filters .ul-input { flex: 1; min-width: 0; min-height: 40px; height: 40px; }
+.role-filters { display: flex; align-items: center; gap: 7px; }
+.role-search { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; height: 39px; padding: 0 11px; border: 1px solid var(--recruit-line); border-radius: 12px; color: var(--recruit-muted); background: var(--recruit-surface); }
+.role-search:focus-within { border-color: var(--recruit-accent); }
+.role-search input { flex: 1; min-width: 0; height: 100%; color: var(--recruit-ink); font-size: 12px; }
 .skill-picker { flex-shrink: 0; }
-.role-filters .recruitment-filter { max-width: 128px; overflow: hidden; text-overflow: ellipsis; }
-.team-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; color: #6b604e; font-size: 12px; }
-.team-card-top .recruitment-cue { flex-shrink: 0; }
-.team-roles { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-.team-skill { padding: 3px 7px; border-radius: 7px; color: #75521c; background: #f9f2e2; font-size: 11px; }
-.team-roles .recruitment-arrow { margin-left: auto; }
+.skill-picker .recruitment-filter { min-height: 39px; }
+.skill-picker text, .team-more text { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.is-types button.recruitment-filter { max-width: 94px; overflow: hidden; text-overflow: ellipsis; }
+.team-roles { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.team-skill { padding: 2px 5px; border-radius: 6px; background: var(--recruit-inactive); color: var(--recruit-muted); font-size: 11px; overflow-wrap: anywhere; }
 </style>

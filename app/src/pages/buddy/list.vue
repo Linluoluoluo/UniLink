@@ -1,22 +1,24 @@
 <template>
   <view class="page ul-page recruitment-page buddy-page">
     <view class="recruitment-heading">
-      <text class="ul-title">{{ schoolName || '同校搭子' }}</text>
-      <view v-if="student" class="recruitment-actions">
-        <button class="ul-secondary" @click="openCampus">⌖ 校园</button>
-        <button class="ul-primary recruitment-action" @click="publish">＋ 发起搭子局</button>
+      <view class="recruitment-label">
+        <button v-if="student" class="recruitment-context" aria-label="打开校园" @click="openCampus">
+          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text> <RecruitmentIcon name="down" />
+        </button>
+        <text class="ul-title">找搭子</text>
       </view>
+      <button v-if="student" class="ul-primary recruitment-action" @click="publish"><RecruitmentIcon name="plus" />发起搭子局</button>
     </view>
     <template v-if="student">
       <view class="recruitment-switch" aria-label="找搭子方式">
         <button :aria-pressed="!matchingOpen" @click="selectMatching(false)">招募中</button>
-        <button :aria-pressed="matchingOpen" @click="selectMatching(true)">智能成局</button>
+        <button :aria-pressed="matchingOpen" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />智能成局</button>
       </view>
       <view v-if="matchingOpen" class="ul-panel matching-panel">
-        <view class="ul-row matching-heading"><view><text class="ul-section-title">智能成局</text></view><view class="matching-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="loadMatching">刷新候选</button><button class="ul-primary" @click="openIntentForm">＋ 发布意向</button></view></view>
+        <view class="ul-row matching-heading"><view><text class="ul-section-title">智能成局</text></view><view class="matching-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="loadMatching">刷新候选</button><button class="ul-primary recruitment-action" @click="openIntentForm">＋ 发布意向</button></view></view>
         <view class="matching-columns">
           <view class="matching-column"><view class="ul-row"><text class="column-title">我的意向</text><text class="ul-muted">{{ activeIntents.length }} 条有效</text></view><view v-if="activeIntents.length" class="intent-list"><view v-for="intent in activeIntents" :key="intent.id" class="intent-row"><view><text class="intent-project">{{ intent.activityProject }}</text><text class="ul-help">{{ beijingTime(intent.timeWindows[0].start) }} · {{ intent.minimumPeople }}–{{ intent.maximumPeople }} 人</text><view class="mini-tags"><text v-for="keyword in intent.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text></view></view><button class="text-danger" @click="removeIntent(intent.id)">撤销</button></view></view><text v-else class="matching-empty">发布你想做的事，系统会同时匹配其他意向和帖子。</text></view>
-          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><text class="ul-avatar mini-avatar">{{ nameInitial(member.nickname) }}</text><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><text v-else class="matching-empty">暂时没有合适的候选。</text></view>
+          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><text class="ul-avatar mini-avatar">{{ nameInitial(member.nickname) }}</text><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><text v-else class="matching-empty">暂时没有合适的候选。</text></view>
         </view>
       </view>
       <template v-if="!matchingOpen">
@@ -24,37 +26,56 @@
           <view class="recruitment-filter-row" aria-label="活动日期筛选">
             <button v-for="scope in dateScopes" :key="scope.value" class="recruitment-filter" :aria-pressed="dateScope === scope.value" @click="dateScope = scope.value">{{ scope.label }}</button>
           </view>
-          <view class="recruitment-filter-row" aria-label="活动类型筛选">
-            <button v-for="(category, index) in filters" :key="category.value" class="recruitment-filter" :aria-pressed="categoryIndex === index" @click="selectCategory(index)"><text v-if="category.icon" aria-hidden="true">{{ category.icon }}</text>{{ category.label }}</button>
+          <view class="recruitment-filter-row is-types" aria-label="活动类型筛选">
+            <button v-for="category in primaryCategories" :key="category.value" class="recruitment-filter" :aria-pressed="selectedCategory.value === category.value" @click="selectCategory(filters.indexOf(category))">
+              <RecruitmentIcon v-if="category.value" :name="activityIcon(category.value)" />{{ filterLabel(category.value, category.label) }}
+            </button>
+            <picker :range="filterNames" :value="categoryIndex" @change="selectCategory(Number($event.detail.value))">
+              <view class="recruitment-filter more-filter" :aria-pressed="moreSelected"><RecruitmentIcon name="filters" />{{ moreSelected ? selectedCategory.label : '更多' }}</view>
+            </picker>
           </view>
         </view>
         <view v-if="loadError" class="ul-panel ul-state">
           <text class="ul-state-title">暂时无法加载搭子局</text>
           <button class="ul-secondary" @click="load(false)">重试</button>
         </view>
-        <view v-else class="recruitment-feed">
-          <button v-for="post in visiblePosts" :key="post.id" class="recruitment-card buddy-card" @click="open(post.id)">
-            <view class="buddy-mark" aria-hidden="true">{{ categoryIcon(post.category) || '◎' }}</view>
-            <view class="buddy-card-body">
-              <view class="buddy-card-top">
-                <text>{{ post.activityProject || categoryLabel(post.category) }}</text>
-                <text class="recruitment-cue">{{ remainingLabel(post) }}</text>
-              </view>
-              <text class="recruitment-card-title">{{ post.title }}</text>
-              <view class="recruitment-card-meta">
-                <text>◷ {{ eventMonthDay(post.activityTime) }} {{ eventWeekday(post.activityTime) }} {{ eventTime(post.activityTime) }}</text>
-                <text>⌖ {{ post.locationText }}</text>
-              </view>
+        <view v-else class="recruitment-groups">
+          <view v-for="group in postGroups" :key="group.date" class="recruitment-group">
+            <view class="recruitment-group-label"><text>{{ dayLabel(group.date) }}</text><text class="recruitment-group-date">{{ eventMonthDay(group.date) }}</text><view class="recruitment-group-rule" aria-hidden="true" /></view>
+            <view class="recruitment-feed">
+              <button v-for="post in group.posts" :key="post.id" class="recruitment-card" @click="open(post.id)">
+                <view class="recruitment-mark" :class="{ 'is-neutral': post.category !== 'sport' }"><RecruitmentIcon :name="activityIcon(post.category)" /></view>
+                <view class="recruitment-card-body">
+                  <view class="recruitment-card-top">
+                    <text class="recruitment-card-title">{{ post.title }}</text>
+                    <text class="recruitment-cue" :class="{ 'is-open': remaining(post) > 1, 'is-full': !remaining(post) }">{{ remainingLabel(post) }}</text>
+                  </view>
+                  <view class="recruitment-card-meta">
+                    <view class="recruitment-meta-item"><RecruitmentIcon name="clock" /><text>{{ eventTime(post.activityTime) }}</text></view>
+                    <view class="recruitment-meta-item"><RecruitmentIcon name="place" /><text>{{ post.locationText }}</text></view>
+                  </view>
+                </view>
+                <view class="recruitment-card-foot">
+                  <view class="buddy-seats">
+                    <view v-if="post.capacity <= 6" class="buddy-seat-dots" aria-hidden="true">
+                      <view v-for="seat in post.capacity" :key="seat" class="buddy-seat" :class="{ 'is-filled': seat <= post.joinedCount }" />
+                    </view>
+                    <text>{{ post.joinedCount }}/{{ post.capacity }} 人</text>
+                  </view>
+                  <view class="recruitment-card-link">看详情 <RecruitmentIcon name="next" /></view>
+                </view>
+              </button>
             </view>
-          </button>
+          </view>
         </view>
-        <view v-if="!visiblePosts.length && !loading && !loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">当前筛选下暂无搭子局</text>
+        <view v-if="!postGroups.length && !loading && !loadError" class="ul-panel ul-state">
+          <text class="ul-state-title">{{ posts.length < total ? '已加载的活动中暂无符合条件的搭子局' : '当前筛选下暂无搭子局' }}</text>
+          <button v-if="dateScope !== 'all' || categoryIndex" class="ul-secondary" @click="resetFilters">查看全部</button>
         </view>
         <button v-if="posts.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多搭子局</button>
         <text v-if="loading" class="recruitment-note" role="status">正在加载搭子局…</text>
       </template>
-      <CoreProductNav active="buddy" :student="true" />
+      <CoreProductNav active="buddy" :student="true" recruitment />
     </template>
     <view v-else-if="entryError" class="ul-panel ul-state">
       <text class="ul-state-title">暂时无法进入找搭子</text>
@@ -65,18 +86,28 @@
 
 <script setup lang="ts">
 import CoreProductNav from '@/components/CoreProductNav.vue'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { cancelIntent, categories, decideCandidateGroup, listCandidateGroups, listIntents, categoryIcon, categoryLabel, nameInitial, beijingTime, listBuddies, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
+import { cancelIntent, categories, decideCandidateGroup, listCandidateGroups, listIntents, nameInitial, beijingTime, listBuddies, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
 import { ensureCampus } from './guard'
 
 const filters = [{ value: '', label: '全部', icon: '' }, ...categories]
+const primaryCategoryOrder = ['', 'sport', 'meal', 'study']
+const primaryCategories = filters.filter(category => primaryCategoryOrder.includes(category.value))
+  .sort((a, b) => primaryCategoryOrder.indexOf(a.value) - primaryCategoryOrder.indexOf(b.value))
+const filterNames = filters.map(category => filterLabel(category.value, category.label))
+const activityIcons = { sport: 'sport', meal: 'meal', study: 'study', carpool: 'travel', leisure: 'leisure', campus: 'campus' } as const
+function activityIcon(value: string) { return activityIcons[value as keyof typeof activityIcons] ?? 'people' }
+function filterLabel(value: string, label: string) { return value === 'study' ? '自习' : label }
 type DateScope = 'all' | 'today' | 'tomorrow' | 'weekend'
 const dateScopes: { value: DateScope; label: string }[] = [
-  { value: 'all', label: '全部日期' }, { value: 'today', label: '今天' }, { value: 'tomorrow', label: '明天' }, { value: 'weekend', label: '本周末' },
+  { value: 'all', label: '全部时间' }, { value: 'today', label: '今天' }, { value: 'tomorrow', label: '明天' }, { value: 'weekend', label: '本周末' },
 ]
 const dateScope = ref<DateScope>('all')
 const categoryIndex = ref(0)
+const selectedCategory = computed(() => filters[categoryIndex.value])
+const moreSelected = computed(() => !primaryCategories.includes(selectedCategory.value))
 const student = ref(false)
 const schoolName = ref('')
 const entryError = ref(false)
@@ -91,9 +122,17 @@ const loading = ref(false)
 const loadError = ref(false)
 const total = ref(0)
 const clockNow = ref(Date.now())
-const visiblePosts = computed(() => posts.value.filter(post => {
-  return new Date(`${post.activityTime}+08:00`).getTime() > clockNow.value && matchesDateScope(post.activityTime)
-}))
+const postGroups = computed(() => {
+  const groups = new Map<string, BuddyPost[]>()
+  for (const post of posts.value) {
+    if (new Date(post.activityTime + '+08:00').getTime() <= clockNow.value || !matchesDateScope(post.activityTime)) continue
+    const date = post.activityTime.slice(0, 10)
+    const group = groups.get(date) ?? []
+    group.push(post)
+    groups.set(date, group)
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, posts]) => ({ date, posts }))
+})
 onLoad(options => {
   if (options?.mode === 'participating' || options?.mode === 'mine') {
     legacyScope = options.mode === 'mine' ? 'hosted' : 'joined'
@@ -112,7 +151,7 @@ async function load(more = false) {
   loading.value = true
   loadError.value = false
   try {
-    const result = await listBuddies('active', filters[categoryIndex.value].value, nextPage)
+    const result = await listBuddies('active', selectedCategory.value.value, nextPage)
     if (requestRevision !== revision) return
     posts.value = more ? [...posts.value, ...result.items] : result.items
     total.value = result.total; page = nextPage
@@ -153,6 +192,9 @@ function matchesDateScope(value: string) {
   const eventDate = value.slice(0, 10)
   if (dateScope.value === 'today') return eventDate === beijingDateKey(clockNow.value)
   if (dateScope.value === 'tomorrow') return eventDate === beijingDateKey(clockNow.value + 86400000)
+  return matchesWeekend(eventDate)
+}
+function matchesWeekend(eventDate: string) {
   const shiftedNow = new Date(clockNow.value + 8 * 3600000)
   const weekday = shiftedNow.getUTCDay()
   const saturdayOffset = weekday === 0 ? -1 : weekday === 6 ? 0 : 6 - weekday
@@ -166,12 +208,26 @@ function eventWeekday(value: string) {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(`${value.slice(0, 10)}T00:00:00Z`).getUTCDay()]
 }
 
-function selectCategory(index: number) { categoryIndex.value = index; load(false) }
+function dayLabel(date: string) {
+  if (date === beijingDateKey(clockNow.value)) return '今天'
+  if (date === beijingDateKey(clockNow.value + 86400000)) return '明天'
+  return matchesWeekend(date) ? '本周末' : eventWeekday(date)
+}
+function selectCategory(index: number) {
+  if (!filters[index] || index === categoryIndex.value) return
+  categoryIndex.value = index
+  void load(false)
+}
+function resetFilters() {
+  dateScope.value = 'all'
+  selectCategory(0)
+}
 function publish() { uni.navigateTo({ url: '/pages/buddy/create' }) }
 function open(id: string) { uni.navigateTo({ url: `/pages/buddy/detail?id=${id}` }) }
+function remaining(post: BuddyPost) { return Math.max(0, post.capacity - post.joinedCount) }
 function remainingLabel(post: BuddyPost) {
-  const available = Math.max(0, post.capacity - post.joinedCount)
-  return available ? `剩 ${available} 位` : '已满员'
+  const available = remaining(post)
+  return available ? '剩 ' + available + ' 位' : '已满员'
 }
 function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
 function selectMatching(open: boolean) {
@@ -209,14 +265,12 @@ onUnload(hide)
 <style scoped src="./buddy-ui.css"></style>
 <style scoped src="../../components/recruitment-list.css"></style>
 <style scoped>
-.buddy-page { --recruit-accent: #b84061; --recruit-strong: #8e2948; --recruit-shadow: #a9345424; --recruit-soft: #fce7ee; --recruit-line: #ecc4d0; }
-.buddy-page .ul-title { min-width: 0; font-size: 23px; }
-.buddy-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 11px; }
-.buddy-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--recruit-soft); font-size: 19px; }
-.buddy-card-top { display: flex; justify-content: space-between; align-items: center; gap: 7px; margin-bottom: 5px; color: #765264; font-size: 12px; }
-.buddy-card-top .recruitment-cue { flex-shrink: 0; }
-.matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: #f8f9fd; }.column-title { color: #596882; font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid #e8ecf4; border-radius: 12px; background: #fff; }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: #4f5e78; font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: #98a2b4; font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: #65a087; font-size: 10px; }
-.matching-panel { border-top: 3px solid var(--ul-primary, #247258); }
+.buddy-seats, .buddy-seat-dots { display: flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.buddy-seat-dots { gap: 2px; }
+.buddy-seat { width: 5px; height: 5px; border-radius: 50%; background: var(--recruit-line); }
+.buddy-seat.is-filled { background: var(--recruit-accent); }
+.matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: var(--recruit-inactive); }.column-title { color: var(--recruit-muted); font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid var(--recruit-line); border-radius: 12px; background: var(--recruit-surface); }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: var(--recruit-ink); font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: var(--recruit-muted); font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: var(--recruit-on-open); font-size: 10px; }
+.matching-panel { border-top: 3px solid var(--recruit-accent); }
 @media (max-width: 620px) {
   .matching-panel { padding: 16px; }
   .matching-columns { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
