@@ -1,6 +1,6 @@
 <template>
-  <div class="manage-page">
-    <div class="manage-header"><div><p class="manage-eyebrow">CAMPUS OPERATIONS / TREEHOLE</p><h1 class="manage-title">树洞管理</h1><p class="manage-subtitle">处理举报队列，匿名帖子可溯源真实发帖人。前台任何接口不返回真实身份。</p></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
+  <div class="manage-page review-page">
+    <div class="manage-header"><div><h1 class="manage-title">树洞管理</h1></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
     <div class="metric-grid"><div class="metric-card"><span class="metric-icon amber">⚠</span><div><p class="metric-label">当前页 · 待处理举报</p><p class="metric-value">{{ reports.filter(report => report.status === 'pending').length }}</p></div></div><div class="metric-card"><span class="metric-icon green">✓</span><div><p class="metric-label">当前页 · 已处理举报</p><p class="metric-value">{{ reports.filter(report => report.status === 'handled').length }}</p></div></div><div class="metric-card"><span class="metric-icon">▣</span><div><p class="metric-label">当前页 · 已下架帖子</p><p class="metric-value">{{ posts.filter(post => post.hidden).length }}</p></div></div></div>
     <el-tabs v-model="tab">
       <el-tab-pane label="举报队列" name="reports">
@@ -27,17 +27,25 @@
             <template #empty><el-empty :description="schoolId === null ? '选择学校后查看帖子' : '这个学校还没有树洞帖子'" :image-size="85" /></template>
             <el-table-column label="内容" min-width="240"><template #default="{ row }"><div class="post-preview">{{ row.content }}</div></template></el-table-column>
             <el-table-column label="匿名昵称" min-width="150"><template #default="{ row }"><div class="person"><span class="person-avatar">🎭</span><span class="row-title">{{ row.anonymousNickname }}</span></div></template></el-table-column>
-            <el-table-column label="真实发帖人（溯源）" min-width="180"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.authorNickname)[0] }}</span><div><span class="row-title">{{ row.authorNickname }}</span><span class="row-note">{{ row.authorEmail }}</span></div></div></template></el-table-column>
             <el-table-column label="抱抱" width="80"><template #default="{ row }"><span class="row-number">🤗 {{ row.hugCount }}</span></template></el-table-column>
             <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="row.hidden ? 'danger' : 'success'">{{ row.hidden ? '已下架' : '正常' }}</el-tag></template></el-table-column>
-            <el-table-column label="下架原因" min-width="150"><template #default="{ row }"><span class="row-note">{{ row.moderationReason || '—' }}</span></template></el-table-column>
+            <el-table-column label="下架原因" min-width="135"><template #default="{ row }"><span class="row-note">{{ row.moderationReason || '—' }}</span></template></el-table-column>
             <el-table-column label="发布时间" width="165"><template #default="{ row }">{{ formatTime(row.createdAt) }}</template></el-table-column>
+            <el-table-column label="操作" width="96"><template #default="{ row }"><el-button size="small" @click="tracePost = row">查看详情</el-button></template></el-table-column>
           </el-table>
-          <div class="table-footer"><p>封禁用户的 auth_status 为 banned，其所有内容接口将返回 403。</p><el-pagination v-model:current-page="postPage" :page-size="20" :total="postTotal" layout="prev, pager, next" @current-change="loadPosts" /></div>
+          <div class="table-footer"><p>{{ postTotal }} 条帖子</p><el-pagination v-model:current-page="postPage" :page-size="20" :total="postTotal" layout="prev, pager, next" @current-change="loadPosts" /></div>
         </div>
       </el-tab-pane>
     </el-tabs>
-    <el-dialog v-model="resolveVisible" title="处理举报" width="520px">
+    <el-drawer :model-value="!!tracePost" title="帖子详情" class="review-drawer" size="min(510px, 100%)" destroy-on-close @close="tracePost = null">
+      <div v-if="tracePost" class="review-detail-stack">
+        <div class="review-detail-head"><h2>{{ tracePost.anonymousNickname }}</h2><el-tag :type="tracePost.hidden ? 'danger' : 'success'">{{ tracePost.hidden ? '已下架' : '正常' }}</el-tag></div>
+        <p class="review-note">{{ tracePost.content }}</p>
+        <dl class="review-detail-list"><div><dt>真实发帖人</dt><dd>{{ tracePost.authorNickname }}</dd></div><div><dt>邮箱</dt><dd>{{ tracePost.authorEmail }}</dd></div><div><dt>发布时间</dt><dd>{{ formatTime(tracePost.createdAt) }}</dd></div></dl>
+        <p v-if="tracePost.moderationReason" class="review-note">{{ tracePost.moderationReason }}</p>
+      </div>
+    </el-drawer>
+    <el-drawer v-model="resolveVisible" title="处理举报" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <div class="dialog-heading"><h3>{{ resolveTarget?.reason ?? '' }}</h3><p>被举报帖子：{{ resolveTarget?.anonymousNickname ?? '' }} · 举报人：{{ resolveTarget?.reporterNickname ?? '' }}</p></div>
       <div class="dialog-section">处理方式</div>
       <el-radio-group v-model="resolveAction" class="action-list">
@@ -49,7 +57,7 @@
       <div class="dialog-section">处理备注（可选，200 字内）</div>
       <el-input v-model="resolveNote" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="例如：已下架并警告发帖人" />
       <template #footer><el-button @click="resolveVisible = false">取消</el-button><el-button type="primary" :loading="resolving" @click="submitResolve">确认处理</el-button></template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 <script setup lang="ts">
@@ -64,10 +72,11 @@ const reports = ref<TreeholeReport[]>([]), reportPage = ref(1), reportTotal = re
 const posts = ref<TreeholeAdminPost[]>([]), postPage = ref(1), postTotal = ref(0)
 const loading = ref(false)
 const resolveVisible = ref(false), resolving = ref(false)
+const tracePost = ref<TreeholeAdminPost | null>(null)
 const resolveTarget = ref<TreeholeReport | null>(null)
 const resolveAction = ref('hide'), resolveNote = ref('')
 let revision = 0
-function reset() { reportPage.value = 1; postPage.value = 1; load() }
+function reset() { tracePost.value = null; resolveVisible.value = false; resolveTarget.value = null; posts.value = []; reports.value = []; reportPage.value = 1; postPage.value = 1; load() }
 async function load() {
   if (schoolId.value === null) return
   await Promise.all([loadReports(), loadPosts()])
@@ -82,7 +91,9 @@ async function loadReports() {
 }
 async function loadPosts() {
   if (schoolId.value === null) return
-  try { const result = await listTreeholePosts(schoolId.value, postPage.value); posts.value = result.items; postTotal.value = result.total }
+  const selectedSchool = schoolId.value
+  const selectedPage = postPage.value
+  try { const result = await listTreeholePosts(selectedSchool, selectedPage); if (schoolId.value !== selectedSchool || postPage.value !== selectedPage) return; posts.value = result.items; postTotal.value = result.total }
   catch (error) { console.error(error) }
 }
 function openResolve(report: TreeholeReport) {

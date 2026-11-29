@@ -1,9 +1,14 @@
 <template>
-  <view class="page">
-    <view class="form">
-      <input v-model="email" class="input" placeholder="校园邮箱（如 student@a.edu.cn）">
+  <view class="page refined-page rf-plum rf-auth">
+    <view class="rf-title-block">
+      <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
+      <text class="rf-title">校园邮箱认证</text>
+    </view>
+    <view class="form ul-panel rf-fields">
+      <view class="rf-field"><text class="rf-label">校园邮箱</text><input v-model="email" class="input" aria-label="校园邮箱" placeholder="校园邮箱（如 student@a.edu.cn）"></view>
+      <text class="rf-label">验证码</text>
       <view class="code-row">
-        <input v-model="code" class="input code-input" placeholder="验证码">
+        <input v-model="code" class="input code-input" aria-label="验证码" placeholder="验证码">
         <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
           {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
         </button>
@@ -108,3 +113,5 @@ async function onVerify() {
   color: #9b6d16;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

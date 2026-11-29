@@ -12,6 +12,7 @@ import statistics
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timezone, timedelta
 from itertools import combinations
 from pathlib import Path
@@ -29,6 +30,9 @@ from unilink_matching.online_simulator import (
     SimAction,
     policy_forward,
 )
+from unilink_matching.team_domain import TeamGraphMatchingPolicy, TeamSimulatorConfig
+from unilink_matching.team_heuristic import select_recruitment_action
+from unilink_matching.team_simulator import TeamMatchingSimulator
 
 
 SHANGHAI = timezone(timedelta(hours=8))
@@ -51,6 +55,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-random", action="store_true")
     parser.add_argument("--decode-temperature", type=float, default=0.8)
     parser.add_argument("--decode-top-k", type=int, default=2)
+    parser.add_argument("--effective-show-budget", type=int)
     return parser.parse_args()
 
 
@@ -108,14 +113,16 @@ class RuleHeuristicPolicy:
     def select(
         self, environment: OnlineMatchingSimulator, observation: PolicyObservation
     ) -> SimAction:
+        if isinstance(environment, TeamMatchingSimulator) and environment.config.dense_training:
+            return select_recruitment_action(environment, observation)
         best_action: SimAction | None = None
         best_utility = -math.inf
         for action in observation.actions:
             utility = -1.0
             if action.action_type == 0:
                 assert action.wait_duration_index is not None
-                wait_minutes = MaskedHierarchicalActorCritic.WAIT_MINUTES[action.wait_duration_index]
-                utility = 0.15 - wait_minutes / 600.0
+                wait_minutes = environment.wait_minutes[action.wait_duration_index]
+                utility = 0.15 - 0.2 * wait_minutes / environment.wait_minutes[-1]
             elif action.action_type == 1:
                 assert action.entity_id is not None
                 entity = environment.entities[action.entity_id]
@@ -161,11 +168,12 @@ class RuleHeuristicPolicy:
             raise RuntimeError("heuristic received no legal action")
         return best_action
 
-
 def load_policy(checkpoint: dict[str, Any], device: torch.device) -> torch.nn.Module:
     simulator_config = checkpoint["simulatorConfig"]
     model_type = checkpoint.get("modelType", "legacy_masked_actor_critic")
-    if model_type == OnlineGraphMatchingPolicy.MODEL_TYPE:
+    if model_type == TeamGraphMatchingPolicy.MODEL_TYPE:
+        policy = TeamGraphMatchingPolicy(input_dim=simulator_config["embedding_dim"])
+    elif model_type == OnlineGraphMatchingPolicy.MODEL_TYPE:
         policy: torch.nn.Module = OnlineGraphMatchingPolicy(
             input_dim=simulator_config["embedding_dim"]
         )
@@ -189,16 +197,21 @@ def run_episode(
     device: torch.device,
     decode_temperature: float,
     decode_top_k: int,
+    effective_show_budget: int | None = None,
 ) -> dict[str, Any]:
     needs_graph = policy_name == "trained" and isinstance(trained_policy, OnlineGraphMatchingPolicy)
-    config = OnlineSimulatorConfig(
+    team = isinstance(trained_policy, TeamGraphMatchingPolicy)
+    config_type = TeamSimulatorConfig if team else OnlineSimulatorConfig
+    config = config_type(
         **{
             **simulator_config,
             "seed": seed,
             "build_graph_observations": needs_graph,
         }
     )
-    environment = OnlineMatchingSimulator(config)
+    environment = TeamMatchingSimulator(config) if team else OnlineMatchingSimulator(config)
+    if isinstance(environment, TeamMatchingSimulator):
+        environment.effective_show_budget = effective_show_budget
     observation = environment.reset(seed=seed)
     heuristic = RuleHeuristicPolicy()
     action_rng = random.Random(seed + 880301)
@@ -206,9 +219,11 @@ def run_episode(
     policy_generator.manual_seed(seed + 99173)
     total_reward = 0.0
     decisions = 0
+    budget_drain_actions = 0
     inference_seconds = 0.0
     action_counts: Counter[str] = Counter()
     max_active_users = environment.active_user_count
+    initial_active_users = max_active_users
     max_active_entities = len(environment.entities)
     max_active_groups = 0
     max_viable_groups = 0
@@ -220,7 +235,18 @@ def run_episode(
     done = False
     while not done:
         started = time.perf_counter()
-        if policy_name == "trained":
+        settling_budget = (
+            isinstance(environment, TeamMatchingSimulator) and environment.effective_show_limit_reached()
+        )
+        if settling_budget:
+            # Pending applications and invitations depend on the displayed positions, not later group edits.
+            if environment.config.build_graph_observations:
+                environment.config = replace(environment.config, build_graph_observations=False)
+            action = next(
+                action for action in reversed(observation.actions) if action.action_type == 0
+            )
+            budget_drain_actions += 1
+        elif policy_name == "trained":
             with torch.inference_mode():
                 device_observation = observation.to(device)
                 output = policy_forward(trained_policy, device_observation)
@@ -241,7 +267,8 @@ def run_episode(
             action = action_rng.choice(actions_by_type[selected_type])
         else:
             raise ValueError(f"unknown policy: {policy_name}")
-        inference_seconds += time.perf_counter() - started
+        if not settling_budget:
+            inference_seconds += time.perf_counter() - started
         observation, reward, done, info = environment.step(action)
         total_reward += reward
         decisions += 1
@@ -266,6 +293,8 @@ def run_episode(
     shows = int(metrics.get("showActions", 0))
     departures = int(metrics.get("departures", 0))
     post_selection_exits = int(metrics.get("postSelectionExits", 0))
+    effective_shows = int(metrics.get("effectiveShows", 0))
+    filled_positions = int(metrics.get("filledPositions", 0))
     return {
         "policy": policy_name,
         "seed": seed,
@@ -277,6 +306,25 @@ def run_episode(
         "formalSelections": selections,
         "formalGroups": int(metrics.get("formalGroups", 0)),
         "postMerges": int(metrics.get("postMerges", 0)),
+        **({
+            "applications": int(metrics.get("applications", 0)),
+            "invitations": int(metrics.get("invitations", 0)),
+            "acceptedInvitations": int(metrics.get("acceptedInvitations", 0)),
+            "expiredInvitations": int(metrics.get("expiredInvitations", 0)),
+            "filledPositions": filled_positions,
+            "effectiveShows": effective_shows,
+            "budgetDrainActions": budget_drain_actions,
+            "nonApplicantShows": int(metrics.get("nonApplicantShows", 0)),
+            "effectiveShowBudgetReached": effective_show_budget is not None
+                and effective_shows >= effective_show_budget,
+            "duplicateExposures": int(metrics.get("duplicateExposures", 0)),
+            "invitationAcceptanceRate": int(metrics.get("acceptedInvitations", 0)) /
+                max(1, int(metrics.get("invitations", 0))),
+        } if team else {}),
+        **({
+            "meanConcurrentUsers": environment.population_sum / max(1, environment.population_ticks),
+            "shareAtLeast112": environment.dense_ticks / max(1, environment.population_ticks),
+        } if isinstance(environment, TeamMatchingSimulator) and environment.config.dense_training else {}),
         "selectionRate": selections / max(1, arrivals),
         "showAcceptanceRate": selections / max(1, shows),
         "groupRate": int(metrics.get("formalGroups", 0)) / max(1, arrivals),
@@ -284,6 +332,7 @@ def run_episode(
         "invalidatedResponses": int(metrics.get("invalidatedResponses", 0)),
         "decisions": decisions,
         "simulatedMinutes": environment.current_step * config.base_step_minutes,
+        "initialActiveUsers": initial_active_users,
         "maxActiveUsers": max_active_users,
         "maxActiveEntities": max_active_entities,
         "maxActiveGroups": max_active_groups,
@@ -292,7 +341,7 @@ def run_episode(
         "meanCandidateGroupDiversity": diversity_total / max(1, decisions),
         "meanCandidateGroupCoverage": coverage_total / max(1, decisions),
         "candidateGroupReward": candidate_group_reward_total,
-        "inferenceMillisecondsPerDecision": inference_seconds * 1000.0 / max(1, decisions),
+        "inferenceMillisecondsPerDecision": inference_seconds * 1000.0 / max(1, decisions - budget_drain_actions),
         **{f"actions.{name}": action_counts.get(name, 0) for name in MaskedHierarchicalActorCritic.ACTION_TYPES},
     }
 
@@ -309,9 +358,9 @@ def initialize_worker(checkpoint_path: str) -> None:
 
 
 def evaluate_seed_in_worker(
-    task: tuple[int, tuple[str, ...], float, int]
+    task: tuple[int, tuple[str, ...], float, int, int | None]
 ) -> list[dict[str, Any]]:
-    seed, policy_names, decode_temperature, decode_top_k = task
+    seed, policy_names, decode_temperature, decode_top_k, effective_show_budget = task
     if _WORKER_CHECKPOINT is None or _WORKER_POLICY is None:
         raise RuntimeError("evaluation worker was not initialized")
     return [
@@ -323,6 +372,7 @@ def evaluate_seed_in_worker(
             torch.device("cpu"),
             decode_temperature,
             decode_top_k,
+            effective_show_budget,
         )
         for policy_name in policy_names
     ]
@@ -344,6 +394,7 @@ SCALAR_FIELDS = (
     "invalidatedResponses",
     "decisions",
     "simulatedMinutes",
+    "initialActiveUsers",
     "maxActiveUsers",
     "maxActiveEntities",
     "maxActiveGroups",
@@ -357,12 +408,22 @@ SCALAR_FIELDS = (
 
 
 def aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
+    team_fields = (
+        "applications", "invitations", "acceptedInvitations", "expiredInvitations", "filledPositions",
+        "duplicateExposures", "invitationAcceptanceRate", "effectiveShows", "nonApplicantShows",
+        "effectiveShowBudgetReached", "budgetDrainActions",
+    ) if "applications" in records[0] else ()
+    dense_fields = ("meanConcurrentUsers", "shareAtLeast112") if "meanConcurrentUsers" in records[0] else ()
+    effective_shows = sum(int(record.get("effectiveShows", 0)) for record in records)
+    filled_positions = sum(int(record.get("filledPositions", 0)) for record in records)
     return {
         "episodes": len(records),
         "metrics": {
             field: summarize([float(record[field]) for record in records])
-            for field in SCALAR_FIELDS
+            for field in (*SCALAR_FIELDS, *team_fields, *dense_fields)
         },
+        **({"fillsPer100EffectiveShows": 100 * filled_positions / effective_shows}
+           if effective_shows else {}),
         "actionTotals": {
             name: sum(int(record[f"actions.{name}"]) for record in records)
             for name in MaskedHierarchicalActorCritic.ACTION_TYPES
@@ -398,6 +459,11 @@ def main() -> None:
     device = torch.device(args.device)
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
     trained_policy = load_policy(checkpoint, device)
+    if args.effective_show_budget is not None:
+        if args.effective_show_budget < 1:
+            raise ValueError("effective-show-budget must be positive")
+        if not isinstance(trained_policy, TeamGraphMatchingPolicy) or not checkpoint["simulatorConfig"].get("dense_training"):
+            raise ValueError("effective-show-budget requires a dense team checkpoint")
     seeds = list(range(args.seed_start, args.seed_start + args.seeds))
     policy_names = ["trained", "heuristic"] + ([] if args.skip_random else ["random"])
     records_by_policy: dict[str, list[dict[str, Any]]] = {name: [] for name in policy_names}
@@ -405,11 +471,11 @@ def main() -> None:
     print(
         f"Evaluation | checkpoint={args.checkpoint.resolve()} | seeds={args.seeds} | "
         f"policies={','.join(policy_names)} | "
-        f"decode=T{args.decode_temperature:.2f}/top-{args.decode_top_k}"
+        f"decode=T{args.decode_temperature:.2f}/top-{args.decode_top_k} | budget={args.effective_show_budget}"
     )
     if args.workers > 1 and args.device == "cpu":
         tasks = [
-            (seed, tuple(policy_names), args.decode_temperature, args.decode_top_k)
+            (seed, tuple(policy_names), args.decode_temperature, args.decode_top_k, args.effective_show_budget)
             for seed in seeds
         ]
         with ProcessPoolExecutor(
@@ -436,6 +502,7 @@ def main() -> None:
                         device,
                         args.decode_temperature,
                         args.decode_top_k,
+                        args.effective_show_budget,
                     )
                 )
             if index == 1 or index % args.progress_every == 0 or index == len(seeds):
@@ -446,6 +513,9 @@ def main() -> None:
     output_dir = args.output_root / eval_id
     output_dir.mkdir(parents=True, exist_ok=False)
     all_records = [record for name in policy_names for record in records_by_policy[name]]
+    comparison_fields = ("reward", "selectionRate", "formalGroups", "unmatchedDepartureRate")
+    if isinstance(trained_policy, TeamGraphMatchingPolicy):
+        comparison_fields += ("filledPositions", "invitationAcceptanceRate", "effectiveShows")
     report = {
         "evaluationId": eval_id,
         "generatedAt": datetime.now(SHANGHAI).isoformat(),
@@ -454,6 +524,8 @@ def main() -> None:
         "parameterCount": sum(parameter.numel() for parameter in trained_policy.parameters()),
         "seedStart": args.seed_start,
         "independentSeeds": args.seeds,
+        "effectiveShowBudget": args.effective_show_budget,
+        "afterEffectiveShowBudget": "settle_until_episode_end" if args.effective_show_budget is not None else None,
         "episodeMinutes": checkpoint["simulatorConfig"]["episode_steps"]
         * checkpoint["simulatorConfig"]["base_step_minutes"],
         "trainedDecode": {
@@ -465,10 +537,33 @@ def main() -> None:
         "policies": {name: aggregate(records_by_policy[name]) for name in policy_names},
         "trainedMinusHeuristic": {
             field: paired_delta(records_by_policy["trained"], records_by_policy["heuristic"], field)
-            for field in ("reward", "selectionRate", "formalGroups", "unmatchedDepartureRate")
+            for field in comparison_fields
         },
         "elapsedSeconds": time.perf_counter() - started,
     }
+    if args.effective_show_budget is not None:
+        common = [
+            index for index in range(len(seeds))
+            if all(records_by_policy[name][index]["effectiveShowBudgetReached"] for name in policy_names)
+        ]
+        report["sameBudgetReached"] = {
+            "seeds": len(common),
+            "policies": {
+                name: aggregate([records_by_policy[name][index] for index in common])
+                for name in policy_names
+            } if common else {},
+        }
+        comparable = [index for index in range(len(seeds)) if all(
+            records_by_policy[name][index]["effectiveShowBudgetReached"] for name in ("trained", "heuristic")
+        )]
+        report["sameBudgetTrainedVsHeuristic"] = {
+            "seeds": len(comparable),
+            "trainedMinusHeuristicFilledPositions": paired_delta(
+                [records_by_policy["trained"][index] for index in comparable],
+                [records_by_policy["heuristic"][index] for index in comparable],
+                "filledPositions",
+            ) if comparable else None,
+        }
     report_path = output_dir / "report.json"
     episode_path = output_dir / "episodes.csv"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

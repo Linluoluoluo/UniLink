@@ -53,22 +53,39 @@ class OnlineGraphInput:
     pair_features: Tensor
     pair_targets: Tensor
     policy_scalar_features: Tensor
+    position_pairs: PositionPairs | None = None
 
     def to(self, device: torch.device | str) -> "OnlineGraphInput":
         return OnlineGraphInput(
             graph=self.graph.to(device),
-            candidate_entity_types=self.candidate_entity_types.to(device),
-            candidate_entity_indices=self.candidate_entity_indices.to(device),
-            candidate_user_indices=self.candidate_user_indices.to(device),
-            focus_entity_type=self.focus_entity_type.to(device),
-            focus_entity_index=self.focus_entity_index.to(device),
-            group_entity_types=self.group_entity_types.to(device),
-            group_entity_indices=self.group_entity_indices.to(device),
-            group_entity_padding=self.group_entity_padding.to(device),
-            group_scalar_features=self.group_scalar_features.to(device),
-            pair_features=self.pair_features.to(device),
-            pair_targets=self.pair_targets.to(device),
-            policy_scalar_features=self.policy_scalar_features.to(device),
+            candidate_entity_types=self.candidate_entity_types.to(device, non_blocking=True),
+            candidate_entity_indices=self.candidate_entity_indices.to(device, non_blocking=True),
+            candidate_user_indices=self.candidate_user_indices.to(device, non_blocking=True),
+            focus_entity_type=self.focus_entity_type.to(device, non_blocking=True),
+            focus_entity_index=self.focus_entity_index.to(device, non_blocking=True),
+            group_entity_types=self.group_entity_types.to(device, non_blocking=True),
+            group_entity_indices=self.group_entity_indices.to(device, non_blocking=True),
+            group_entity_padding=self.group_entity_padding.to(device, non_blocking=True),
+            group_scalar_features=self.group_scalar_features.to(device, non_blocking=True),
+            pair_features=self.pair_features.to(device, non_blocking=True),
+            pair_targets=self.pair_targets.to(device, non_blocking=True),
+            policy_scalar_features=self.policy_scalar_features.to(device, non_blocking=True),
+            position_pairs=self.position_pairs.to(device) if self.position_pairs is not None else None,
+        )
+
+
+@dataclass(frozen=True)
+class PositionPairs:
+    intent_indices: Tensor
+    position_indices: Tensor
+    features: Tensor
+    targets: Tensor
+    keys: tuple[tuple[str, str], ...]
+
+    def to(self, device: torch.device | str) -> PositionPairs:
+        return PositionPairs(
+            self.intent_indices.to(device, non_blocking=True), self.position_indices.to(device, non_blocking=True),
+            self.features.to(device, non_blocking=True), self.targets.to(device, non_blocking=True), self.keys,
         )
 
 
@@ -92,19 +109,20 @@ def batch_online_graph_inputs(inputs: list[OnlineGraphInput]) -> OnlineGraphInpu
 
     if not inputs:
         raise ValueError("at least one graph input is required")
+    node_types = tuple(inputs[0].graph.node_features)
     node_features = {
         node_type: torch.cat([item.graph.node_features[node_type] for item in inputs], dim=0)
-        for node_type in ONLINE_NODE_TYPES
+        for node_type in node_types
     }
     offsets: list[dict[str, int]] = []
-    running = {node_type: 0 for node_type in ONLINE_NODE_TYPES}
+    running = {node_type: 0 for node_type in node_types}
     for item in inputs:
         offsets.append(dict(running))
-        for node_type in ONLINE_NODE_TYPES:
+        for node_type in node_types:
             running[node_type] += item.graph.node_features[node_type].shape[0]
 
     edge_index: dict[Relation, Tensor] = {}
-    for relation in ONLINE_RELATIONS:
+    for relation in inputs[0].graph.edge_index:
         source_type, _, target_type = relation
         pieces: list[Tensor] = []
         for item, item_offsets in zip(inputs, offsets):
@@ -124,6 +142,18 @@ def batch_online_graph_inputs(inputs: list[OnlineGraphInput]) -> OnlineGraphInpu
             ]
         )
 
+    position_pairs = None
+    if inputs[0].position_pairs is not None:
+        pairs = [item.position_pairs for item in inputs]
+        if not all(pair is not None for pair in pairs):
+            raise ValueError("cannot mix buddy and team position observations")
+        position_pairs = PositionPairs(
+            torch.cat([pair.intent_indices + offset["intent"] for pair, offset in zip(pairs, offsets)]),
+            torch.cat([pair.position_indices + offset["position"] for pair, offset in zip(pairs, offsets)]),
+            torch.cat([pair.features for pair in pairs]),
+            torch.cat([pair.targets for pair in pairs]),
+            tuple(key for pair in pairs for key in pair.keys),
+        )
     return OnlineGraphInput(
         graph=HeterogeneousGraph(node_features=node_features, edge_index=edge_index),
         candidate_entity_types=torch.stack(
@@ -160,6 +190,7 @@ def batch_online_graph_inputs(inputs: list[OnlineGraphInput]) -> OnlineGraphInpu
         policy_scalar_features=torch.cat(
             [item.policy_scalar_features for item in inputs], dim=0
         ),
+        position_pairs=position_pairs,
     )
 
 
@@ -167,14 +198,16 @@ class OnlineGraphMatchingPolicy(nn.Module):
     """将完整图模型真正放进每次在线 PPO 前向和反向传播。"""
 
     MODEL_TYPE = "online_hgt_set_transformer_v1"
+    node_types = ONLINE_NODE_TYPES
+    relations = ONLINE_RELATIONS
 
     def __init__(self, input_dim: int = 128, hidden_dim: int = 128) -> None:
         super().__init__()
         self.input_dim = input_dim
         self.hidden_dim = hidden_dim
         self.graph_encoder = HeterogeneousGraphTransformer(
-            {node_type: input_dim for node_type in ONLINE_NODE_TYPES},
-            ONLINE_RELATIONS,
+            {node_type: input_dim for node_type in self.node_types},
+            self.relations,
             hidden_dim=hidden_dim,
             heads=4,
             layers=2,
@@ -292,7 +325,7 @@ class OnlineGraphMatchingPolicy(nn.Module):
             batch_size * group_count, group_entity_count
         ).clone()
         empty_groups = group_padding.all(dim=1)
-        group_padding[empty_groups, 0] = False
+        group_padding[:, 0] &= ~empty_groups
         group_candidates = self.group_encoder(
             group_entities.reshape(
                 batch_size * group_count, group_entity_count, self.hidden_dim
@@ -328,11 +361,19 @@ class OnlineGraphMatchingPolicy(nn.Module):
             entity_mask=entity_mask,
             user_mask=user_mask,
         )
+        position_logits, position_targets = self._score_positions(embeddings, graph_input.position_pairs)
         return replace(
             output,
             compatibility_logits=compatibility_logits,
             compatibility_targets=graph_input.pair_targets,
+            position_logits=position_logits,
+            position_targets=position_targets,
         )
+
+    def _score_positions(
+        self, embeddings: dict[str, Tensor], pairs: PositionPairs | None
+    ) -> tuple[Tensor | None, Tensor | None]:
+        return None, None
 
     @staticmethod
     def _single_as_batch(graph_input: OnlineGraphInput) -> OnlineGraphInput:
@@ -350,6 +391,7 @@ class OnlineGraphMatchingPolicy(nn.Module):
             pair_features=graph_input.pair_features.unsqueeze(0),
             pair_targets=graph_input.pair_targets.unsqueeze(0),
             policy_scalar_features=graph_input.policy_scalar_features,
+            position_pairs=graph_input.position_pairs,
         )
 
     def forward_observation(self, observation: Any) -> PolicyOutput:
@@ -376,12 +418,12 @@ class OnlineGraphMatchingPolicy(nn.Module):
         batched = batch_online_graph_inputs(graph_inputs).to(device)
         return self._forward_batched(
             batched,
-            action_mask=torch.cat([item.action_mask for item in observations]).to(device),
-            wait_mask=torch.cat([item.wait_mask for item in observations]).to(device),
-            operation_mask=torch.cat([item.operation_mask for item in observations]).to(device),
-            group_mask=torch.cat([item.group_mask for item in observations]).to(device),
-            entity_mask=torch.cat([item.entity_mask for item in observations]).to(device),
-            user_mask=torch.cat([item.user_mask for item in observations]).to(device),
+            action_mask=torch.cat([item.action_mask for item in observations]).to(device, non_blocking=True),
+            wait_mask=torch.cat([item.wait_mask for item in observations]).to(device, non_blocking=True),
+            operation_mask=torch.cat([item.operation_mask for item in observations]).to(device, non_blocking=True),
+            group_mask=torch.cat([item.group_mask for item in observations]).to(device, non_blocking=True),
+            entity_mask=torch.cat([item.entity_mask for item in observations]).to(device, non_blocking=True),
+            user_mask=torch.cat([item.user_mask for item in observations]).to(device, non_blocking=True),
         )
 
     def forward(self, observation: Any) -> PolicyOutput:

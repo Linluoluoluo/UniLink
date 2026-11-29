@@ -1,21 +1,22 @@
 <template>
-  <view class="page ul-page room">
-    <view v-if="detail" class="ul-panel header">
-      <view>
+  <view class="page refined-page rf-chat ul-page room">
+    <view v-if="detail" class="ul-panel header rf-conversation-head">
+      <text class="rf-mark">{{ Array.from(detail.peerNickname)[0] || '聊' }}</text>
+      <view class="rf-contact-name">
         <text class="name">{{ detail.peerNickname }}</text>
         <text class="ul-muted">{{ relation }}</text>
       </view>
-      <view class="actions">
-        <button v-if="!detail.friend && !detail.blockedByMe" class="ul-secondary" :disabled="busy" @click="addFriend">加好友</button>
-        <button v-if="detail.friend" class="ul-secondary" :disabled="busy" @click="removeFriend">删除好友</button>
-        <button v-if="detail.blockedByMe" class="ul-secondary" :disabled="busy" @click="unblock">移出黑名单</button>
-        <button v-else class="ul-secondary ul-danger" :disabled="busy" @click="block">拉黑</button>
-      </view>
+      <button class="rf-link rf-settings" :aria-expanded="settingsOpen" @click="settingsOpen = !settingsOpen">会话资料</button>
+    </view>
+    <view v-if="detail && settingsOpen" class="ul-panel actions rf-compact-actions">
+      <button v-if="!detail.friend && !detail.blockedByMe" class="ul-secondary" :disabled="busy" @click="addFriend">加好友</button>
+      <button v-if="detail.friend" class="ul-secondary" :disabled="busy" @click="removeFriend">删除好友</button>
+      <button v-if="detail.blockedByMe" class="ul-secondary" :disabled="busy" @click="unblock">移出黑名单</button>
+      <button v-else class="ul-secondary ul-danger" :disabled="busy" @click="block">拉黑</button>
     </view>
     <ConsultationCard v-if="detail" :key="`${detail.id}-${detail.sendLimit.allowed}`" :conversation-id="detail.id" :activity-id="activityId" :me-id="meId" @updated="refresh" />
     <view v-if="detail && detail.topics.length" class="ul-panel ice">
       <text class="ul-section-title">破冰卡</text>
-      <text class="ul-muted">点一句填入输入框，按需编辑后发送。</text>
       <button v-for="topic in detail.topics" :key="topic" class="ul-chip" :disabled="(!canSend && !pendingKey) || sending" @click="sendTopic(topic)">{{ topic }}</button>
     </view>
     <scroll-view scroll-y class="thread" :scroll-into-view="anchor">
@@ -31,7 +32,7 @@
       <text v-if="blockHint" class="limit">{{ blockHint }}</text>
       <text v-else-if="detail && !detail.sendLimit.allowed" class="limit">等待接受或回复，或咨询已拒绝；暂时不能发送</text>
       <view class="composer-row">
-        <input v-model="draft" class="ul-input" :disabled="!canSend && !pendingKey" placeholder="说点什么" confirm-type="send" @confirm="sendDraft">
+        <input v-model="draft" aria-label="消息内容" class="ul-input" :disabled="!canSend && !pendingKey" placeholder="说点什么" confirm-type="send" @confirm="sendDraft">
         <button class="ul-primary" :disabled="(!canSend && !pendingKey) || sending" @click="sendDraft">发送</button>
       </view>
     </view>
@@ -60,6 +61,7 @@ interface ChatSocket {
 
 const detail = ref<ConversationDetail | null>(null)
 const messages = ref<ChatMessage[]>([])
+const settingsOpen = ref(false)
 const draft = ref('')
 const meId = ref('')
 const anchor = ref('')
@@ -77,7 +79,7 @@ const canSend = computed(() => Boolean(detail.value && detail.value.sendLimit.al
 const relation = computed(() => {
   if (!detail.value) return ''
   if (blockHint.value) return blockHint.value
-  if (detail.value.friend) return '好友 · 发消息不受限制'
+  if (detail.value.friend) return '好友'
   return '咨询接受或回复后开放正常会话'
 })
 
@@ -345,3 +347,5 @@ onUnload(teardown)
 .composer { position: sticky; bottom: 0; padding: 10px 0 8px; background: var(--ul-bg, #f7f8f3); }
 @media (max-width: 600px) { .header { flex-direction: column; align-items: stretch; } .thread { height: 420px; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

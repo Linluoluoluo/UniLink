@@ -1,15 +1,12 @@
 <template>
-  <view class="page ul-page">
-    <view class="ul-page-header">
-      <view>
-        <text class="ul-eyebrow">FIND CLASSMATES</text>
-        <text class="ul-title">找同校同学</text>
-        <text class="ul-subtitle">只能找到本校已认证的同学。</text>
-      </view>
-    </view>
+  <view class="page refined-page rf-chat ul-page">
     <view class="search-row">
-      <input v-model="keyword" class="ul-input" placeholder="输入昵称" confirm-type="search" @confirm="search">
-      <button class="ul-primary" :disabled="loading" @click="search">搜索</button>
+      <input v-model="keyword" class="ul-input" aria-label="搜索同校同学" placeholder="输入昵称" confirm-type="search" @confirm="search">
+      <button class="ul-primary" :disabled="loading || !keyword.trim()" @click="search">搜索</button>
+    </view>
+    <view v-if="!searched" class="ul-panel ul-state">
+      <view class="ul-state-symbol"><RecruitmentIcon name="search" /></view>
+      <text class="ul-state-title">按昵称查找同校同学</text>
     </view>
     <view v-if="searched && !users.length && !loading" class="ul-panel ul-state">
       <text class="ul-state-title">没有找到这位同学</text>
@@ -32,6 +29,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { onShow } from '@dcloudio/uni-app'
 import { requestFriend, searchUsers, type ChatUser } from '@/api/chat'
 import { ensureCampus } from '../buddy/guard'
@@ -80,5 +78,7 @@ onShow(async () => { await ensureCampus() })
 .name { display: block; font-weight: 700; }
 .actions { display: flex; gap: 8px; }
 .actions button { min-height: 36px; padding: 0 12px; font-size: 12px; }
-@media (max-width: 600px) { .row, .search-row { flex-direction: column; align-items: stretch; } }
+@media (max-width: 360px) { .row { flex-wrap: wrap; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

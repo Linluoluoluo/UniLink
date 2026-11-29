@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page detail-page">
+  <view class="page refined-page rf-plum ul-page detail-page">
     <view v-if="loadError" class="ul-panel ul-state">
       <text class="ul-state-symbol">↻</text>
       <text class="ul-state-title">队伍加载失败</text>
@@ -24,8 +24,7 @@
       </view>
 
       <view class="ul-panel role-panel">
-        <view class="section-title-row"><view><text class="ul-eyebrow">TEAM ROLES</text><text class="ul-section-title">岗位结构</text></view><text class="role-total">{{ team.openSlots }} 个开放名额</text></view>
-        <text class="ul-help">查看团队的完整岗位构成，选择与你的技能和时间最匹配的空缺。</text>
+        <view class="section-title-row"><view><text class="ul-section-title">岗位结构</text></view><text class="role-total">{{ team.openSlots }} 个开放名额</text></view>
         <view class="gap-list">
           <view v-for="gap in team.gaps" :key="gap.id" class="gap-block" :class="{ filled: gapRemaining(gap) === 0 }">
             <view class="gap-main">
@@ -35,13 +34,14 @@
             <text class="responsibility-label">岗位说明</text>
             <text class="gap-note">{{ gap.note || '具体分工由队伍成员沟通确认。' }}</text>
             <view class="role-progress"><view :style="{ width: `${gapProgress(gap)}%` }" /></view>
+            <button v-if="canApply(gap)" class="ul-primary apply-role" @click="openApply(gap)">申请这个岗位</button>
           </view>
         </view>
       </view>
 
       <view class="ul-panel">
-        <view class="ul-row"><text class="ul-section-title">成员 · {{ team.members.length }}</text><text class="ul-muted">还缺 {{ team.openSlots }} 位</text></view>
-        <view class="member-list">
+        <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen">成员 · {{ team.members.length }}<text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button>
+        <view v-if="membersOpen" class="member-list">
           <view v-for="member in team.members" :key="member.userId" class="member-row">
             <text class="ul-avatar">{{ nameInitial(member.nickname) }}</text>
             <view class="member-info">
@@ -54,7 +54,6 @@
 
       <view v-if="team.owner && applications.length" class="ul-panel">
         <text class="ul-section-title">待审批申请 · {{ applications.length }}</text>
-        <text class="ul-help">申请以技能卡片展示，通过后发送岗位邀请，申请者确认后才入队。</text>
         <view class="application-list">
           <view v-for="application in applications" :key="application.id" class="application-card">
             <view class="ul-row">
@@ -79,24 +78,19 @@
         </view>
       </view>
 
-      <view class="utility-actions"><button v-if="team.joined" class="ul-secondary" @click="openTeamGroup">进入队伍群聊</button><button class="ul-secondary" @click="myInvites">岗位邀请与待办</button><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button></view>
-      <view class="action-panel">
+      <view v-if="team.joined || team.owner" class="utility-actions"><button v-if="team.joined" class="ul-secondary" @click="openTeamGroup">进入队伍群聊</button><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button></view>
+      <view v-if="team.owner || team.joined || team.status === 'closed'" class="action-panel">
         <button v-if="team.owner" class="ul-secondary action-btn" :disabled="refreshing" @click="load">{{ refreshing ? '刷新中…' : '↻ 刷新队伍' }}</button>
-        <template v-else-if="student && !team.owner && team.status === 'recruiting'">
-          <button class="ul-primary action-btn" @click="openApply">申请岗位或调整岗位</button>
-        </template>
         <text v-else-if="team.joined && !team.owner" class="ul-muted joined-note">你已在队伍中</text>
         <text v-else-if="team.status === 'closed'" class="ul-muted joined-note">队伍已满员，停止招募</text>
         <button v-if="team.joined && !team.owner" class="ul-danger action-btn leave-btn" :disabled="leaving" @click="onLeave">{{ leaving ? '退出中…' : '退出队伍' }}</button>
       </view>
 
-      <view v-if="applyVisible" class="apply-mask" @click="applyVisible = false">
+      <view v-if="applyVisible && selectedGap" class="apply-mask" @click="applyVisible = false">
         <view class="apply-sheet" @click.stop>
-          <text class="ul-section-title">用哪几张技能卡申请？</text>
-          <text class="ul-help">请选择具体岗位，之后需要你再次确认邀请。</text>
-          <picker :range="team.gaps.map(g => g.tagName)" :value="gapIndex" @change="gapIndex = Number($event.detail.value)"><button class="ul-secondary">意向岗位：{{ team.gaps[gapIndex]?.tagName }}</button></picker>
-          <input v-model="availability" class="ul-input" maxlength="200" placeholder="能承担什么、何时有空（必填）">
-          <input v-model="portfolio" class="ul-input" maxlength="500" placeholder="作品链接 https://…（选填）">
+          <text class="ul-section-title">申请 {{ selectedGap.tagName }} 岗位</text>
+          <input v-model="availability" class="ul-input" maxlength="200" aria-label="分工与空闲时间" placeholder="能承担什么、何时有空（必填）">
+          <input v-model="portfolio" class="ul-input" maxlength="500" aria-label="作品链接" placeholder="作品链接 https://…（选填）">
           <view class="apply-skills">
             <button v-for="tag in tags" :key="tag.id" class="ul-chip" :class="{ 'is-active': pickedTags.includes(tag.name) }" @click="toggleTag(tag.name)">{{ tag.name }}</button>
           </view>
@@ -112,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { request } from '@/utils/request'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import {
@@ -121,6 +115,7 @@ import {
 } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
+const membersOpen = ref(false)
 const team = ref<Team | null>(null)
 const applications = ref<TeamApplication[]>([])
 const tags = ref<SkillTag[]>([])
@@ -131,16 +126,17 @@ const leaving = ref(false)
 const applyVisible = ref(false)
 const pickedTags = ref<string[]>([])
 const statement = ref('')
-const gapIndex = ref(0), availability = ref(''), portfolio = ref('')
+const appliedGapId = ref(''), availability = ref(''), portfolio = ref('')
 const applying = ref(false)
 const student = ref(false)
 let teamId = ''
+const selectedGap = computed(() => team.value?.gaps.find(gap => gap.id === appliedGapId.value))
 function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
+function canApply(gap: TeamGap) { return student.value && !team.value?.owner && team.value?.status === 'recruiting' && gapRemaining(gap) > 0 }
 function gapProgress(gap: TeamGap) { return gap.count > 0 ? Math.min((gap.filled + gap.reserved) / gap.count * 100, 100) : 0 }
 function deadlineLabel(value: string | null) { return value ? value.slice(5, 10).replace('-', '/') : '未设定' }
 function viewInvitation(id: string) { uni.navigateTo({ url: `/pages/team/invitation?id=${id}` }) }
 async function openTeamGroup() { try { const g = await request<{ id: string }>({ url: `/groups/from-team/${teamId}`, method: 'POST' }); uni.navigateTo({ url: `/pages/group/room?id=${g.id}` }) } catch (e) { console.error(e) } }
-function myInvites() { uni.navigateTo({ url: '/pages/activity/list' }) }
 function cancelTeam() { uni.showModal({ title: '取消队伍', content: '将关闭招募与未确认邀请，是否继续？', success: r => { if (r.confirm) request({ url: `/team/teams/${teamId}/cancel`, method: 'POST', data: { reason: '队长取消' } }).then(load).catch(e => console.error(e)) } }) }
 
 async function load() {
@@ -156,7 +152,9 @@ async function load() {
   } finally { refreshing.value = false }
 }
 
-function openApply() {
+function openApply(gap: TeamGap) {
+  if (!canApply(gap)) return
+  appliedGapId.value = gap.id
   if (!tags.value.length) listSkillTags().then(rows => { tags.value = rows }).catch(error => console.error(error))
   applyVisible.value = true
 }
@@ -167,10 +165,12 @@ function toggleTag(name: string) {
 }
 async function submitApply() {
   if (applying.value || !pickedTags.value.length) return
+  const gap = selectedGap.value
+  if (!gap || !canApply(gap)) return
   applying.value = true
   try {
-    if (!team.value || !availability.value.trim()) { uni.showToast({ title: '请说明空闲时间', icon: 'none' }); return }
-    await applyTeam(teamId, pickedTags.value, statement.value.trim(), team.value.gaps[gapIndex.value].id, availability.value.trim(), portfolio.value.trim())
+    if (!availability.value.trim()) { uni.showToast({ title: '请说明空闲时间', icon: 'none' }); return }
+    await applyTeam(teamId, pickedTags.value, statement.value.trim(), gap.id, availability.value.trim(), portfolio.value.trim())
     uni.showToast({ title: '已提交，等待队长审批', icon: 'none' })
     applyVisible.value = false
   } catch (error) { console.error(error) } finally { applying.value = false }
@@ -254,6 +254,7 @@ onShow(async () => {
 .action-btn { flex: 1; }
 .leave-btn { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border: 1px solid #f5dce0; border-radius: 13px; font-size: 14px; font-weight: 600; }
 .joined-note { flex: 1; text-align: center; }
+.apply-role { min-height: 40px; margin-top: 12px; background: #966016; }
 .apply-mask { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(23, 30, 54, .45); }
 .apply-sheet { width: 100%; max-width: 720px; max-height: 82vh; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 26px 26px 34px; box-sizing: border-box; border-radius: 26px 26px 0 0; background: #fff; }
 .apply-skills { display: flex; flex-wrap: wrap; gap: 9px; }
@@ -267,3 +268,5 @@ onShow(async () => {
   .apply-sheet { padding: 22px 18px 30px; }
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

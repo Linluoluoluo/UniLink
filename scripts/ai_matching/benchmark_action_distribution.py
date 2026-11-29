@@ -20,6 +20,8 @@ from unilink_matching.online_model import (
     OnlineGraphInput,
     OnlineGraphMatchingPolicy,
 )
+from unilink_matching.team_domain import TeamGraphMatchingPolicy, TeamSimulatorConfig
+from unilink_matching.team_simulator import TeamMatchingSimulator
 from unilink_matching.online_simulator import (
     ConcreteActionDistribution,
     PolicyObservation,
@@ -31,6 +33,7 @@ from unilink_matching.online_simulator import (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Stress factorized actions by active-demand tier")
     parser.add_argument("--tiers", default="32,64,128")
+    parser.add_argument("--domain", choices=["buddy", "team"], default="buddy")
     parser.add_argument("--groups", type=int, default=10)
     parser.add_argument("--users", type=int, default=24)
     parser.add_argument("--warmup", type=int, default=10)
@@ -274,6 +277,46 @@ def run_tier(
     }
 
 
+def run_team_tier(active_demands, groups, users, warmup, runs, p95_budget_ms):
+    environment = TeamMatchingSimulator(TeamSimulatorConfig(
+        initial_users_min=active_demands, initial_users_max=active_demands,
+        maximum_active_users=active_demands, maximum_entity_candidates=active_demands,
+        maximum_group_candidates=groups, maximum_user_candidates=users, dual_entry_probability=0,
+    ))
+    environment.reset(seed=20261127)
+    entities = tuple(environment.entities)
+    for seed in entities[:groups]:
+        group, _ = environment.core.create_group(seed)
+        for candidate in entities:
+            if environment._can_add(group.group_id,candidate):
+                environment.core.edit_group(group.group_id,"ADD",candidate,expected_version=group.version)
+                if len(group.entity_ids) == 4:
+                    break
+    observation = environment.observe()
+    policy = TeamGraphMatchingPolicy().eval()
+
+    def decide(observation):
+        return ConcreteActionDistribution(policy_forward(policy, observation), observation).sample(
+            deterministic=True
+        )
+
+    with torch.inference_mode():
+        decision = measure(lambda: decide(observation), warmup, runs)
+        online = measure(lambda: decide(environment.observe()), warmup, runs)
+    return {
+        "activeDemands": len(entities),
+        "candidateGroups": len(observation.group_ids),
+        "candidateUsers": len(observation.user_ids),
+        "concreteActions": len(observation.actions),
+        "positionPairs": len(observation.graph_input.position_pairs.keys),
+        "fullGraphDecisionMs": decision,
+        "observationAndDecisionMs": online,
+        "fullGraphDecisionsPerSecondAtP95": 1000.0 / decision["p95"],
+        "p95BudgetMs": p95_budget_ms,
+        "meetsP95Budget": decision["p95"] <= p95_budget_ms,
+    }
+
+
 def main() -> None:
     args = parse_args()
     tiers = [int(value.strip()) for value in args.tiers.split(",") if value.strip()]
@@ -285,8 +328,9 @@ def main() -> None:
         raise ValueError("p95-budget-ms must be positive")
     torch.manual_seed(20261127)
     torch.set_num_threads(1)
+    run = run_team_tier if args.domain == "team" else run_tier
     tier_results = [
-        run_tier(
+        run(
             tier,
             args.groups,
             args.users,
@@ -297,7 +341,7 @@ def main() -> None:
         for tier in tiers
     ]
     result = {
-        "scenario": "worst-case fully legal action window",
+        "scenario": "team recruitment simulator" if args.domain == "team" else "worst-case fully legal action window",
         "device": "cpu",
         "runsPerTier": args.runs,
         "allTiersPassed": all(bool(item["meetsP95Budget"]) for item in tier_results),

@@ -1,13 +1,10 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-chat ul-page">
     <view class="ul-page-header">
-      <view>
-        <text class="ul-eyebrow">FRIENDS</text>
-        <text class="ul-title">好友</text>
-        <text class="ul-subtitle">同意申请后成为好友。删除会解除双方的好友关系。</text>
-      </view>
+      <text class="ul-section-title">联系人</text>
+      <view class="rf-compact-actions"><button class="ul-secondary" @click="openSearch">找同学</button><button class="rf-link" @click="openBlocks">黑名单</button></view>
     </view>
-    <view class="tabs">
+    <view class="tabs rf-tabs">
       <button v-for="tab in tabs" :key="tab.value" class="ul-chip" :class="{ 'is-active': box === tab.value }" @click="switchBox(tab.value)">{{ tab.label }}</button>
     </view>
     <view v-if="box === 'friends'">
@@ -62,6 +59,7 @@ let page = 0
 let revision = 0
 
 function initial(name: string) { return Array.from(name)[0] || '同' }
+function openBlocks() { uni.navigateTo({ url: '/pages/chat/blocks' }) }
 function openSearch() { uni.navigateTo({ url: '/pages/chat/search' }) }
 function openRoom(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}` }) }
 function switchBox(value: Box) { box.value = value; load(false) }
@@ -126,5 +124,7 @@ onShow(async () => {
 .name { display: block; font-weight: 700; }
 .actions { display: flex; gap: 8px; flex-shrink: 0; }
 .actions button { min-height: 36px; padding: 0 12px; font-size: 12px; }
-@media (max-width: 600px) { .row { flex-direction: column; align-items: stretch; } }
+@media (max-width: 360px) { .row { flex-wrap: wrap; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

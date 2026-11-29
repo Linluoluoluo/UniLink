@@ -131,6 +131,44 @@ python evaluate_online.py --checkpoint training_runs/graph-001/best-checkpoint.p
 
 环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点和日志默认保存在对应的 `training_runs/<train-id>/` 目录，该目录不会提交到 Git。
 
+### 科研竞赛组队
+
+在本目录用同一套训练、评估和压测入口启动科研竞赛域：
+
+```powershell
+python train_online.py --domain team --train-id team-001 --device cuda
+python evaluate_online.py --checkpoint training_runs/team-001/best-checkpoint.pt --seeds 100 --eval-id team-001
+python benchmark_action_distribution.py --domain team --tiers 32,64,128
+```
+
+- `data/team_label_schema.json` 保存最终输入决议、82 项竞赛和 46 个科研方向。三个待定项暂缓，竞赛等级仅作为目录属性。短关键词、具体空闲时段、个人匹配截止、导师或学院加权等已舍弃字段不进入此域模型。
+- 复用 HGT、Set Transformer、分层 PPO、熵退火、留出评估、最佳检查点和温度／top-k 解码。新增岗位、技能、赛道节点和带 `gapId` 的意向—岗位辅助头。岗位对的兼容度标签是仿真评分，正式匹配效果以留出场景和后续真实反馈验证。
+- 默认每轮仿真覆盖 7 天，以 30 分钟为基础时间步。三档等待为 30 分钟、12 小时和 24 小时，均可采样。需求充足时的长等待成本通过奖励处理。续训需保留 `--domain team`。
+- 候选组可比较多个招募去向，每个去向独立计算岗位覆盖，同一个人至多占一个席位。模拟器按申请、邀请预留、确认、拒绝或到期推进，培养策略关注真实入队和岗位填补。意向组可展示，正式新建队伍暂未接入。日志的 `events(A/I/J)` 分别表示申请、邀请和接受。
+- 压测分别报告已构图时的模型决策延迟和包含观察构建的总延迟。科研竞赛检查点由评估脚本自动识别。现有搭子 ONNX 导出与 Java 接口继续使用搭子专用张量协议。
+
+#### GPU 训练
+
+`--device cuda` 默认在支持的显卡上启用 BF16，并批量处理多个独立仿真环境的图；每轮 rollout 总样本数及每个环境单独计算 GAE 的口径保持一致。默认会在能整除 rollout 样本数的 1、2、4、8 中选择最多的环境数。PPO 概率、熵和损失使用 FP32；日志含采样、更新和留出评估的分段耗时 `R/U/E`。
+
+```bash
+conda activate lerobot
+python train_online.py --domain team --device cuda --rollout-envs 8 --rollout-steps 96 \
+  --minibatch-size 32 --train-id team-cuda
+```
+
+上面的环境名对应本次 ROG 验证机器，可换成已有的 CUDA PyTorch 环境。显存不足时把 `--minibatch-size` 降到 16，再按需降低 `--rollout-envs`。需要 FP32 对照时使用 `--precision fp32`；需要复现单环境采样口径时使用 `--rollout-envs 1`。
+
+满载训练和匹配质量验证可追加 `--active-users 128`。每个仿真场景开局有 128 名不同用户，并发人数上限也是 128，之后仍会出现退出和新用户到达。同一用户可以拥有意向和招募帖，需求数可超过人数。每步从活跃需求池预筛最多 32 条需求，动作头最多定位 24 名用户。检查点会记录人数设置，独立评估会自动使用同一设置。
+
+`--dense-training` 使用 128 人开局和并发上限，低于 112 人时加快补充。每步轮换关注用户，最多观察 64 条需求、48 名用户和 10 个候选组。可用 `--updates 100 --end-update 20 --fast-feedback` 跑快速反馈试训，之后以 `--resume-from` 恢复并去掉快速反馈选项。正常反馈的固定留出评估每轮执行，优先按填岗数、重复展示数和回报依次保存最佳权重。诊断发现有效展示很少时，可用 `--demonstration-steps 4096 --demonstration-epochs 12` 从仿真规则示范预热，之后 PPO 继续自主采样。
+
+密集场景的新有效展示指一次发给申请者、至少包含一个新可申请岗位的候选组展示。申请、邀请和入队分别奖励 0.10、0.25 和 3.00，首次有效展示成本 0.005，12 小时内只包含未变化且已展示岗位的重复展示成本 0.05。长等待通过奖励处理。可在 `evaluate_online.py` 追加 `--effective-show-budget` 给所有策略施加相同的有效展示上限，同时记录实际用量、每百次有效展示填岗数及共同达到预算的种子。
+
+长跑可追加 `--checkpoint-every 1`，每轮原子替换 `latest-checkpoint.pt`，重启时可从该文件续训并保留最佳模型。续训时可以显式调低 `--learning-rate`，配合 `--target-kl 0.03` 在 minibatch 估计的 PPO KL 超过阈值时提前结束本轮更新。
+
+等预算评估达到展示上限后，统一将已有申请和邀请推进到该场结束，避免继续运行只会影响候选组状态的策略推理。
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：
@@ -198,45 +236,31 @@ training_runs/<train-id>/best-checkpoint.pt
 
 规则启发式会根据活动项目、模糊时间兼容、关键词、人数、等待时长、截止时间和候选组状态执行“建组—加人—展示”，不会读取模拟器隐藏的接受概率、忽略概率、耐心或退出概率。结果写入 `training_runs/evaluations/<eval-id>/report.json` 和逐 episode 的 `episodes.csv`，包含均值、标准差、95% 置信区间、分位数及逐种子配对差异。CPU 默认并行使用最多 4 个进程；需要串行复现时传 `--workers 1`。
 
-## 本地业务推理服务
+## Java 原生业务推理
 
-在线业务使用训练留出集表现最好的 checkpoint，而不是最后一次更新。先启动只监听本机的推理服务：
+在线业务使用训练留出集表现最好的 checkpoint，而不是最后一次更新。checkpoint 先离线导出为 ONNX；导出命令会同时使用零输入和含真实图边、两类实体、候选组的非零输入，对比 PyTorch 与 ONNX Runtime 的全部动作头：
 
 ```powershell
 cd C:\Documents\2026_second_half\UniLink\scripts\ai_matching
 conda activate RL
-python serve_inference.py --checkpoint training_runs/graph-softwait-topk-gpu-002-resume/best-checkpoint.pt --device cpu
+python export_onnx.py
 ```
 
-检查模型元数据：
-
-```powershell
-curl.exe http://127.0.0.1:8091/health
-```
-
-Spring 后端通过 `POST /v1/propose` 发送单个学校内的真实有效意向与帖子。服务把请求转换为与训练一致的异构图状态，用温度 0.8、分层 top-2 约束采样执行最多 32 个动作，并返回已经展示的候选组。业务默认执行 1 次 rollout；学校、完整有效需求快照与五分钟时间桶会生成稳定 SHA-256 指纹，同一时间桶内的相同快照直接复用最多 128 份的进程内 LRU 结果。需求变化会立即重新推理，需求不变时也会每五分钟重新评估等待时长。该缓存不保存用户资料，进程重启后自动清空。
+产物为 `server/src/main/resources/models/unilink-matching.onnx`。Spring 启动时由 JVM 内的 ONNX Runtime 直接加载，不需要启动 `serve_inference.py`、Python 进程或 8091 端口。后端把同校真实有效意向与帖子转换为与训练一致的异构图状态，用温度 0.8、分层 top-2 约束采样执行每次最多 48 个动作、2 次 rollout，并只返回模型已经执行“展示候选组”动作的方案。学校、完整有效需求快照与五分钟时间桶会生成稳定 SHA-256 指纹，同一时间桶内的相同快照直接复用最多 128 份的 JVM 进程内 LRU 结果。需求变化会立即重新推理，需求不变时也会每五分钟重新评估等待时长。该缓存不持久化，进程重启后自动清空。
 
 每个学校单轮最多送入 128 条有效意向/帖子，按创建时间优先处理等待更久的需求；checkpoint 的图观察窗口为 32，策略通过连续动作维护窗口中的候选组。该边界与 32/64/128 活跃需求压力测试一致，超过 128 条的需求会在前面的需求成局、取消或过期后进入下一轮，而不是被丢弃。
 
-模型只提出候选方案，不直接写数据库。Spring 会再次验证实体来源、用户去重、人数容量、每组帖子数、时间、分数和重复签名；跨校隔离、拉黑关系、并发版本、正式选择优先级及落库事务仍由 Java/MySQL 负责。模型服务离线、超时或输出非法时，后端明确降级到规则启发式策略，不会让找搭子主流程不可用。
+模型只提出候选方案，不直接写数据库。Java 动作状态机先限制用户去重、人数容量与每组帖子数；业务服务落库前仍会验证实体来源、时间、分数、重复签名和拉黑关系。跨校隔离、并发版本、正式选择优先级及落库事务继续由 Java/MySQL 负责。ONNX 文件缺失、损坏、版本不兼容或推理异常时，后端明确降级到规则启发式策略，不会让找搭子主流程不可用。
 
-可调参数：
+运行参数：
 
-- `--device cpu|cuda`：业务量不大时推荐 CPU，避免与训练抢显存；
-- `--temperature 0.8 --top-k 2`：保持正式评估使用的约束解码；
-- `--rollouts 1`：增加候选组多样性时可调高，但延迟近似线性增加；
-- `--maximum-actions 32`：限制单次请求的决策步数；
-- 后端环境变量 `AI_MATCHING_URL` 和 `AI_MATCHING_ENABLED`：分别设置服务地址与总开关。
+- `AI_MATCHING_ENABLED=true|false`：模型总开关；关闭后直接使用规则启发式策略；
+- `AI_MATCHING_MODEL`：可选的外部 ONNX 文件路径，默认使用 JAR 内的 `classpath:/models/unilink-matching.onnx`；
+- 温度 0.8、top-k 2、2 次 rollout 与 48 步动作上限固化为本 checkpoint 的部署合同，避免线上配置与正式评估口径漂移。
 
 ## 生产接入边界
 
-生产环境应保持“一套共享模型、多份无状态推理实例”，用户和候选组状态保存在数据库或 Redis 中。推荐接入顺序：
-
-1. 当前 `production_inference.py` 已将真实帖子与意向转换为异构图快照并执行 HGT + Set Transformer + PPO；
-2. `serve_inference.py` 提供可横向扩展的无状态 HTTP 推理实例；
-3. Spring 只执行经过 Python Action Mask 与 Java 二次校验的候选方案；
-4. 正式加入、帖子合并和创建新活动继续由 Java 事务服务执行；
-5. 流量扩大后，可把模型服务部署为多个实例，并将候选缓存与业务状态放在数据库或 Redis 中。
+生产环境保持“一套共享模型、每个后端实例一份 ONNX Session”，用户和正式候选组状态保存在数据库中。当前 Spring 已负责真实标签编码、异构图构造、Action Mask、分层采样和业务二次校验；正式加入、帖子合并和创建新活动继续由 Java 事务服务执行。流量扩大后可横向扩展完整后端实例，并将候选结果缓存放入 Redis，但不应为每个用户各加载一份模型。
 
 本原型的 `CandidateGroupEnvironment` 是训练环境和规则参考，不代替生产数据库事务。
 

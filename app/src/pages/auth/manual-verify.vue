@@ -1,12 +1,16 @@
 <template>
-  <view class="page">
-    <view class="form">
-      <view class="photo-area" @click="onChoosePhoto">
+  <view class="page refined-page rf-plum rf-auth">
+    <view class="rf-title-block">
+      <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
+      <text class="rf-title">学生证人工认证</text>
+    </view>
+    <view class="form ul-panel rf-fields">
+      <button class="photo-area" aria-label="选择学生证照片" @click="onChoosePhoto">
         <image v-if="photo" class="photo" :src="photo" mode="aspectFit" />
         <view v-else class="photo-placeholder">
           <text class="photo-placeholder-text">点击选择学生证照片</text>
         </view>
-      </view>
+      </button>
       <text class="hint">照片仅管理员审核可见；审核通过后绑定学校并完成认证</text>
       <button class="primary-btn" :disabled="!photo || loading" @click="onSubmit">提交审核</button>
     </view>
@@ -88,3 +92,5 @@ async function onSubmit() {
   color: #9b6d16;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

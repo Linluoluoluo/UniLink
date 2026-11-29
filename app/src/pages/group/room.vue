@@ -1,16 +1,18 @@
 <template>
-  <view class="page ul-page room">
-    <view v-if="group" class="ul-panel header">
-      <view>
+  <view class="page refined-page rf-chat ul-page room">
+    <view v-if="group" class="ul-panel header rf-conversation-head">
+      <text class="rf-mark">{{ Array.from(group.name)[0] || '聊' }}</text>
+      <view class="rf-contact-name">
         <text class="name">{{ group.name }}</text>
         <view class="owner-line"><text>{{ ownerName }}</text><text class="ul-tag">群主</text></view>
         <text class="ul-muted">{{ group.memberCount }}/{{ group.memberLimit }} 人 · {{ group.status === 'dormant' ? '休眠中，发言后回到列表' : '活跃' }}</text>
       </view>
-      <view class="actions">
-        <button class="ul-secondary" @click="toggleMute">{{ muted ? '恢复群消息提醒' : '静音普通群消息' }}</button>
-        <button v-if="group.owner" class="ul-secondary ul-danger" :disabled="busy" @click="disband">解散</button>
-        <button v-else class="ul-secondary" :disabled="busy" @click="leave">退出</button>
-      </view>
+      <button class="rf-link rf-settings" :aria-expanded="settingsOpen" @click="settingsOpen = !settingsOpen">群设置</button>
+    </view>
+    <view v-if="group && settingsOpen" class="ul-panel actions rf-compact-actions">
+      <button class="ul-secondary" @click="toggleMute">{{ muted ? '恢复群消息提醒' : '静音普通群消息' }}</button>
+      <button v-if="group.owner" class="ul-secondary ul-danger" :disabled="busy" @click="disband">解散</button>
+      <button v-else class="ul-secondary" :disabled="busy" @click="leave">退出</button>
     </view>
     <scroll-view scroll-y class="thread" :scroll-into-view="anchor">
       <view v-if="!messages.length && !loading" class="empty">还没有消息</view>
@@ -19,12 +21,12 @@
           <text class="who">{{ message.senderId === meId ? '我' : message.senderNickname }}</text>
           <text v-if="group && message.senderId === group.ownerId" class="ul-tag">群主</text>
         </view>
-        <text class="content">{{ message.content }}</text>
+        <text class="content">{{ message.content }}</text><text class="ul-muted">{{ message.createdAt.slice(11, 16) }}</text>
       </view>
     </scroll-view>
     <view class="composer">
       <view class="composer-row">
-        <input v-model="draft" class="ul-input" placeholder="在群里说一句" confirm-type="send" @confirm="sendDraft">
+        <input v-model="draft" aria-label="消息内容" class="ul-input" placeholder="在群里说一句" confirm-type="send" @confirm="sendDraft">
         <button class="ul-primary" :disabled="sending" @click="sendDraft">发送</button>
       </view>
     </view>
@@ -52,6 +54,7 @@ interface ChatSocket {
 
 const group = ref<GroupDetail | null>(null)
 const messages = ref<GroupMessage[]>([])
+const settingsOpen = ref(false)
 const draft = ref('')
 const meId = ref('')
 const anchor = ref('')
@@ -204,3 +207,5 @@ onUnload(teardown)
 .composer-row .ul-input { flex: 1; }
 .composer { position: sticky; bottom: 0; padding-bottom: 8px; background: #f8f8f8; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

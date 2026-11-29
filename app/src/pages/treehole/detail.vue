@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-plum ul-page">
     <view v-if="post" class="ul-panel detail-card">
       <view class="treehole-head">
         <text class="treehole-avatar">🎭</text>
@@ -10,9 +10,8 @@
       <view class="treehole-footer">
         <view class="detail-actions">
           <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click="toggleHug">🤗 抱抱 {{ post.hugCount }}</button>
-          <button class="ul-secondary ul-danger" @click="chooseReason">举报</button>
+          <button class="rf-link" @click="chooseReason">举报</button>
         </view>
-        <text class="ul-muted">抱抱是这里唯一的回应</text>
       </view>
     </view>
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在倾听这条心事' : '帖子不存在或已下架' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '它可能已被举报处理，或从树洞里消失了。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
@@ -72,3 +71,5 @@ function confirmReport(reason: string) {
 
 <style scoped src="../map/map-ui.css"></style>
 <style scoped src="./treehole-ui.css"></style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

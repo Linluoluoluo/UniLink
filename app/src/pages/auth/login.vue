@@ -1,19 +1,23 @@
 <template>
-  <view class="page">
-    <view class="title-area">
-      <text class="app-name">UniLink</text>
-      <text class="app-desc">校园社交交友平台</text>
+  <view class="page refined-page rf-plum rf-auth">
+    <view class="rf-title-block">
+      <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
+      <text class="rf-title">邮箱登录</text>
     </view>
-    <view class="form">
-      <input v-model="email" class="input" placeholder="邮箱">
-      <view v-if="savedMailbox && savedMailbox.email === email" class="mailbox-card">
-        <text>内网收件箱：{{ savedMailbox.inboxUrl }}</text>
-        <text>用户名：{{ savedMailbox.username }}</text>
-        <text>密码：{{ savedMailbox.password }}</text>
-        <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+    <view class="form ul-panel rf-fields">
+      <view class="rf-field"><text class="rf-label">邮箱</text><input v-model="email" class="input" aria-label="邮箱" placeholder="邮箱"></view>
+      <view v-if="savedMailbox && savedMailbox.email === email" class="rf-demo">
+        <button class="rf-disclosure" :aria-expanded="mailboxOpen" @click="mailboxOpen = !mailboxOpen">测试收件箱 <text>{{ mailboxOpen ? '−' : '+' }}</text></button>
+        <view v-if="mailboxOpen" class="mailbox-card">
+          <text>内网收件箱：{{ savedMailbox.inboxUrl }}</text>
+          <text>用户名：{{ savedMailbox.username }}</text>
+          <text>密码：{{ savedMailbox.password }}</text>
+          <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+        </view>
       </view>
+      <text class="rf-label">验证码</text>
       <view class="code-row">
-        <input v-model="code" class="input code-input" placeholder="验证码">
+        <input v-model="code" class="input code-input" aria-label="验证码" placeholder="验证码">
         <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
           {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
         </button>
@@ -32,6 +36,7 @@ import { sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 
 const email = ref('')
+const mailboxOpen = ref(false)
 const savedMailbox = uni.getStorageSync('unilink-demo-mailbox') as DemoMailbox | null
 const code = ref('')
 const loading = ref(false)
@@ -163,3 +168,5 @@ function goRegister() {
   margin-top: 32rpx;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

@@ -5,30 +5,34 @@
       <view id="map-canvas" class="map-canvas" />
       <view class="map-topbar">
         <view class="map-topbar-text">
-          <text class="ul-eyebrow">UNILINK · 校园地图</text>
           <text class="map-title">海南大学海甸校区</text>
         </view>
         <button class="ul-secondary reset-btn" @click="resetView">⌖ 回到校园</button>
       </view>
+      <view v-if="selectedPost" class="map-selection">
+        <view class="map-selection-info"><text class="map-title">{{ selectedPost.title }}</text><text>{{ selectedPost.locationName || selectedPost.locationText }}</text></view>
+        <button class="ul-secondary" @click="openPost(selectedPost.id)">查看详情</button>
+        <button class="map-dismiss" aria-label="关闭地点卡片" @click="selectedPost = null">×</button>
+      </view>
       <view class="map-legend">
         <text class="legend-item"><text class="legend-dot legend-post" /> 地图帖</text>
-        <text class="legend-note">地名随缩放显示 · © OpenMapTiles © OpenStreetMap contributors</text>
+        <text class="legend-note">© OpenMapTiles · © OpenStreetMap contributors</text>
       </view>
-      <view v-if="loadError" class="map-error" @click="refresh"><text>地图数据加载失败，点击重试</text></view>
+      <button v-if="loadError" class="map-feedback" @click="refresh">地图暂不可用 · 重试</button>
+      <text v-else-if="!mapReady" class="map-feedback" role="status">正在加载地图…</text>
     </view>
     <!-- #endif -->
     <!-- #ifndef H5 -->
     <web-view v-if="mobileMapUrl" :src="mobileMapUrl" />
-    <view class="ul-panel ul-state fallback-panel">
+    <view v-if="!mobileMapUrl" class="ul-panel ul-state fallback-panel">
       <text class="ul-state-symbol">📍</text>
-      <text class="ul-state-title">当前平台暂不支持地图渲染</text>
-      <text class="ul-muted">App 端地图正在接入中，可先查看预设地点列表。</text>
+      <text class="ul-state-title">校园地点</text>
+      <text class="ul-muted">地图暂不可用，可查看校园预设地点。</text>
     </view>
-    <view class="ul-panel place-panel">
+    <view v-if="!mobileMapUrl" class="ul-panel place-panel">
       <view class="place-heading"><text class="ul-section-title">校园预设地点</text><text class="ul-muted">共 {{ places.length }} 处</text></view>
       <view v-for="place in places" :key="place.id" class="place-row">
         <text class="meta-symbol">⌖</text><text class="place-name">{{ place.name }}</text>
-        <text class="ul-muted">{{ place.lng.toFixed(5) }}, {{ place.lat.toFixed(5) }}</text>
       </view>
     </view>
     <!-- #endif -->
@@ -39,7 +43,6 @@
 import { ref } from 'vue'
 import { onShow, onUnload, onReady } from '@dcloudio/uni-app'
 import { listMapPosts, listPlaces, type MapPlace, type MapPost } from '@/api/map'
-import { beijingTime } from '@/api/buddy'
 import { ensureCampus } from '@/pages/buddy/guard'
 
 const CAMPUS_CENTER: [number, number] = [110.324, 20.058]
@@ -57,10 +60,14 @@ watch([posts, places], () => {
 })
 // #endif
 // #ifdef H5
-import { Map as MlMap, Marker, Popup, NavigationControl, AttributionControl, addProtocol } from 'maplibre-gl'
+import { Map as MlMap, Marker, NavigationControl, AttributionControl, addProtocol } from 'maplibre-gl'
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 import { Protocol } from 'pmtiles'
 import 'maplibre-gl/dist/maplibre-gl.css'
+
+const selectedPost = ref<MapPost | null>(null)
+const mapReady = ref(false)
+function openPost(id: string) { uni.navigateTo({ url: '/pages/map/detail?id=' + encodeURIComponent(id) }) }
 
 const pmtilesProtocol = new Protocol()
 addProtocol('pmtiles', pmtilesProtocol.tile)
@@ -251,7 +258,11 @@ function initMap() {
     })
     map.addControl(new AttributionControl({ compact: true }))
     map.addControl(new NavigationControl({ showCompass: false }))
-    map.on('error', (e) => { console.error('map error', e.error) })
+    map.on('load', () => { mapReady.value = true; loadError.value = false })
+    map.on('error', (e) => {
+      if (!mapReady.value) loadError.value = true
+      console.error('map error', e.error)
+    })
     loadError.value = false
   } catch (error) {
     console.error(error)
@@ -260,52 +271,14 @@ function initMap() {
 }
 
 function postElement(post: MapPost): HTMLElement {
-  const el = document.createElement('div')
+  const el = document.createElement('button')
+  el.type = 'button'
   el.className = 'ul-map-post'
   const symbol = document.createElement('span')
   symbol.className = 'ul-map-post-symbol'
-  symbol.textContent = post.visibilityMode === 'capsule' ? '⏳' : '📍'
+  el.classList.toggle('ul-map-post--capsule', post.visibilityMode === 'capsule')
+  symbol.textContent = post.visibilityMode === 'capsule' ? '◷' : '•'
   el.appendChild(symbol)
-  if (post.title) {
-    const label = document.createElement('span')
-    label.className = 'ul-map-post-label'
-    label.textContent = post.title
-    el.appendChild(label)
-  }
-  return el
-}
-
-function popupElement(post: MapPost): HTMLElement {
-  const el = document.createElement('div')
-  el.className = 'ul-map-popup'
-  const kind = post.visibilityMode === 'capsule' ? '时间胶囊' : '地图帖'
-  const place = post.locationName || post.locationText || '未选择地点'
-  const rows: Array<[string, string]> = [
-    [kind, post.title],
-    ['地点', place],
-    ['发布', beijingTime(post.createdAt)],
-  ]
-  for (const [key, value] of rows) {
-    const row = document.createElement('div')
-    row.className = 'ul-map-popup-row'
-    const k = document.createElement('span')
-    k.className = 'ul-map-popup-key'
-    k.textContent = key
-    const v = document.createElement('span')
-    v.className = 'ul-map-popup-value'
-    v.textContent = value
-    row.appendChild(k)
-    row.appendChild(v)
-    el.appendChild(row)
-  }
-  const button = document.createElement('button')
-  button.className = 'ul-map-popup-btn'
-  button.type = 'button'
-  button.textContent = '查看详情 ↗'
-  button.addEventListener('click', () => {
-    uni.navigateTo({ url: `/pages/map/detail?id=${post.id}` })
-  })
-  el.appendChild(button)
   return el
 }
 
@@ -319,9 +292,12 @@ function renderMarkers() {
   clearMarkers()
   for (const post of posts.value) {
     if (post.lng === null || post.lat === null) continue
-    const marker = new Marker({ element: postElement(post), anchor: 'bottom' })
+    const element = postElement(post)
+    element.setAttribute('aria-label', post.title)
+    element.addEventListener('click', () => { selectedPost.value = post })
+    const marker = new Marker({ element, anchor: 'bottom' })
       .setLngLat([post.lng, post.lat])
-      .setPopup(new Popup({ offset: 24, closeButton: true }).setDOMContent(popupElement(post)))
+
       .addTo(map)
     postMarkers.push(marker)
   }
@@ -332,7 +308,13 @@ function resetView() {
 }
 
 function refresh() {
-  if (!map) { loadError.value = false; initMap() }
+  if (!map || !mapReady.value) {
+    clearMarkers()
+    map?.remove()
+    map = undefined
+    loadError.value = false
+    initMap()
+  }
   void loadPosts()
 }
 
@@ -340,6 +322,7 @@ async function loadPosts() {
   try {
     const postPage = await listMapPosts('all', '', 1)
     posts.value = postPage.items
+    if (selectedPost.value) selectedPost.value = posts.value.find(post => post.id === selectedPost.value?.id) ?? null
     renderMarkers()
   } catch (error) {
     console.error(error)
@@ -354,6 +337,16 @@ onUnload(() => {
 })
 // #endif
 
+// #ifndef H5
+async function loadNativePosts() {
+  try {
+    const result = await listMapPosts('all', '', 1)
+    posts.value = result.items
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 async function loadPlaces() {
   try {
     places.value = await listPlaces()
@@ -362,11 +355,13 @@ async function loadPlaces() {
   }
 }
 
+// #endif
+
 onShow(async () => {
   const user = await ensureCampus()
   if (!user) return
   // #ifndef H5
-  await loadPlaces()
+  await Promise.all([loadPlaces(), loadNativePosts()])
   // #endif
   // #ifdef H5
   await loadPosts()
@@ -377,8 +372,12 @@ onShow(async () => {
 <style scoped>
 .viewer-page { padding: 0; }
 
-.map-shell { position: relative; width: 100%; height: 100vh; }
+.map-shell { position: relative; width: 100%; height: calc(100vh - var(--window-top, 44px)); }
 
+.map-selection { position: absolute; z-index: 3; bottom: 74px; left: 13px; right: 13px; display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 13px; background: #fffdf4; border: 1px solid #dfdfcf; color: #334e39; }
+.map-selection-info { display: grid; flex: 1; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.map-selection button { flex-shrink: 0; margin: 0; }
+.map-selection .map-dismiss { padding: 3px 5px; background: transparent; color: #334e39; font-size: 17px; line-height: 1.2; }
 .map-canvas { position: absolute; inset: 0; }
 
 .map-topbar {
@@ -392,7 +391,9 @@ onShow(async () => {
 
 .map-title { color: #26324d; font-size: 16px; font-weight: 700; }
 
-.reset-btn { min-height: 36px; padding: 0 14px; font-size: 12px; flex-shrink: 0; }
+.reset-btn { min-height: 40px; margin: 0; padding: 0 11px; border-radius: 8px; background: #e6ecd8; color: #345140; font-size: 12px; font-weight: 650; flex-shrink: 0; }
+.reset-btn::after { border: 0; }
+.map-shell :deep(.maplibregl-ctrl-top-right) { top: 76px; right: 3px; }
 
 .map-legend {
   position: absolute; left: 14px; bottom: 18px; z-index: 2;
@@ -405,11 +406,11 @@ onShow(async () => {
 
 .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-.legend-post { background: #e0742c; }
+.legend-post { background: #345140; }
 
 .legend-note { color: #aab1c0; font-size: 10px; }
 
-.map-error {
+.map-feedback {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3;
   padding: 14px 22px; border-radius: 12px; background: #fff; color: #26324d;
   font-size: 13px; box-shadow: 0 8px 24px rgba(38, 50, 77, 0.18);
@@ -427,41 +428,15 @@ onShow(async () => {
 }
 
 .place-name { font-weight: 600; flex: 1; }
-</style>
-
-<style>
-.ul-map-post {
-  display: flex; align-items: center; gap: 4px; padding: 4px 10px;
-  border-radius: 999px; background: rgba(224, 116, 44, 0.94); color: #fff;
-  font-size: 11px; font-weight: 600; white-space: nowrap;
-  box-shadow: 0 3px 8px rgba(120, 62, 20, 0.3); cursor: pointer;
+.map-shell :deep(.ul-map-post) {
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 2px solid #fffdf4; border-radius: 50%; background: #345140; color: #fff;
+  box-shadow: 0 3px 7px #24352746; cursor: pointer;
 }
 
-.ul-map-post-symbol { font-size: 12px; line-height: 1; }
+.map-shell :deep(.ul-map-post--capsule) { background: #684679; }
+.map-shell :deep(.ul-map-post:focus-visible) { outline: 2px solid #345140; outline-offset: 2px; }
+.map-shell :deep(.ul-map-post-symbol) { font-size: 16px; line-height: 1; }
 
-.ul-map-post-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-
-.ul-map-popup { min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
-
-.ul-map-popup-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
-
-.ul-map-popup-key {
-  flex-shrink: 0; padding: 1px 8px; border-radius: 6px; background: #eef0ff;
-  color: #5665cf; font-size: 10px; font-weight: 600;
-}
-
-.ul-map-popup-value { color: #26324d; line-height: 1.5; overflow-wrap: anywhere; }
-
-.ul-map-popup-btn {
-  margin-top: 4px; padding: 7px 12px; border: none; border-radius: 9px;
-  background: #5665cf; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
-}
-
-.ul-map-popup-btn:active { background: #4753b5; }
-
-.maplibregl-popup-content { border-radius: 12px; padding: 12px 14px; }
-
-.maplibregl-popup-tip { border-top-color: #fff; }
-
-.maplibregl-ctrl-attrib { font-size: 10px; }
+.map-shell :deep(.maplibregl-ctrl-attrib) { font-size: 10px; }
 </style>

@@ -1,26 +1,34 @@
 <template>
-  <view class="page">
-    <view class="form">
+  <view class="page refined-page rf-plum rf-auth">
+    <view class="rf-title-block">
+      <view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view>
+      <text class="rf-title">创建账号</text>
+    </view>
+    <view class="form ul-panel rf-fields">
       <button v-if="demoMode && !mailbox" class="primary-btn" :disabled="sending" @click="onAllocate">
         领取内网测试邮箱并发送验证码
       </button>
-      <view v-if="mailbox" class="mailbox-card">
-        <text class="mailbox-title">你的独立测试收件箱</text>
-        <text selectable>地址：{{ mailbox.inboxUrl }}</text>
-        <text selectable>用户名：{{ mailbox.username }}</text>
-        <text selectable>密码：{{ mailbox.password }}</text>
-        <text class="hint">请保存凭据；换设备登录时仍需用它收取验证码。</text>
-        <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+      <view v-if="mailbox" class="rf-demo">
+        <button class="rf-disclosure" :aria-expanded="mailboxOpen" @click="mailboxOpen = !mailboxOpen">测试收件箱 <text>{{ mailboxOpen ? '−' : '+' }}</text></button>
+        <view v-if="mailboxOpen" class="mailbox-card">
+          <text class="mailbox-title">你的独立测试收件箱</text>
+          <text selectable>地址：{{ mailbox.inboxUrl }}</text>
+          <text selectable>用户名：{{ mailbox.username }}</text>
+          <text selectable>密码：{{ mailbox.password }}</text>
+          <text class="hint">请保存凭据；换设备登录时仍需用它收取验证码。</text>
+          <button class="sub-btn" @click="copyInboxUrl">复制收件箱地址</button>
+        </view>
       </view>
-      <input v-model="email" class="input" :disabled="demoMode" placeholder="邮箱">
+      <view class="rf-field"><text class="rf-label">邮箱</text><input v-model="email" class="input" :disabled="demoMode" aria-label="邮箱" placeholder="邮箱"></view>
+      <text class="rf-label">验证码</text>
       <view class="code-row">
-        <input v-model="code" class="input code-input" placeholder="验证码">
+        <input v-model="code" class="input code-input" aria-label="验证码" placeholder="验证码">
         <button class="sub-btn" :disabled="countdown > 0 || sending" @click="onSendCode">
           {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
         </button>
       </view>
-      <input v-model="nickname" class="input top-gap" placeholder="昵称（前台展示）">
-      <input v-model="realName" class="input top-gap" placeholder="真实姓名">
+      <view class="rf-field"><text class="rf-label">昵称</text><input v-model="nickname" class="input top-gap" aria-label="昵称" placeholder="昵称（前台展示）"></view>
+      <view class="rf-field"><text class="rf-label">真实姓名</text><input v-model="realName" class="input top-gap" aria-label="真实姓名" placeholder="真实姓名"></view>
       <text class="hint">真实姓名仅用于后台实名记录与审核，前台任何页面不可见、不可改</text>
       <button class="primary-btn" :disabled="loading" @click="onRegister">注册并登录</button>
       <view class="links">
@@ -36,6 +44,7 @@ import { allocateDemoMailbox, sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 
 const email = ref('')
+const mailboxOpen = ref(false)
 const demoMode = import.meta.env.VITE_DEMO_MAILPIT === 'true'
 const savedMailbox = uni.getStorageSync('unilink-demo-mailbox') as DemoMailbox | null
 const mailbox = ref<DemoMailbox | null>(demoMode && savedMailbox?.email ? savedMailbox : null)
@@ -183,3 +192,5 @@ function goLogin() {
   margin-top: 32rpx;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

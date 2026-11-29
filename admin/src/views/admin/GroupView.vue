@@ -1,10 +1,8 @@
 <template>
-  <div class="manage-page">
+  <div class="manage-page review-page">
     <div class="manage-header">
       <div>
-        <p class="manage-eyebrow">CAMPUS OPERATIONS / GROUP</p>
         <h1 class="manage-title">建群管理</h1>
-        <p class="manage-subtitle">按学校查看群、成员和群消息。休眠群不会出现在同学的活跃列表里。</p>
       </div>
       <div class="manage-toolbar">
         <SchoolScope v-model="schoolId" @change="reset" />
@@ -45,15 +43,15 @@
         <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" />
       </div>
     </div>
-    <el-dialog v-model="memberVisible" title="群成员" width="min(640px, calc(100vw - 32px))">
+    <el-drawer v-model="memberVisible" :title="groupTitle + ' · 成员'" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <el-table :data="members">
         <el-table-column prop="nickname" label="成员" />
         <el-table-column label="身份">
           <template #default="{ row }">{{ row.owner ? '群主' : '成员' }}</template>
         </el-table-column>
       </el-table>
-    </el-dialog>
-    <el-dialog v-model="messageVisible" title="群消息" width="min(720px, calc(100vw - 32px))">
+    </el-drawer>
+    <el-drawer v-model="messageVisible" :title="groupTitle + ' · 消息'" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <el-table :data="messages">
         <el-table-column prop="senderNickname" label="发送人" width="140" />
         <el-table-column prop="content" label="内容" min-width="240" />
@@ -61,7 +59,7 @@
           <template #default="{ row }">{{ clock(row.createdAt) }}</template>
         </el-table-column>
       </el-table>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -80,6 +78,7 @@ const loading = ref(false)
 const groups = ref<AdminGroup[]>([])
 const members = ref<AdminMember[]>([])
 const messages = ref<AdminMessage[]>([])
+const groupTitle = ref('群聊')
 const memberVisible = ref(false)
 const messageVisible = ref(false)
 let revision = 0
@@ -109,6 +108,7 @@ async function openMembers(row: AdminGroup) {
   try {
     const result = await listAdminGroupMembers(selected, row.id)
     if (schoolId.value !== selected) return
+    groupTitle.value = row.name
     members.value = result
     memberVisible.value = true
   } catch (error) { console.error(error) }
@@ -120,6 +120,7 @@ async function openMessages(row: AdminGroup) {
   try {
     const result = await listAdminGroupMessages(selected, row.id)
     if (schoolId.value !== selected) return
+    groupTitle.value = row.name
     messages.value = result.items
     messageVisible.value = true
   } catch (error) { console.error(error) }

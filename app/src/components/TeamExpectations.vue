@@ -1,10 +1,35 @@
-<template><view class="fields"><text class="ul-label">合作投入与招募期限</text><input v-model="hours" class="ul-input" type="number" placeholder="每周预计投入小时，选填"><input v-model="weeks" class="ul-input" type="number" placeholder="预计持续周数，选填"><BusinessDateTime v-model="deadline" /></view></template>
+<template>
+  <view class="expectations">
+    <view class="pub-time-grid">
+      <view class="pub-field"><text>每周投入（小时）</text><input v-model="hours" class="pub-control" type="number" aria-label="每周投入小时" placeholder="选填"></view>
+      <view class="pub-field"><text>持续周期（周）</text><input v-model="weeks" class="pub-control" type="number" aria-label="预计持续周数" placeholder="选填"></view>
+    </view>
+    <PublishDateTime v-model:date="deadlineDate" v-model:time="deadlineTime" :fallback-date="today" label="招募截止" optional />
+  </view>
+</template>
+
 <script setup lang="ts">
-import BusinessDateTime from '@/components/BusinessDateTime.vue'
+import PublishDateTime from '@/components/PublishDateTime.vue'
 import { computed } from 'vue'
 const props = defineProps<{ modelValue: { weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string } }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: { weeklyHours?: number; durationWeeks?: number; recruitDeadline?: string }): void }>()
 const hours = computed({ get: () => props.modelValue.weeklyHours ? String(props.modelValue.weeklyHours) : '', set: v => emit('update:modelValue', { ...props.modelValue, weeklyHours: v ? Number(v) : undefined }) })
 const weeks = computed({ get: () => props.modelValue.durationWeeks ? String(props.modelValue.durationWeeks) : '', set: v => emit('update:modelValue', { ...props.modelValue, durationWeeks: v ? Number(v) : undefined }) })
-const deadline = computed({ get: () => props.modelValue.recruitDeadline || '', set: v => emit('update:modelValue', { ...props.modelValue, recruitDeadline: v || undefined }) })
-</script><style scoped>@import '../pages/buddy/buddy-ui.css';.fields{display:flex;flex-direction:column;gap:10px}</style>
+const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+const deadline = computed(() => props.modelValue.recruitDeadline || '')
+const deadlineDate = computed({
+  get: () => deadline.value.slice(0, 10),
+  set: value => writeDeadline(value, deadline.value.slice(11, 16) || '12:00'),
+})
+const deadlineTime = computed({
+  get: () => deadline.value.slice(11, 16),
+  set: value => writeDeadline(deadline.value.slice(0, 10) || today, value),
+})
+function writeDeadline(date: string, time: string) {
+  emit('update:modelValue', { ...props.modelValue, recruitDeadline: date && time ? date + 'T' + time + ':00' : undefined })
+}
+</script>
+
+<style scoped>
+.expectations { display: grid; gap: 10px; }
+</style>

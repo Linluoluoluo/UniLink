@@ -67,6 +67,7 @@ class TrainingRunLogger:
         self.checkpoint_path = self.run_dir / "checkpoint.pt"
         self._file: TextIO = self.log_path.open("w", encoding="utf-8", newline="\n")
         self._recent_rewards: deque[float] = deque(maxlen=10)
+        self._event_keys = ("formalSelections", "formalGroups", "postMerges")
 
     def __enter__(self) -> "TrainingRunLogger":
         return self
@@ -91,7 +92,9 @@ class TrainingRunLogger:
             f"updates={config['updates']} rollout={config['rolloutSteps']} epochs={config['epochs']} "
             f"batch={config['minibatchSize']} lr={config['learningRate']:.6f} "
             f"episode={config['episodeSteps']} device={config['device']} seed={config['seed']} "
-            f"model={config.get('model', 'legacy')}"
+            f"model={config.get('model', 'legacy')} "
+            f"envs={config.get('rolloutEnvs', 1)} precision={config.get('precision', 'fp32')}"
+            + (f" opening/cap={config['activeUsers']}" if config.get("activeUsers") is not None else "")
         )
         self.write(
             "Schedule | "
@@ -104,8 +107,12 @@ class TrainingRunLogger:
         self.write(f"Log | {self.log_path.resolve()}")
         self.write(f"Checkpoint | {checkpoint_path.resolve()}")
         self.write("-" * 96)
+        event_caption = "events(S/G/M)"
+        if config.get("domain") == "team":
+            self._event_keys = ("applications", "invitations", "acceptedInvitations")
+            event_caption = "events(A/I/J)"
         self.write(
-            "update      reward/avg10    events(S/G/M)  actions(W/C/E/S)  users/groups/viable  "
+            f"update      reward/avg10    {event_caption}  actions(W/C/E/S)  users/groups/viable  "
             "cgR    loss/compat/H/coef/KL       eval(R/S/W)       elapsed"
         )
 
@@ -120,6 +127,7 @@ class TrainingRunLogger:
         actions = record.get("actionCounts", {})
         environment = record.get("environment", {})
         evaluation = record.get("heldoutEvaluation", {})
+        timing = record.get("timing")
         evaluation_text = (
             f"{float(evaluation['reward']):>6.2f}/"
             f"{float(evaluation['selectionRate']) * 100:>4.1f}%/"
@@ -130,10 +138,8 @@ class TrainingRunLogger:
         self.write(
             f"[{update:04d}/{self.total_updates:04d}] "
             f"{reward:>7.3f}/{average_reward:>7.3f}  "
-            f"{int(events.get('formalSelections', 0)):>3}/"
-            f"{int(events.get('formalGroups', 0)):>3}/"
-            f"{int(events.get('postMerges', 0)):>3}            "
-            f"{int(actions.get('WAIT', 0)):>3}/"
+            + "/".join(f"{int(events.get(key, 0)):>3}" for key in self._event_keys) + "            "
+            + f"{int(actions.get('WAIT', 0)):>3}/"
             f"{int(actions.get('CREATE_GROUP', 0)):>3}/"
             f"{int(actions.get('EDIT_GROUP', 0)):>3}/"
             f"{int(actions.get('SHOW_GROUP', 0)):>3}      "
@@ -148,6 +154,8 @@ class TrainingRunLogger:
             f"{float(record['approximateKl']):>7.4f}  "
             f"{evaluation_text}  "
             f"{format_duration(elapsed_seconds)}"
+            + (f"  R/U/E={timing['rolloutSeconds']:.1f}/{timing['updateSeconds']:.1f}/"
+               f"{timing['heldoutSeconds']:.1f}s" if timing else "")
         )
 
     def best(self, update: int, reward: float, checkpoint_path: Path) -> None:

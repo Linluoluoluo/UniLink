@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import torch
 from torch import Tensor
 
@@ -19,14 +19,24 @@ class HeterogeneousGraph:
 
     node_features: dict[str, Tensor]
     edge_index: dict[Relation, Tensor]
+    _validated: bool = field(default=False, repr=False, init=False)
 
     def to(self, device: torch.device | str) -> "HeterogeneousGraph":
-        return HeterogeneousGraph(
-            node_features={name: value.to(device) for name, value in self.node_features.items()},
-            edge_index={relation: value.to(device) for relation, value in self.edge_index.items()},
+        # Validate while indexes are still on CPU so bounds checks do not synchronize CUDA.
+        device = torch.device(device)
+        if device.type == "cuda":
+            self.validate()
+        moved = HeterogeneousGraph(
+            node_features={name: value.to(device, non_blocking=True) for name, value in self.node_features.items()},
+            edge_index={relation: value.to(device, non_blocking=True) for relation, value in self.edge_index.items()},
         )
+        if device.type == "cuda":
+            object.__setattr__(moved, "_validated", True)
+        return moved
 
     def validate(self) -> None:
+        if self._validated:
+            return
         for node_type, features in self.node_features.items():
             if features.ndim != 2:
                 raise ValueError(f"{node_type} features must be [nodes, features]")

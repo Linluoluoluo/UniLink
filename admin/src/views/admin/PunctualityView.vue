@@ -1,9 +1,9 @@
 <template>
-  <div class="manage-page">
-    <div class="manage-header"><div><p class="manage-eyebrow">CAMPUS OPERATIONS / RELIABILITY</p><h1 class="manage-title">靠谱值与赴约记录</h1><p class="manage-subtitle">记录如约而至，也给偶尔的缺席留一点余地。</p></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
-    <div class="metric-grid"><div class="metric-card"><span class="metric-icon">✦</span><div><p class="metric-label">靠谱置顶门槛</p><p class="metric-value">10 <small>分</small></p><div class="metric-description">达到门槛，搭子帖优先展示</div></div></div><div class="metric-card"><span class="metric-icon green">◇</span><div><p class="metric-label">每月请假豁免</p><p class="metric-value">1 <small>次</small></p><div class="metric-description">旧版豁免历史保留，新报告先核实</div></div></div><div class="metric-card"><span class="metric-icon amber">✓</span><div><p class="metric-label">赴约记录</p><p class="metric-value trace-value">可追溯</p><div class="metric-description">保留每次标记人与判定结果</div></div></div></div>
+  <div class="manage-page review-page">
+    <div class="manage-header"><div><h1 class="manage-title">靠谱值与赴约记录</h1></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
     <div class="rule-note"><span>◇</span><p>靠谱值 = 赴约次数 − 缺席次数，最低为 0。每个活动每名成员只结算一次；情况报告经核实后生效，有异议可申诉，更正保留处理历史。</p></div>
-    <AttendanceReview :school-id="schoolId" /><div class="table-panel">
+    <AttendanceReview :school-id="schoolId" />
+    <div class="table-panel">
       <el-tabs v-model="tab" @tab-change="reset">
         <el-tab-pane label="成员靠谱值" name="users">
           <el-table v-loading="loading" :data="users">
@@ -28,14 +28,14 @@
       </el-tabs>
       <div class="table-footer"><p>所选学校共 {{ total }} {{ tab === 'users' ? '名成员' : '条判定记录' }} · 每页 20 条</p><el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" /></div>
     </div>
-    <el-dialog v-model="auditVisible" title="活动赴约标记明细" width="min(700px, calc(100vw - 32px))">
+    <el-drawer v-model="auditVisible" title="活动赴约标记明细" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <el-table :data="votes">
         <el-table-column prop="targetNickname" label="被评价人" />
         <el-table-column prop="markerNickname" label="标记人" />
         <el-table-column label="标记"><template #default="{ row }"><el-tag :type="row.result === 'absent' ? 'danger' : 'success'">{{ row.result === 'absent' ? '缺席' : '赴约' }}</el-tag></template></el-table-column>
         <el-table-column label="时间（北京时间）" width="180"><template #default="{ row }">{{ row.createdAt.replace('T', ' ').slice(0, 19) }}</template></el-table-column>
       </el-table>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 <script setup lang="ts">

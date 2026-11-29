@@ -1,10 +1,8 @@
 <template>
-  <div class="manage-page">
+  <div class="manage-page review-page">
     <div class="manage-header">
       <div>
-        <p class="manage-eyebrow">CAMPUS OPERATIONS / RESEARCH TEAM</p>
         <h1 class="manage-title">组队科研管理</h1>
-        <p class="manage-subtitle">查看各赛事的队伍与结构化缺口，处理违规的组队信息。</p>
       </div>
       <div class="manage-toolbar">
         <el-select v-model="competitionId" placeholder="全部赛事" clearable class="competition-select">
@@ -52,7 +50,7 @@
       </el-table>
       <div class="table-footer"><p>上下架操作需要填写原因，便于后续追溯。</p><el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" /></div>
     </div>
-    <el-dialog v-model="visible" title="队伍详情" width="min(700px, calc(100vw - 32px))">
+    <el-drawer v-model="visible" title="队伍详情" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <template v-if="current">
         <div class="dialog-heading"><h3>{{ current.name }}</h3><p>{{ current.competitionName }} · {{ teamStatus(current.status) }} · {{ current.memberCount }} 人 · 还缺 {{ current.openSlots }} 位</p></div>
         <p class="dialog-description">{{ current.intro || '暂无队伍介绍' }}</p>
@@ -69,7 +67,7 @@
           <el-table-column label="身份"><template #default="{ row }"><el-tag :type="row.owner ? 'primary' : 'info'">{{ row.owner ? '队长' : '队员' }}</el-tag></template></el-table-column>
         </el-table>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 <script setup lang="ts">

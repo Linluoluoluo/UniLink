@@ -102,6 +102,7 @@ class PendingResponse:
     due_step: int
     group_id: str
     user_id: str
+    positions: tuple[tuple[str, str, str], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -206,7 +207,7 @@ class PolicyObservation:
 class ConcreteActionDistribution:
     """按动作树因子化采样，不构造或归一化扁平的具体动作全集。"""
 
-    def __init__(self, output: PolicyOutput, observation: PolicyObservation) -> None:
+    def __init__(self, output: PolicyOutput, observation: PolicyObservation, *, mask_device=None) -> None:
         if output.action_type_logits.shape[0] != 1:
             raise ValueError("online simulation currently expects batch size 1")
         self.output = output
@@ -214,10 +215,10 @@ class ConcreteActionDistribution:
         self.actions = observation.actions
         if not self.actions:
             raise ValueError("at least one concrete action is required")
-        device = output.action_type_logits.device
-        self.type_mask = torch.zeros_like(output.action_type_logits[0], dtype=torch.bool)
-        self.wait_mask = torch.zeros_like(output.wait_duration_logits[0], dtype=torch.bool)
-        self.create_entity_mask = torch.zeros_like(output.entity_pointer_logits[0], dtype=torch.bool)
+        device = mask_device if mask_device is not None else output.action_type_logits.device
+        self.type_mask = torch.zeros(output.action_type_logits.shape[1], dtype=torch.bool, device=device)
+        self.wait_mask = torch.zeros(output.wait_duration_logits.shape[1], dtype=torch.bool, device=device)
+        self.create_entity_mask = torch.zeros(output.entity_pointer_logits.shape[1], dtype=torch.bool, device=device)
         group_count = output.group_pointer_logits.shape[1]
         entity_count = output.entity_pointer_logits.shape[1]
         user_count = output.user_pointer_logits.shape[1]
@@ -486,6 +487,7 @@ class ConcreteActionDistribution:
         temperature: float = 1.0,
         top_k: int | None = None,
         generator: torch.Generator | None = None,
+        calculate_entropy: bool = True,
     ) -> tuple[int, SimAction, Tensor, Tensor]:
         """从合法动作树采样。
 
@@ -549,7 +551,8 @@ class ConcreteActionDistribution:
         )
         index_value = self._index_by_parameters[parameters]
         action = self.actions[index_value]
-        return index_value, action, self._log_probability(action), self.entropy()
+        entropy = self.entropy() if calculate_entropy else self.output.value.new_zeros(())
+        return index_value, action, self._log_probability(action), entropy
 
     def evaluate(self, action_index: int) -> tuple[Tensor, Tensor]:
         if not 0 <= action_index < len(self.actions):
@@ -583,6 +586,13 @@ def policy_forward(policy: torch.nn.Module, observation: PolicyObservation) -> P
 class OnlineMatchingSimulator:
     """随机用户群体上的事件驱动在线训练环境。"""
 
+    graph_node_types = ONLINE_NODE_TYPES
+    graph_relations = ONLINE_RELATIONS
+
+    @property
+    def wait_minutes(self) -> tuple[int, ...]:
+        return tuple(self.schema["ppo"]["waitMinutes"])
+
     def __init__(self, config: OnlineSimulatorConfig, schema: dict[str, Any] | None = None) -> None:
         config.validate()
         self.config = config
@@ -613,6 +623,9 @@ class OnlineMatchingSimulator:
         self.arrival_rate_per_hour = config.arrival_rate_per_hour_min
         self.metrics: CounterLike = CounterLike()
         self.last_observation: PolicyObservation | None = None
+
+    def fork(self, config: OnlineSimulatorConfig, *, for_evaluation: bool = False):
+        return type(self)(config, self.schema)
 
     def reset(self, seed: int | None = None) -> PolicyObservation:
         self.episode_index += 1
@@ -905,6 +918,8 @@ class OnlineMatchingSimulator:
             )
             if len(signature) < 2:
                 continue
+            if not self._viable_group(signature):
+                continue
             user_ids = {
                 user_id
                 for entity_id in signature
@@ -943,6 +958,9 @@ class OnlineMatchingSimulator:
             diversity_score=diversity_score,
             total=total,
         )
+
+    def _viable_group(self, entity_ids: frozenset[str]) -> bool:
+        return True
 
     def _has_actionable_demand(self) -> bool:
         """是否至少存在一对可以组成候选组的活跃需求。
@@ -1001,14 +1019,15 @@ class OnlineMatchingSimulator:
     ) -> tuple[SimAction, ...]:
         actions: list[SimAction] = [
             SimAction(action_type=0, wait_duration_index=index)
-            for index in range(len(MaskedHierarchicalActorCritic.WAIT_MINUTES))
+            for index in range(len(self.wait_minutes))
         ]
+        singleton_entity_ids = {
+            group.entity_ids[0] for group in self.core.groups.values()
+            if group.status == GroupStatus.ACTIVE and len(group.entity_ids) == 1
+        }
+        pending_responses = {(item.group_id, item.user_id) for item in self.pending_responses}
         for entity_index, entity_id in enumerate(entity_ids):
-            duplicate_singleton = any(
-                group.status == GroupStatus.ACTIVE and group.entity_ids == [entity_id]
-                for group in self.core.groups.values()
-            )
-            if self._is_entity_selectable(entity_id) and not duplicate_singleton:
+            if self._is_entity_selectable(entity_id) and entity_id not in singleton_entity_ids:
                 actions.append(
                     SimAction(
                         action_type=1,
@@ -1041,15 +1060,15 @@ class OnlineMatchingSimulator:
                             entity_id=entity_id,
                         )
                     )
+            member_ids = self.core.group_user_ids(group_id)
+            if len(member_ids) < 2:
+                continue
             for user_index, user_id in enumerate(user_ids):
-                pending = any(
-                    item.group_id == group_id and item.user_id == user_id
-                    for item in self.pending_responses
-                )
                 if (
-                    len(self.core.group_user_ids(group_id)) >= 2
-                    and not pending
+                    user_id in member_ids
+                    and (group_id, user_id) not in pending_responses
                     and self.core.can_show(group_id, user_id)
+                    and self._can_expose(group_id, user_id)
                 ):
                     actions.append(
                         SimAction(
@@ -1061,6 +1080,25 @@ class OnlineMatchingSimulator:
                         )
                     )
         return tuple(actions)
+
+    def _can_expose(self, group_id: str, user_id: str) -> bool:
+        return True
+
+    def _on_show(self, group_id: str, user: SimulatedUser) -> tuple[PendingResponse | None, float]:
+        return PendingResponse(self.current_step + user.response_delay_steps, group_id, user.user_id), 0.0
+
+    def _extend_graph(self, node_features, relation_edges, user_indexes, entity_indexes, activity_indexes):
+        return None
+
+    def _pair_features(self, focus: SimulatedEntity, candidate: SimulatedEntity) -> list[float]:
+        return [
+            float(focus.activity_project == candidate.activity_project),
+            float(focus.activity_category == candidate.activity_category),
+            self._pair_time_score(focus, candidate),
+            self._keyword_score(focus, candidate),
+            min(focus.maximum_people, candidate.maximum_people) / 10.0,
+            float(focus.organizer_willingness or candidate.organizer_willingness),
+        ]
 
     def _build_graph_input(
         self,
@@ -1090,7 +1128,7 @@ class OnlineMatchingSimulator:
 
         node_features: dict[str, list[Tensor]] = {
             node_type: [torch.zeros(self.config.embedding_dim, dtype=torch.float32)]
-            for node_type in ONLINE_NODE_TYPES
+            for node_type in self.graph_node_types
         }
         user_indexes: dict[str, int] = {}
         for user_id in graph_user_ids:
@@ -1101,7 +1139,7 @@ class OnlineMatchingSimulator:
         keyword_indexes: dict[str, int] = {}
         entity_indexes: dict[str, tuple[int, int]] = {}
         relation_edges: dict[tuple[str, str, str], tuple[list[int], list[int]]] = {
-            relation: ([], []) for relation in ONLINE_RELATIONS
+            relation: ([], []) for relation in self.graph_relations
         }
 
         for entity_id in graph_entity_ids:
@@ -1153,6 +1191,9 @@ class OnlineMatchingSimulator:
                 relation_edges[has_keyword][0].append(entity_index)
                 relation_edges[has_keyword][1].append(keyword_index)
 
+        position_pairs = self._extend_graph(
+            node_features, relation_edges, user_indexes, entity_indexes, activity_indexes
+        )
         graph = HeterogeneousGraph(
             node_features={
                 node_type: torch.stack(features) for node_type, features in node_features.items()
@@ -1182,14 +1223,7 @@ class OnlineMatchingSimulator:
             if focus is not None:
                 candidate = self.entities[entity_id]
                 pair_features[index] = torch.tensor(
-                    [
-                        float(focus.activity_project == candidate.activity_project),
-                        float(focus.activity_category == candidate.activity_category),
-                        self._pair_time_score(focus, candidate),
-                        self._keyword_score(focus, candidate),
-                        min(focus.maximum_people, candidate.maximum_people) / 10.0,
-                        float(focus.organizer_willingness or candidate.organizer_willingness),
-                    ],
+                    self._pair_features(focus, candidate),
                     dtype=torch.float32,
                 )
                 pair_targets[index] = self._entity_compatibility(focus, candidate)
@@ -1284,6 +1318,7 @@ class OnlineMatchingSimulator:
             pair_features=pair_features,
             pair_targets=pair_targets,
             policy_scalar_features=policy_scalars,
+            position_pairs=position_pairs,
         )
 
     def observe(self) -> PolicyObservation:
@@ -1493,24 +1528,25 @@ class OnlineMatchingSimulator:
             raise ValueError(f"action is not legal in the current state: {action.as_dict()}")
 
         potential_before = self._candidate_group_potential()
-        actionable_demand_before = (
-            potential_before.viable_group_count == 0 and self._has_actionable_demand()
-        )
+        legacy_shaping = "potentialDiscount" not in self.schema["ppo"]
+        actionable_demand_before = legacy_shaping and self._has_wait_opportunity(potential_before)
         reward = 0.0
         actionable_long_wait_penalty = 0.0
-        operation_minutes = self.config.base_step_minutes
+        operation_minutes = self._episode_minutes(self.config.base_step_minutes)
         if action.action_type == 0:
             assert action.wait_duration_index is not None
-            operation_minutes = MaskedHierarchicalActorCritic.WAIT_MINUTES[action.wait_duration_index]
+            operation_minutes = self._episode_minutes(self.wait_minutes[action.wait_duration_index])
             reward += self.schema["ppo"]["reward"]["waitCostPerMinute"] * operation_minutes
             long_wait_minutes = int(
                 self.schema["ppo"]["softConstraintThresholds"]["longWaitMinutes"]
             )
+            if not legacy_shaping and operation_minutes >= long_wait_minutes:
+                actionable_demand_before = self._has_wait_opportunity(potential_before)
             if actionable_demand_before and operation_minutes >= long_wait_minutes:
                 actionable_long_wait_penalty = (
                     self.schema["ppo"]["reward"]["actionableLongWaitPenaltyPer30Minutes"]
                     * operation_minutes
-                    / 30.0
+                    / self.schema["ppo"]["softConstraintThresholds"].get("penaltyUnitMinutes", 30)
                 )
                 reward += actionable_long_wait_penalty
                 self.metrics.increment("actionableLongWaits")
@@ -1543,23 +1579,24 @@ class OnlineMatchingSimulator:
             reward += cost
             user = self.users[action.user_id]
             user.exposure_count += 1
-            self.pending_responses.append(
-                PendingResponse(
-                    due_step=self.current_step + user.response_delay_steps,
-                    group_id=action.group_id,
-                    user_id=action.user_id,
-                )
-            )
+            response, extra_reward = self._on_show(action.group_id, user)
+            if response is not None:
+                self.pending_responses.append(response)
+            reward += extra_reward
             self.metrics.increment("showActions")
         else:
             raise ValueError(f"unknown action type: {action.action_type}")
 
         potential_after_action = self._candidate_group_potential()
-        candidate_group_reward = potential_after_action.total - potential_before.total
-        reward += candidate_group_reward
         reward += self._advance_minutes(operation_minutes)
         current_potential = self._candidate_group_potential()
         done = self.current_step >= self.config.episode_steps
+        discount = self.schema["ppo"].get("potentialDiscount")
+        target = potential_after_action.total if discount is None else (
+            0.0 if done else discount * current_potential.total
+        )
+        candidate_group_reward = target - potential_before.total
+        reward += candidate_group_reward
         observation = self.observe()
         info = {
             "currentStep": self.current_step,
@@ -1577,6 +1614,12 @@ class OnlineMatchingSimulator:
             "metrics": self.metrics.as_dict(),
         }
         return observation, float(reward), done, info
+
+    def _episode_minutes(self, operation_minutes: int) -> int:
+        return operation_minutes
+
+    def _has_wait_opportunity(self, potential: CandidateGroupPotential) -> bool:
+        return potential.viable_group_count == 0 and self._has_actionable_demand()
 
 
 class CounterLike:

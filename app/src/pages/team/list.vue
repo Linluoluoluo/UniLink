@@ -1,97 +1,168 @@
 <template>
-  <view class="page ul-page">
-    <CoreProductNav active="team" />
-    <view class="ul-page-header">
-      <view>
-        <text class="ul-eyebrow">UNILINK · 组队科研</text>
-        <text class="ul-title">为下一场比赛，找到对的人</text>
-        <text class="ul-subtitle">结构化缺口让招募一目了然：「缺一个会建模的」。</text>
+  <view class="page ul-page recruitment-page recruitment-blackberry">
+    <view class="recruitment-heading">
+      <view class="recruitment-label">
+        <button v-if="student" class="recruitment-context" aria-label="打开校园" @click="openCampus">
+          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text> <RecruitmentIcon name="down" />
+        </button>
+        <text class="ul-title">科研组队</text>
       </view>
-      <view class="header-actions">
-        <button class="ul-secondary header-btn" @click="goProfile">我的技能卡</button>
-        <button v-if="student" class="ul-primary header-btn" @click="goCreate">＋ 发起组队</button>
-      </view>
+      <button v-if="student" class="ul-primary recruitment-action" @click="goCreate"><RecruitmentIcon name="plus" />发起组队</button>
     </view>
-    <view class="list-controls">
-      <view class="ul-row control-top">
-        <view class="tabs">
-          <button v-for="tab in tabs" :key="tab.value" :class="{ selected: mode === tab.value }" @click="switchMode(tab.value)">{{ tab.label }}</button>
+    <template v-if="student">
+      <view class="recruitment-switch" aria-label="找队伍方式">
+        <button :aria-pressed="!matching" @click="selectMatching(false)">招募中</button>
+        <button :aria-pressed="matching" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />匹配推荐</button>
+      </view>
+      <template v-if="matching">
+        <view v-if="needProfile" class="ul-panel ul-state">
+          <text class="ul-state-title">完善技能卡后查看匹配</text>
+          <button class="ul-primary recruitment-action" @click="goProfile">编辑技能卡</button>
         </view>
-        <button class="ul-secondary refresh-btn" :disabled="loading" @click="load(false)">↻ 刷新</button>
-      </view>
-      <view class="category-chips">
-        <button class="ul-chip" :class="{ 'is-active': competitionId === '' }" @click="selectCompetition('')">全部赛事</button>
-        <button v-for="competition in competitions" :key="competition.id" class="ul-chip" :class="{ 'is-active': competitionId === competition.id }" @click="selectCompetition(competition.id)">{{ competition.name }}</button>
-      </view>
-    </view>
-    <view v-if="student" class="match-banner" @click="goMatch">
-      <view>
-        <text class="banner-title">这些队缺你 ↗</text>
-        <text class="banner-copy">完善技能卡后，按目标赛事反向匹配还在缺人的队伍。</text>
-      </view>
-      <text class="banner-symbol">⟡</text>
-    </view>
-    <view v-if="loadError" class="ul-panel ul-state">
-      <text class="ul-state-symbol">↻</text>
-      <text class="ul-state-title">暂时没加载出来</text>
-      <button class="ul-secondary" @click="load(false)">重新加载</button>
-    </view>
-    <view v-else class="team-grid">
-      <view v-for="team in teams" :key="team.id" class="ul-panel team-card" @click="open(team.id)">
-        <view class="team-card-head"><view><text class="ul-tag">{{ team.competitionName }}</text><text class="team-title">{{ team.name }}</text></view><text class="ul-tag" :class="team.status === 'closed' ? 'ul-tag--gray' : 'ul-tag--green'">{{ statusLabel(team) }}</text></view>
-        <text v-if="team.intro" class="team-intro">{{ team.intro }}</text>
-        <view class="commitment-grid">
-          <view><text>每周投入</text><strong>{{ team.weeklyHours || '待商议' }}<small v-if="team.weeklyHours">h</small></strong></view>
-          <view><text>持续周期</text><strong>{{ team.durationWeeks || '待商议' }}<small v-if="team.durationWeeks">周</small></strong></view>
-          <view><text>开放岗位</text><strong>{{ team.openSlots }}<small>个</small></strong></view>
+        <view v-else-if="matchError" class="ul-panel ul-state">
+          <text class="ul-state-title">暂时无法加载匹配推荐</text>
+          <button class="ul-secondary" @click="loadMatching">重试</button>
         </view>
-        <view class="role-heading"><text>正在招募的岗位</text><text class="ul-muted">申请后由队长发邀请</text></view>
-        <view class="gap-list">
-          <view v-for="gap in openGaps(team)" :key="gap.id" class="gap-row">
-            <view class="gap-info">
-              <text class="gap-tag">{{ gap.tagName }}</text>
-              <text class="gap-note">{{ gap.note || '职责与交付方式进队后确认' }}</text>
+        <view v-else-if="!matches.length && !matchLoading" class="ul-panel ul-state">
+          <text class="ul-state-title">目标赛事下暂无匹配岗位</text>
+          <button class="ul-secondary" @click="goProfile">调整技能卡</button>
+        </view>
+        <view v-else class="recruitment-feed">
+          <button v-for="match in matches" :key="match.teamId" class="recruitment-card" @click="open(match.teamId)">
+            <view class="recruitment-mark"><RecruitmentIcon name="sparkle" /></view>
+            <view class="recruitment-card-body">
+              <view class="recruitment-card-top"><text class="recruitment-card-title">{{ match.teamName }}</text><text class="recruitment-cue">匹配 {{ match.matches }} 岗</text></view>
+              <view class="recruitment-card-meta"><text>{{ match.competitionName }}</text></view>
             </view>
-            <view class="gap-count"><strong>{{ gapRemaining(gap) }}</strong><text>剩余</text></view>
+            <view class="recruitment-card-foot">
+              <view class="team-roles"><text v-for="tag in match.missingTags" :key="tag" class="team-skill">{{ tag }}</text></view>
+              <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
+            </view>
+          </button>
+        </view>
+        <text v-if="matchLoading" class="recruitment-note" role="status">正在匹配岗位…</text>
+      </template>
+      <template v-else>
+        <view class="recruitment-filters">
+          <view class="recruitment-filter-row is-types" aria-label="赛事筛选">
+            <button class="recruitment-filter" :aria-pressed="!competitionId" @click="selectCompetition('')">全部赛事</button>
+            <button v-for="competition in primaryCompetitions" :key="competition.id" class="recruitment-filter" :aria-pressed="competitionId === competition.id" @click="selectCompetition(competition.id)">{{ shortCompetition(competition.name) }}</button>
+            <picker v-if="competitions.length > primaryCompetitions.length" :range="competitionNames" :value="competitionIndex" @change="selectCompetition(competitions[Number($event.detail.value) - 1]?.id ?? '')">
+              <view class="recruitment-filter team-more" :aria-pressed="!!hiddenCompetition"><RecruitmentIcon name="filters" /> <text>{{ hiddenCompetition ? shortCompetition(hiddenCompetition.name) : '更多' }}</text></view>
+            </picker>
+          </view>
+          <view class="role-filters">
+            <view class="role-search">
+              <RecruitmentIcon name="search" />
+              <input v-model="roleQuery" aria-label="搜索岗位" placeholder="搜索岗位或职责">
+            </view>
+            <picker class="skill-picker" :range="skillNames" :value="skillIndex" @change="skillIndex = Number($event.detail.value)">
+              <view class="recruitment-filter" :aria-pressed="skillIndex > 0"><text>{{ skillNames[skillIndex] }}</text><RecruitmentIcon name="down" /></view>
+            </picker>
           </view>
         </view>
-        <view class="team-footer">
-          <text class="ul-muted">{{ team.recruitDeadline ? `招募截止 ${beijingTime(team.recruitDeadline)}` : `已集结 ${team.memberCount} 人` }}</text>
-          <button class="card-link" @click.stop="open(team.id)">查看岗位并申请 <text>→</text></button>
+        <view v-if="loadError" class="ul-panel ul-state">
+          <text class="ul-state-title">暂时无法加载队伍</text>
+          <button class="ul-secondary" @click="load(false)">重试</button>
         </view>
-      </view>
+        <view v-else class="recruitment-groups">
+          <view v-for="group in teamGroups" :key="group.id" class="recruitment-group">
+            <view class="recruitment-group-label"><text>{{ group.name }}</text><view class="recruitment-group-rule" aria-hidden="true" /></view>
+            <view class="recruitment-feed">
+              <button v-for="{ team, gaps } in group.items" :key="team.id" class="recruitment-card" @click="open(team.id)">
+                <view class="recruitment-mark" :class="{ 'is-neutral': team.openSlots > 1 }"><RecruitmentIcon name="team" /></view>
+                <view class="recruitment-card-body">
+                  <view class="recruitment-card-top">
+                    <text class="recruitment-card-title">{{ team.name }}</text>
+                    <text class="recruitment-cue" :class="{ 'is-open': team.openSlots > 1 }">剩 {{ team.openSlots }} 位</text>
+                  </view>
+                  <view class="recruitment-card-meta">
+                    <view class="recruitment-meta-item"><RecruitmentIcon name="clock" /><text>{{ team.weeklyHours == null ? '投入待商议' : '每周 ' + team.weeklyHours + ' 小时' }}<template v-if="team.durationWeeks != null"> · {{ team.durationWeeks }} 周</template></text></view>
+                    <view v-if="team.recruitDeadline" class="recruitment-meta-item"><RecruitmentIcon name="calendar" /><text>{{ team.recruitDeadline.slice(5, 10).replace('-', '/') }} 截止</text></view>
+                  </view>
+                </view>
+                <view class="recruitment-card-foot">
+                  <view class="team-roles">
+                    <text v-for="gap in gaps.slice(0, 3)" :key="gap.id" class="team-skill">{{ gap.tagName }} · {{ gapRemaining(gap) }}</text>
+                    <text v-if="gaps.length > 3" class="team-skill">+{{ gaps.length - 3 }}</text>
+                  </view>
+                  <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
+                </view>
+              </button>
+            </view>
+          </view>
+        </view>
+        <view v-if="!teamGroups.length && !loading && !loadError" class="ul-panel ul-state">
+          <text class="ul-state-title">{{ teams.length < total ? '已加载的队伍中暂无匹配岗位' : '当前筛选下暂无招募' }}</text>
+          <button v-if="competitionId || skillIndex || roleQuery" class="ul-secondary" @click="resetFilters">查看全部</button>
+        </view>
+        <button v-if="teams.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多队伍</button>
+        <text v-if="loading" class="recruitment-note" role="status">正在加载队伍…</text>
+      </template>
+      <CoreProductNav active="team" :student="true" recruitment />
+    </template>
+    <view v-else-if="entryError" class="ul-panel ul-state">
+      <text class="ul-state-title">暂时无法进入组队</text>
+      <button class="ul-secondary" @click="show">重试</button>
     </view>
-    <view v-if="!teams.length && !loading && !loadError" class="ul-panel ul-state">
-      <text class="ul-state-symbol">{{ mode === 'recruiting' ? '✦' : '◷' }}</text>
-      <text class="ul-state-title">{{ mode === 'recruiting' ? '这个赛事还没有队伍' : '这里还没有记录' }}</text>
-      <text class="ul-muted">{{ mode === 'recruiting' ? '换一个赛事看看，或自己发起一支队伍。' : '我发起或加入的队伍会出现在这里。' }}</text>
-      <button v-if="student && mode === 'recruiting'" class="ul-primary" @click="goCreate">发起一支队伍</button>
-    </view>
-    <button v-if="teams.length < total && !loadError" class="ul-secondary load-more" :disabled="loading" @click="load(true)">加载更多队伍</button>
-    <text v-if="loading" class="loading-text">正在寻找队友…</text>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
-import { beijingTime, listCompetitions, listTeams, statusLabel, type Competition, type Team, type TeamGap, type TeamMode } from '@/api/team'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
+import { getMyTeamProfile, listCompetitions, listMatchingTeams, listSkillTags, listTeams, type Competition, type SkillTag, type Team, type TeamGap, type TeamMatching } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
-const tabs: { value: TeamMode; label: string }[] = [
-  { value: 'recruiting', label: '招募中' }, { value: 'joined', label: '我加入的' }, { value: 'mine', label: '我发起的' },
-]
-const mode = ref<TeamMode>('recruiting')
+const student = ref(false)
+const schoolName = ref('')
+const entryError = ref(false)
+const matching = ref(false)
 const competitionId = ref('')
 const competitions = ref<Competition[]>([])
+const skillTags = ref<SkillTag[]>([])
+const skillIndex = ref(0)
+const roleQuery = ref('')
 const teams = ref<Team[]>([])
 const loading = ref(false)
 const loadError = ref(false)
 const total = ref(0)
-const student = ref(false)
+const matches = ref<TeamMatching[]>([])
+const matchLoading = ref(false)
+const matchError = ref(false)
+const needProfile = ref(false)
 let page = 0
 let revision = 0
+let legacyScope = ''
+
+const skillNames = computed(() => ['全部技能', ...skillTags.value.map(tag => tag.name)])
+const skillId = computed(() => skillTags.value[skillIndex.value - 1]?.id)
+const primaryCompetitions = computed(() => competitions.value.slice(0, 3))
+const competitionNames = computed(() => ['全部赛事', ...competitions.value.map(item => item.name)])
+const competitionIndex = computed(() => competitions.value.findIndex(item => item.id === competitionId.value) + 1)
+const hiddenCompetition = computed(() => competitions.value.find((item, index) => index >= primaryCompetitions.value.length && item.id === competitionId.value))
+const teamGroups = computed(() => {
+  const groups = new Map<string, { id: string; name: string; items: { team: Team; gaps: TeamGap[] }[] }>()
+  for (const team of teams.value) {
+    const gaps = matchingGaps(team)
+    if (!gaps.length) continue
+    const group = groups.get(team.competitionId) ?? { id: team.competitionId, name: team.competitionName, items: [] }
+    group.items.push({ team, gaps })
+    groups.set(team.competitionId, group)
+  }
+  return [...groups.values()]
+})
+function shortCompetition(name: string) { return name === '数学建模竞赛' ? '数模' : name === '创新创业训练' ? '创新训练' : name }
+
+function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
+function matchingGaps(team: Team) {
+  const query = roleQuery.value.trim().toLowerCase()
+  return team.gaps.filter(gap => gapRemaining(gap) > 0
+    && (!skillId.value || skillId.value === gap.skillTagId)
+    && (!query || (gap.tagName + ' ' + (gap.note ?? '')).toLowerCase().includes(query)))
+}
 
 async function load(more = false) {
   const requestRevision = ++revision
@@ -99,7 +170,7 @@ async function load(more = false) {
   loading.value = true
   loadError.value = false
   try {
-    const result = await listTeams(mode.value, competitionId.value, nextPage)
+    const result = await listTeams('recruiting', competitionId.value, nextPage)
     if (requestRevision !== revision) return
     teams.value = more ? [...teams.value, ...result.items] : result.items
     total.value = result.total
@@ -112,99 +183,77 @@ async function load(more = false) {
   }
 }
 
-function switchMode(value: TeamMode) { mode.value = value; load(false) }
-function selectCompetition(id: string) { competitionId.value = id; load(false) }
+async function loadMatching() {
+  if (matchLoading.value) return
+  matchLoading.value = true
+  matchError.value = false
+  needProfile.value = false
+  try {
+    const profile = await getMyTeamProfile()
+    needProfile.value = !profile.targetEvent || !profile.skillTags.length
+    matches.value = needProfile.value ? [] : await listMatchingTeams()
+  } catch (error) {
+    matchError.value = true
+    console.error(error)
+  } finally { matchLoading.value = false }
+}
+
+function selectMatching(value: boolean) {
+  if (matching.value === value) return
+  matching.value = value
+  if (value) void loadMatching()
+  else if (!page) void load(false)
+}
+
+function selectCompetition(id: string) {
+  if (competitionId.value === id) return
+  competitionId.value = id
+  void load(false)
+}
+function openCampus() { uni.navigateTo({ url: '/pages/index/index?view=campus' }) }
+function resetFilters() {
+  roleQuery.value = ''
+  skillIndex.value = 0
+  selectCompetition('')
+}
 function goCreate() { uni.navigateTo({ url: '/pages/team/create' }) }
 function goProfile() { uni.navigateTo({ url: '/pages/team/profile' }) }
-function goMatch() { uni.navigateTo({ url: '/pages/team/match' }) }
-function open(id: string) { uni.navigateTo({ url: `/pages/team/detail?id=${id}` }) }
-function gapRemaining(gap: TeamGap) { return Math.max(gap.count - gap.filled - gap.reserved, 0) }
-function openGaps(team: Team) { return team.gaps.filter(gap => gapRemaining(gap) > 0) }
+function open(id: string) { uni.navigateTo({ url: '/pages/team/detail?id=' + id }) }
 
-onLoad(options => {
-  if (options?.mode && tabs.some(tab => tab.value === options.mode)) mode.value = options.mode as TeamMode
-})
-onShow(async () => {
+async function show() {
+  entryError.value = false
   try {
     const user = await ensureCampus()
     if (!user) return
-    student.value = user.identity === 'student'
-    if (!competitions.value.length) competitions.value = await listCompetitions()
-    await load(false)
-  } catch (error) { console.error(error) }
+    if (user.identity === 'alumni') { uni.redirectTo({ url: '/pages/reunion/list' }); return }
+    if (legacyScope) { uni.redirectTo({ url: '/pages/activity/list?tab=teams&scope=' + legacyScope }); return }
+    student.value = true
+    schoolName.value = user.schoolName || ''
+    if (!competitions.value.length) void listCompetitions().then(items => { competitions.value = items }).catch(error => console.error(error))
+    if (!skillTags.value.length) void listSkillTags().then(items => { skillTags.value = items }).catch(error => console.error(error))
+    if (matching.value) await loadMatching()
+    else await load(false)
+  } catch (error) { entryError.value = true; console.error(error) }
+}
+
+onLoad(options => {
+  matching.value = options?.view === 'matching'
+  if (options?.mode === 'mine' || options?.mode === 'joined') legacyScope = options.mode === 'mine' ? 'hosted' : 'joined'
 })
+onShow(show)
 </script>
 
 <style scoped src="../buddy/buddy-ui.css"></style>
+<style scoped src="../../components/recruitment-list.css"></style>
 <style scoped>
-.header-actions { display: flex; gap: 10px; flex-shrink: 0; }
-.header-btn { min-height: 42px; padding: 0 16px; font-size: 12px; }
-.list-controls { display: flex; flex-direction: column; gap: 16px; }
-.tabs { display: flex; gap: 4px; padding: 5px; border-radius: 13px; background: #eaeef6; }
-.tabs button { margin: 0; padding: 0 21px; height: 37px; line-height: 37px; border-radius: 9px; background: transparent; color: #7e889e; font-size: 13px; }
-.tabs button::after { border: none; }
-.tabs .selected { background: #fff; color: #4b5edb; font-weight: 600; box-shadow: 0 2px 7px rgba(50, 66, 114, .07); }
-.refresh-btn { min-height: 39px; padding: 0 15px; font-size: 12px; }
-.category-chips { display: flex; flex-wrap: wrap; gap: 9px; }
-.match-banner { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px 26px; border-radius: 18px; background: linear-gradient(115deg, #eef6ff, #e8f0ff 70%, #f0efff); cursor: pointer; }
-.banner-title { display: block; color: #3f63b3; font-size: 17px; font-weight: 700; }
-.banner-copy { display: block; margin-top: 6px; color: #6d83a8; font-size: 12px; }
-.banner-symbol { font-size: 30px; color: #7f9af0; }
-.team-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-.team-grid:empty { display: none; }
-.team-card { cursor: pointer; transition: border-color .2s, box-shadow .2s; }
-.team-title { display: block; margin-top: 15px; color: #26324d; font-size: 19px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
-.team-intro { display: block; margin-top: 8px; color: #6d7a92; font-size: 12px; line-height: 1.7; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.gap-list { display: flex; flex-direction: column; gap: 9px; margin: 18px 0; }
-.gap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 10px; background: #f7f8fc; }
-.gap-info { min-width: 0; }
-.gap-tag { display: block; color: #5a67c9; font-size: 12px; font-weight: 700; }
-.gap-note { display: block; margin-top: 3px; color: #8b96ab; font-size: 10px; overflow-wrap: anywhere; }
-.gap-count { flex-shrink: 0; color: #6473db; font-size: 13px; font-weight: 700; }
-.team-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 16px; border-top: 1px solid #f0f2f7; }
-.card-link { flex-shrink: 0; display: flex; gap: 8px; align-items: center; padding: 6px 2px 6px 8px; margin: 0; background: transparent; color: #6979df; font-size: 12px; line-height: 1.5; }
-.card-link::after { border: none; }
-.load-more { align-self: center; }
-.loading-text { text-align: center; color: #929db3; font-size: 12px; }
-@media (hover: hover) { .team-card:hover { border-color: #c9d1ff; box-shadow: 0 9px 30px rgba(61, 80, 145, .08); } }
-@media (max-width: 760px) { .team-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .ul-page-header { flex-direction: column; } .header-actions { align-self: flex-start; } .tabs { flex: 1; } .tabs button { flex: 1; padding: 0 8px; font-size: 12px; } .category-chips { gap: 7px; } .match-banner { padding: 18px 20px; } }
-
-/* Linear-inspired role recruiting */
-.match-banner { border: 1px solid #d9e4ed; background: linear-gradient(115deg, #eef4fb, #f7fafc 68%, var(--ul-primary-soft, #dcefe4)); box-shadow: 0 10px 28px rgba(43, 73, 92, .055); }
-.banner-title { color: #315f75; }
-.banner-copy { color: #6b7d84; }
-.team-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; max-width: 900px; }
-.team-card { padding: 24px 26px; border: 1px solid var(--ul-border, #e1e7e2); box-shadow: 0 8px 25px rgba(35, 68, 54, .045); }
-.team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-.team-card-head > view { min-width: 0; }
-.team-title { margin-top: 10px; color: #24372e; font-size: 20px; }
-.team-intro { max-width: 720px; color: #687870; }
-.commitment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; padding: 13px 0; border-top: 1px solid var(--ul-border, #e1e7e2); border-bottom: 1px solid var(--ul-border, #e1e7e2); }
-.commitment-grid view { padding: 0 16px; border-left: 1px solid var(--ul-border, #e1e7e2); }
-.commitment-grid view:first-child { padding-left: 0; border-left: 0; }
-.commitment-grid text { display: block; color: var(--ul-text-soft, #627168); font-size: 10px; }
-.commitment-grid strong { display: block; margin-top: 4px; color: #31483d; font-size: 17px; }
-.commitment-grid small { margin-left: 3px; color: #7b8a82; font-size: 10px; font-weight: 500; }
-.role-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; color: #405248; font-size: 12px; font-weight: 650; }
-.gap-list { margin: 10px 0 17px; }
-.gap-row { min-height: 60px; padding: 10px 13px; background: #f5f8f6; border: 1px solid #e7ece9; }
-.gap-tag { color: #345c4b; font-size: 13px; }
-.gap-note { color: #74837b; font-size: 10px; }
-.gap-count { display: flex; flex-direction: column; align-items: center; min-width: 46px; color: var(--ul-primary, #247258); }
-.gap-count strong { font-size: 18px; line-height: 1.2; }
-.gap-count text { color: #819087; font-size: 9px; }
-.team-footer { padding-top: 13px; }
-.card-link { color: var(--ul-primary, #247258); }
-
-@media (max-width: 600px) {
-  .team-card { padding: 19px 17px; }
-  .team-card-head { gap: 10px; }
-  .team-title { font-size: 18px; }
-  .commitment-grid view { padding: 0 9px; }
-  .commitment-grid strong { font-size: 14px; }
-  .role-heading { align-items: flex-start; }
-  .team-footer { align-items: flex-start; flex-direction: column; }
-  .card-link { padding-left: 0; }
-}
+.role-filters { display: flex; align-items: center; gap: 7px; }
+.role-search { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; height: 39px; padding: 0 11px; border: 1px solid var(--recruit-line); border-radius: 12px; color: var(--recruit-muted); background: var(--recruit-surface); }
+.role-search:focus-within { border-color: var(--recruit-accent); }
+.role-search input { flex: 1; min-width: 0; height: 100%; color: var(--recruit-ink); font-size: 12px; }
+.skill-picker { flex-shrink: 0; }
+.skill-picker .recruitment-filter { min-height: 39px; }
+.skill-picker text, .team-more text { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.is-types button.recruitment-filter { max-width: 94px; overflow: hidden; text-overflow: ellipsis; }
+.team-roles { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.team-skill { padding: 2px 5px; border-radius: 6px; background: var(--recruit-inactive); color: var(--recruit-muted); font-size: 11px; overflow-wrap: anywhere; }
 </style>

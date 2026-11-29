@@ -99,7 +99,7 @@ class HGTLayer(nn.Module):
                 target_indexes = torch.cat([item[0] for item in incoming[node_type]], dim=0)
                 attention_score = torch.cat([item[1] for item in incoming[node_type]], dim=0)
                 messages = torch.cat([item[2] for item in incoming[node_type]], dim=0)
-                attention = segment_softmax(attention_score, target_indexes, current.shape[0])
+                attention = segment_softmax(attention_score.float(), target_indexes, current.shape[0])
                 aggregated = torch.zeros(
                     current.shape[0],
                     self.heads,
@@ -107,7 +107,8 @@ class HGTLayer(nn.Module):
                     device=current.device,
                     dtype=current.dtype,
                 )
-                aggregated.index_add_(0, target_indexes, messages * attention.unsqueeze(-1))
+                weighted_messages = (messages * attention.unsqueeze(-1)).to(aggregated.dtype)
+                aggregated.index_add_(0, target_indexes, weighted_messages)
                 update = self.output[node_type](aggregated.flatten(start_dim=1))
             else:
                 update = torch.zeros_like(current)
@@ -154,7 +155,11 @@ class HeterogeneousGraphTransformer(nn.Module):
         )
 
     def forward(self, graph: HeterogeneousGraph) -> dict[str, Tensor]:
-        graph.validate()
+        # torch.export/ONNX cannot specialize data-dependent Python validation.
+        # Runtime and training calls still validate every graph; deployment export
+        # relies on the fixed-shape contract checked by onnx_export.py instead.
+        if not torch.compiler.is_compiling():
+            graph.validate()
         embeddings = {
             node_type: self.input_projection[node_type](features)
             for node_type, features in graph.node_features.items()
@@ -278,8 +283,12 @@ class CandidateGroupEncoder(nn.Module):
             raise ValueError("entity_type_ids must match the entity axes")
         if padding_mask.shape != entity_embeddings.shape[:2] or padding_mask.dtype != torch.bool:
             raise ValueError("padding_mask must be boolean [batch, entities]")
-        if torch.any(padding_mask.all(dim=1)):
-            raise ValueError("candidate groups must contain at least one entity")
+        if not torch.compiler.is_compiling():
+            valid_groups = (~padding_mask).any(dim=1).all()
+            if valid_groups.is_cuda:
+                torch._assert_async(valid_groups, "candidate groups must contain at least one entity")
+            elif not valid_groups:
+                raise ValueError("candidate groups must contain at least one entity")
         if scalar_features.shape != (entity_embeddings.shape[0], self.scalar_feature_dim):
             raise ValueError("scalar feature shape mismatch")
 
@@ -306,8 +315,12 @@ def masked_logits(logits: Tensor, valid_mask: Tensor, name: str) -> Tensor:
 
     if valid_mask.shape != logits.shape or valid_mask.dtype != torch.bool:
         raise ValueError(f"{name} mask must be boolean and match logits")
-    if torch.any(~valid_mask.any(dim=-1)):
-        raise ValueError(f"{name} has a sample without any valid option")
+    if not torch.compiler.is_compiling():
+        valid_samples = valid_mask.any(dim=-1).all()
+        if valid_samples.is_cuda:
+            torch._assert_async(valid_samples, f"{name} has a sample without any valid option")
+        elif not valid_samples:
+            raise ValueError(f"{name} has a sample without any valid option")
     return logits.masked_fill(~valid_mask, torch.finfo(logits.dtype).min)
 
 
@@ -325,6 +338,8 @@ class PolicyOutput:
     show_user_logits: Tensor | None = None
     compatibility_logits: Tensor | None = None
     compatibility_targets: Tensor | None = None
+    position_logits: Tensor | None = None
+    position_targets: Tensor | None = None
 
 
 class MaskedHierarchicalActorCritic(nn.Module):

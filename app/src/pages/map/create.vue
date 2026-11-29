@@ -1,37 +1,86 @@
 <template>
-  <view class="page ul-page create-page">
-    <view><text class="ul-eyebrow">MARK A MOMENT</text><text class="ul-title">在地图上留下一笔</text><text class="ul-subtitle">写一篇校园足迹，或封存一颗寄给未来的时间胶囊。</text></view>
-    <view class="ul-panel form-panel">
-      <view class="form-section">
-        <view class="section-heading"><text class="step-number">01</text><view><text class="ul-section-title">想留下什么？</text><text class="ul-help">地图帖对所有人可见，胶囊要到约定时间才解锁</text></view></view>
-        <view class="toggle-grid"><button class="toggle-choice" :class="{ 'is-active': mode === 'normal' }" @click="mode = 'normal'"><text class="toggle-icon">📍</text><text>地图帖</text><text v-if="mode === 'normal'" class="toggle-check">✓</text></button><button class="toggle-choice" :class="{ 'is-active': mode === 'capsule' }" @click="mode = 'capsule'"><text class="toggle-icon">⏳</text><text>时间胶囊</text><text v-if="mode === 'capsule'" class="toggle-check">✓</text></button></view>
-        <view class="ul-field"><view class="ul-row"><text class="ul-label">标题 <text class="required">*</text></text><text class="ul-muted">{{ title.length }}/80</text></view><input v-model="title" class="ul-input" maxlength="80" :placeholder="mode === 'capsule' ? '例如：给毕业那天的自己' : '例如：图书馆门口的银杏黄了'"></view>
-        <view class="ul-field"><view class="ul-row"><text class="ul-label">正文</text><text class="ul-muted">{{ content.length }}/2000</text></view><textarea v-model="content" class="ul-input description" maxlength="2000" placeholder="写下此刻的心情、故事，或者想对未来说的话…" /></view>
-        <view class="ul-field"><text class="ul-label">配图</text><view class="image-row"><view v-for="(image, index) in images" :key="image" class="image-item"><image class="preview-image" :src="image" mode="aspectFill" /><text class="image-remove" @click="removeImage(index)">×</text></view><button v-if="images.length < 3" class="add-image" @click="addImage"><text class="add-symbol">＋</text><text>添加图片</text></button></view><text class="ul-help">最多 3 张，从相册选择或拍照</text></view>
+  <PublishComposer
+    :palette="mode === 'capsule' ? 'grape' : 'lime'"
+    :page-title="mode === 'capsule' ? '写时间胶囊' : '发帖到地图'"
+    :action="mode === 'capsule' ? '封存胶囊' : '发布地图帖'"
+    :headline="title.trim() || (mode === 'capsule' ? '写给未来' : '标记校园足迹')"
+    :kind="mode === 'capsule' ? '时间胶囊' : '地图帖'"
+    :mark="mode === 'capsule' ? '⏳' : '📍'"
+    :steps="steps"
+    fallback="/pages/map/list"
+    :busy="saving"
+    :disabled="!allowed"
+    @publish="submit"
+  >
+    <PublishSection title="帖子内容" icon="◇" tone="activity" :summary="title.trim() || '待填标题'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
+      <view class="pub-options" role="group" aria-label="帖子类型">
+        <button class="pub-choice" :aria-pressed="mode === 'normal'" @click="mode = 'normal'"><text aria-hidden="true">📍</text>地图帖</button>
+        <button class="pub-choice" :aria-pressed="mode === 'capsule'" @click="mode = 'capsule'"><text aria-hidden="true">⏳</text>时间胶囊</button>
       </view>
-      <view class="form-section">
-        <view class="section-heading"><text class="step-number">02</text><view><text class="ul-section-title">在哪里发生？</text><text class="ul-help">从预设地点中选择，或自己填写一个位置</text></view></view>
-        <view class="ul-field"><text class="ul-label">预设地点</text><view class="place-chips"><button v-for="place in places" :key="place.id" class="ul-chip" :class="{ 'is-active': selectedPlace === place.id }" @click="selectPlace(place)">{{ place.name }}</button></view></view>
-        <view class="ul-field"><text class="ul-label">或填写自定义地点</text><input v-model="customLocation" class="ul-input" maxlength="120" placeholder="具体一点，例如：图书馆一楼入口" @input="onCustomLocation"></view>
+      <view class="pub-field">
+        <view class="pub-field-head"><text>标题</text><text class="pub-muted">{{ title.length }}/80</text></view>
+        <input v-model="title" class="pub-control" maxlength="80" aria-label="标题" :placeholder="mode === 'capsule' ? '给毕业那天的自己' : '图书馆门口的银杏黄了'">
       </view>
-      <view v-if="mode === 'capsule'" class="form-section">
-        <view class="section-heading"><text class="step-number">03</text><view><text class="ul-section-title">约定什么时候打开？</text><text class="ul-help">解锁前谁也看不到（包括你自己），解锁后保留 7 天</text></view></view>
-        <view class="ul-grid-two"><view class="ul-field"><text class="ul-label">解锁日期 <text class="required">*</text></text><picker mode="date" :value="date" @change="chooseDate"><view class="ul-input"><text>{{ date }}</text><text class="field-symbol">▦</text></view></picker></view><view class="ul-field"><text class="ul-label">解锁时间 <text class="required">*</text></text><picker mode="time" :value="time" @change="chooseTime"><view class="ul-input"><text>{{ time }}</text><text class="field-symbol">◷</text></view></picker></view></view>
-        <view class="ul-field"><text class="ul-label">标签（最多 5 个）</text><view class="place-chips"><button v-for="tag in tags" :key="tag" class="ul-chip" :class="{ 'is-active': selectedTags.includes(tag) }" @click="toggleTag(tag)">{{ tag }}</button></view></view>
-        <view class="ul-field"><text class="ul-label">自定义标签</text><view class="tag-add-row"><input v-model="customTag" class="ul-input" maxlength="32" placeholder="最多 32 字，例如：毕业季"><button class="ul-secondary" @click="addTag">添加</button></view><text class="ul-help">已选 {{ selectedTags.length }}/5 个标签</text></view>
+      <view class="pub-field"><text>正文</text><textarea v-model="content" class="pub-control pub-textarea" maxlength="2000" aria-label="正文" /></view>
+      <view class="pub-field">
+        <view class="pub-field-head"><text>配图</text><text class="pub-muted">{{ images.length }}/3</text></view>
+        <view class="pub-options">
+          <view v-for="(image, index) in images" :key="index" class="image-item">
+            <image :src="image" mode="aspectFill" />
+            <button class="image-remove" aria-label="移除图片" @click="removeImage(index)">×</button>
+          </view>
+          <button v-if="images.length < 3" class="pub-action" @click="addImage">＋ 添加图片</button>
+        </view>
       </view>
-    </view>
-    <view class="publish-footer"><view><text class="summary-title">{{ mode === 'capsule' ? '⏳ 时间胶囊' : '📍 地图帖' }} · {{ placeName || customLocation.trim() || '—' }}</text><text class="ul-help">{{ mode === 'capsule' ? '发布后立即封存，解锁前对所有人不可见' : '发布后立即可见，7 天后自动淡出' }}</text></view><button class="ul-primary" :disabled="saving || !allowed" @click="submit">{{ saving ? '发布中…' : mode === 'capsule' ? '封存胶囊' : '发布地图帖' }} <text v-if="!saving">↗</text></button></view>
-  </view>
+    </PublishSection>
+    <PublishSection title="地点" icon="⌖" tone="schedule" :summary="locationSummary || '待填地点'" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
+      <CompactChoicePicker v-if="places.length" label="校园地点" :summary="placeName || '选择预设地点'" :options="placeOptions" :selected="[selectedPlace]" @choose="selectPlace" />
+      <view class="pub-field">
+        <text>自定义地点</text>
+        <view class="pub-place">
+          <text class="pub-place-icon" aria-hidden="true">⌖</text>
+          <input v-model="customLocation" class="pub-control" maxlength="120" aria-label="自定义地点" placeholder="例如：图书馆一楼入口" @input="onCustomLocation">
+          <button v-if="customLocation" class="pub-clear" aria-label="清空地点" @click="customLocation = ''">×</button>
+        </view>
+      </view>
+    </PublishSection>
+    <PublishSection v-if="mode === 'capsule'" title="解锁设置" icon="◷" tone="recruit" :summary="steps[2] ? date + ' ' + time : '待选解锁时间'" :open="activeStep === 2" :done="Boolean(steps[2])" @toggle="toggleStep(2)">
+      <PublishDateTime v-model:date="date" v-model:time="time" label="解锁时间" />
+      <view class="pub-field">
+        <CompactChoicePicker label="选择标签" :summary="selectedTags.length + ' / 5'" :options="tagOptions" :selected="selectedTags" multiple @choose="toggleTag" />
+        <view v-if="selectedTags.length" class="pub-options" aria-label="已选标签">
+          <button v-for="tag in selectedTags" :key="tag" class="pub-chip" aria-pressed="true" :aria-label="'移除标签 ' + tag" @click="toggleTag(tag)">{{ tag }} <text aria-hidden="true">×</text></button>
+        </view>
+        <view class="pub-inline">
+          <input v-model="customTag" class="pub-control" maxlength="32" aria-label="自定义标签" placeholder="自定义标签" @confirm="addTag">
+          <button class="pub-action" :disabled="!customTag.trim()" @click="addTag">添加</button>
+        </view>
+      </view>
+    </PublishSection>
+    <template #summary>
+      <view class="pub-summary">
+        <view class="pub-summary-head"><text class="pub-summary-title">发布摘要</text><text class="pub-audience">{{ mode === 'capsule' ? '解锁后本校可见' : '本校同学可见' }}</text></view>
+        <view class="pub-summary-grid">
+          <view class="pub-summary-detail"><text class="pub-muted">⌖ 地点</text><text class="pub-summary-value">{{ locationSummary || '待填写' }}</text></view>
+          <view class="pub-summary-detail"><text class="pub-muted">{{ mode === 'capsule' ? '◷ 解锁时间' : '配图' }}</text><text class="pub-summary-value">{{ mode === 'capsule' ? date + ' ' + time : images.length + ' 张' }}</text></view>
+        </view>
+      </view>
+    </template>
+  </PublishComposer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import CompactChoicePicker from '@/components/CompactChoicePicker.vue'
+import PublishComposer from '@/components/PublishComposer.vue'
+import PublishDateTime from '@/components/PublishDateTime.vue'
+import PublishSection from '@/components/PublishSection.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { createMapPost, listPlaces, listTags, type MapPlace } from '@/api/map'
 import { ensureCampus } from '@/pages/buddy/guard'
 import { chooseImageAsBase64 } from '@/utils/image'
 const mode = ref<'normal' | 'capsule'>('normal')
+const activeStep = ref(0)
 const title = ref(''), content = ref(''), customLocation = ref(''), customTag = ref('')
 const images = ref<string[]>([])
 const places = ref<MapPlace[]>([])
@@ -43,10 +92,17 @@ const date = ref(new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10))
 const time = ref('12:00')
 const placeName = computed(() => places.value.find(place => place.id === selectedPlace.value)?.name ?? '')
 onLoad(options => { if (options?.mode === 'capsule') mode.value = 'capsule' })
-function chooseDate(e: { detail: { value: string } }) { date.value = e.detail.value }
-function chooseTime(e: { detail: { value: string } }) { time.value = e.detail.value }
-function selectPlace(place: MapPlace) {
-  selectedPlace.value = selectedPlace.value === place.id ? '' : place.id
+const locationSummary = computed(() => placeName.value || customLocation.value.trim())
+const tagOptions = computed(() => [...new Set([...tags.value, ...selectedTags.value])].map(value => ({ value, label: value })))
+const placeOptions = computed(() => places.value.map(place => ({ value: place.id, label: place.name })))
+const steps = computed(() => {
+  const required = [Boolean(title.value.trim()), Boolean(locationSummary.value)]
+  if (mode.value === 'capsule') required.push(new Date(date.value + 'T' + time.value + ':00+08:00').getTime() > Date.now())
+  return required
+})
+function toggleStep(step: number) { activeStep.value = activeStep.value === step ? -1 : step }
+function selectPlace(placeId: string) {
+  selectedPlace.value = selectedPlace.value === placeId ? '' : placeId
   if (selectedPlace.value) customLocation.value = ''
 }
 function onCustomLocation() { if (customLocation.value.trim()) selectedPlace.value = '' }
@@ -79,13 +135,13 @@ onShow(async () => {
 })
 async function submit() {
   if (saving.value || !allowed.value) return
-  if (!title.value.trim()) { uni.showToast({ title: '请填写标题', icon: 'none' }); return }
+  if (!title.value.trim()) { activeStep.value = 0; uni.showToast({ title: '请填写标题', icon: 'none' }); return }
   const place = places.value.find(item => item.id === selectedPlace.value)
-  if (!place && !customLocation.value.trim()) { uni.showToast({ title: '请选择或填写地点', icon: 'none' }); return }
+  if (!place && !customLocation.value.trim()) { activeStep.value = 1; uni.showToast({ title: '请选择或填写地点', icon: 'none' }); return }
   let capsuleVisibleAt: string | null = null
   if (mode.value === 'capsule') {
     capsuleVisibleAt = `${date.value}T${time.value}:00`
-    if (new Date(`${capsuleVisibleAt}+08:00`).getTime() <= Date.now()) { uni.showToast({ title: '解锁时间必须是未来时间', icon: 'none' }); return }
+    if (new Date(`${capsuleVisibleAt}+08:00`).getTime() <= Date.now()) { activeStep.value = 2; uni.showToast({ title: '解锁时间必须是未来时间', icon: 'none' }); return }
   }
   saving.value = true
   try {
@@ -101,7 +157,8 @@ async function submit() {
 }
 </script>
 
-<style scoped src="./map-ui.css"></style>
 <style scoped>
-.page.ul-page.create-page { max-width: 820px; }
+.image-item { position: relative; display: grid; width: 84px; min-height: 84px; }
+.image-item image { display: block; width: 84px; height: 84px; border-radius: 10px; }
+.image-remove { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: 0; border-radius: 0 10px 0 12px; background: #172443c9; color: #fff; font-size: 19px; }
 </style>
