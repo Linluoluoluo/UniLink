@@ -1,10 +1,8 @@
 <template>
-  <div class="manage-page">
+  <div class="manage-page review-page">
     <div class="manage-header">
       <div>
-        <p class="manage-eyebrow">CAMPUS OPERATIONS / CHAT</p>
         <h1 class="manage-title">私聊与好友</h1>
-        <p class="manage-subtitle">按学校查看会话、好友关系和黑名单。前台接口不会跨校返回这些记录。</p>
       </div>
       <div class="manage-toolbar">
         <SchoolScope v-model="schoolId" @change="reset" />
@@ -22,9 +20,6 @@
         <template #empty><el-empty :description="schoolId === null ? '选择学校后查看会话' : '这个学校还没有会话'" :image-size="85" /></template>
         <el-table-column label="双方" min-width="220">
           <template #default="{ row }">{{ row.userLowNickname }} · {{ row.userHighNickname }}</template>
-        </el-table-column>
-        <el-table-column label="最近一条" min-width="240">
-          <template #default="{ row }">{{ row.lastContent || '还没有消息' }}</template>
         </el-table-column>
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ clock(row.lastAt) }}</template>
@@ -58,7 +53,7 @@
         <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="prev, pager, next" @current-change="load" />
       </div>
     </div>
-    <el-dialog v-model="visible" title="会话消息" width="min(720px, calc(100vw - 32px))">
+    <el-drawer v-model="visible" :title="messageTitle" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <el-table :data="messages">
         <el-table-column label="发送人" width="140" prop="senderNickname" />
         <el-table-column label="内容" min-width="240" prop="content" />
@@ -66,7 +61,7 @@
           <template #default="{ row }">{{ clock(row.createdAt) }}</template>
         </el-table-column>
       </el-table>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -88,6 +83,7 @@ const friends = ref<AdminFriend[]>([])
 const blocks = ref<AdminBlock[]>([])
 const messages = ref<AdminMessage[]>([])
 const visible = ref(false)
+const messageTitle = ref('会话消息')
 const heading = computed(() => tab.value === 'friends' ? '好友关系' : tab.value === 'blocks' ? '黑名单' : '会话列表')
 let revision = 0
 
@@ -128,6 +124,7 @@ async function openMessages(row: AdminConversation) {
   try {
     const result = await listChatMessages(selected, row.id)
     if (schoolId.value !== selected) return
+    messageTitle.value = row.userLowNickname + ' · ' + row.userHighNickname
     messages.value = result.items
     visible.value = true
   } catch (error) {

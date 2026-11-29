@@ -1,14 +1,15 @@
 <template>
-  <div class="login-wrap">
+  <div class="login-wrap review-login">
     <el-card class="login-card">
-      <h2 class="login-title">UniLink 管理后台</h2>
+      <div class="review-login-brand"><span>U</span><strong>UniLink</strong></div>
+      <h1 class="login-title">登录管理后台</h1>
       <el-form label-position="top">
         <el-form-item label="邮箱">
-          <el-input v-model="email" placeholder="管理员邮箱" />
+          <el-input v-model="email" type="email" autocomplete="username" placeholder="管理员邮箱" />
         </el-form-item>
         <el-form-item label="验证码">
           <div class="code-row">
-            <el-input v-model="code" placeholder="验证码" />
+            <el-input v-model="code" autocomplete="one-time-code" placeholder="验证码" @keyup.enter="onLogin" />
             <el-button :disabled="countdown > 0 || sending" @click="onSendCode">
               {{ countdown > 0 ? `${countdown}s 后重发` : '发送验证码' }}
             </el-button>
@@ -128,3 +129,5 @@ async function onLogin() {
   width: 100%;
 }
 </style>
+
+<style src="./admin/refined-admin.css"></style>

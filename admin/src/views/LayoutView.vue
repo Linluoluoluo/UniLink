@@ -1,5 +1,5 @@
 <template>
-  <el-container class="layout">
+  <el-container class="layout review-layout">
     <el-aside width="224px" class="aside">
       <div class="brand">
         <span class="brand-mark">U</span>
@@ -20,12 +20,12 @@
         <el-menu-item index="/workflow"><el-icon><List /></el-icon><span>活动与处理历史</span></el-menu-item>
         <el-menu-item index="/teams"><el-icon><Trophy /></el-icon><span>组队科研管理</span></el-menu-item>
       </el-menu>
-      <div class="aside-status"><span class="status-dot" />系统运行正常</div>
+      <div v-if="authStore.me" class="aside-status"><span class="status-dot" />{{ authStore.me.schoolName || '校园管理' }}</div>
     </el-aside>
     <el-container>
       <el-header class="header">
         <div class="header-context">
-          <span>当前工作区</span>
+          <span>校园运营</span>
           <strong>{{ pageTitle }}</strong>
         </div>
         <div v-if="authStore.me" class="header-actions">
@@ -212,3 +212,5 @@ async function onLogout() {
   background-color: #f4f6f5;
 }
 </style>
+
+<style src="./admin/refined-admin.css"></style>

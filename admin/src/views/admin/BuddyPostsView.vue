@@ -1,6 +1,6 @@
 <template>
-  <div class="manage-page">
-    <div class="manage-header"><div><p class="manage-eyebrow">CAMPUS OPERATIONS / BUDDY</p><h1 class="manage-title">搭子局管理</h1><p class="manage-subtitle">查看同校活动与成员，让每一场校园相遇都有序发生。</p></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
+  <div class="manage-page review-page">
+    <div class="manage-header"><div><h1 class="manage-title">搭子局管理</h1></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
     <div class="metric-grid"><div class="metric-card"><span class="metric-icon">▦</span><div><p class="metric-label">所选学校 · 搭子局总数</p><p class="metric-value">{{ total }}</p></div></div><div class="metric-card"><span class="metric-icon green">↗</span><div><p class="metric-label">当前页 · 正在招募</p><p class="metric-value">{{ posts.filter(post => !post.hidden && post.status === 'recruiting').length }}</p></div></div><div class="metric-card"><span class="metric-icon amber">◇</span><div><p class="metric-label">智能候选组总数</p><p class="metric-value">{{ candidateTotal }}</p></div></div></div>
     <div class="table-panel">
       <div class="table-heading"><h2>活动列表</h2><span>仅展示所选学校 · 每页 20 条</span></div>
@@ -34,7 +34,7 @@
       </el-table>
       <div class="table-footer"><p>同一用户可出现在多个候选组；首次正式选择后从其他候选组移除。</p><el-pagination v-model:current-page="candidatePage" :page-size="20" :total="candidateTotal" layout="prev, pager, next" @current-change="loadCandidates" /></div>
     </div>
-    <el-dialog v-model="visible" title="搭子局详情" width="min(700px, calc(100vw - 32px))">
+    <el-drawer v-model="visible" title="搭子局详情" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <template v-if="current">
         <div class="dialog-heading"><h3>{{ current.title }}</h3><p>{{ categoryLabels[current.category] || current.category }}<template v-if="current.activityProject"> · {{ current.activityProject }}</template> · {{ current.locationText }} · {{ current.activityTime.replace('T', ' ').slice(0, 16) }}</p><p>参与门槛：{{ thresholdLabel(current.threshold) }} · 成局人数 {{ current.minimumPeople }}–{{ current.capacity }} 人</p><p v-if="current.smartRecruitment">智能招募截止：{{ current.matchingDeadline?.replace('T', ' ').slice(0, 16) }} · 关键词：{{ current.keywords.join('、') }}</p></div><p class="dialog-description">{{ current.content || '暂无活动说明' }}</p>
         <el-alert v-if="current.moderationReason" :title="`管理原因：${current.moderationReason}`" type="info" :closable="false" />
@@ -44,7 +44,7 @@
           <el-table-column label="赴约结果"><template #default="{ row }">{{ resultLabel(row.result) }}</template></el-table-column>
         </el-table>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 <script setup lang="ts">
