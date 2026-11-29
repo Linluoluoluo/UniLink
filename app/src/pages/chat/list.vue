@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page messages-page">
+  <view class="page refined-page rf-chat ul-page messages-page">
     <view class="ul-page-header messages-heading">
       <text class="ul-title">消息</text>
       <view v-if="ready" class="message-actions">
@@ -9,7 +9,7 @@
       </view>
     </view>
     <template v-if="ready">
-      <view class="message-tabs" aria-label="消息分类">
+      <view class="message-tabs rf-tabs" aria-label="消息分类">
         <button v-for="item in tabs" :key="item.key" :aria-pressed="tab === item.key" @click="selectTab(item.key)">{{ item.label }}</button>
       </view>
       <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-title">消息暂时没有加载出来</text><button class="ul-secondary" @click="load">重试</button></view>
@@ -206,3 +206,5 @@ onShow(show)
 .group-avatar { background: #fff0d6; color: #775420; }
 .messages-loading { color: #587064; font-size: 12px; text-align: center; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

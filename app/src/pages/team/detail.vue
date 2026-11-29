@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page detail-page">
+  <view class="page refined-page rf-plum ul-page detail-page">
     <view v-if="loadError" class="ul-panel ul-state">
       <text class="ul-state-symbol">↻</text>
       <text class="ul-state-title">队伍加载失败</text>
@@ -24,8 +24,7 @@
       </view>
 
       <view class="ul-panel role-panel">
-        <view class="section-title-row"><view><text class="ul-eyebrow">TEAM ROLES</text><text class="ul-section-title">岗位结构</text></view><text class="role-total">{{ team.openSlots }} 个开放名额</text></view>
-        <text class="ul-help">查看团队的完整岗位构成，选择与你的技能和时间最匹配的空缺。</text>
+        <view class="section-title-row"><view><text class="ul-section-title">岗位结构</text></view><text class="role-total">{{ team.openSlots }} 个开放名额</text></view>
         <view class="gap-list">
           <view v-for="gap in team.gaps" :key="gap.id" class="gap-block" :class="{ filled: gapRemaining(gap) === 0 }">
             <view class="gap-main">
@@ -41,8 +40,8 @@
       </view>
 
       <view class="ul-panel">
-        <view class="ul-row"><text class="ul-section-title">成员 · {{ team.members.length }}</text><text class="ul-muted">还缺 {{ team.openSlots }} 位</text></view>
-        <view class="member-list">
+        <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen">成员 · {{ team.members.length }}<text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button>
+        <view v-if="membersOpen" class="member-list">
           <view v-for="member in team.members" :key="member.userId" class="member-row">
             <text class="ul-avatar">{{ nameInitial(member.nickname) }}</text>
             <view class="member-info">
@@ -55,7 +54,6 @@
 
       <view v-if="team.owner && applications.length" class="ul-panel">
         <text class="ul-section-title">待审批申请 · {{ applications.length }}</text>
-        <text class="ul-help">申请以技能卡片展示，通过后发送岗位邀请，申请者确认后才入队。</text>
         <view class="application-list">
           <view v-for="application in applications" :key="application.id" class="application-card">
             <view class="ul-row">
@@ -117,6 +115,7 @@ import {
 } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
+const membersOpen = ref(false)
 const team = ref<Team | null>(null)
 const applications = ref<TeamApplication[]>([])
 const tags = ref<SkillTag[]>([])
@@ -269,3 +268,5 @@ onShow(async () => {
   .apply-sheet { padding: 22px 18px 30px; }
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

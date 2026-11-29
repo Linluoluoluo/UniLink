@@ -1,8 +1,7 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-chat ul-page">
     <view class="ul-page-header">
       <view>
-        <text class="ul-eyebrow">BLOCKLIST</text>
         <text class="ul-title">黑名单</text>
         <text class="ul-subtitle">拉黑会自动解除好友。移出后不会恢复好友，需要重新申请。</text>
       </view>
@@ -81,3 +80,5 @@ onShow(async () => {
 .name { font-weight: 700; }
 .row .ul-secondary { min-height: 36px; padding: 0 12px; font-size: 12px; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

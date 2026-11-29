@@ -1,14 +1,12 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-chat ul-page">
     <view class="ul-page-header">
       <view>
-        <text class="ul-eyebrow">FIND CLASSMATES</text>
         <text class="ul-title">找同校同学</text>
-        <text class="ul-subtitle">只能找到本校已认证的同学。</text>
       </view>
     </view>
     <view class="search-row">
-      <input v-model="keyword" class="ul-input" placeholder="输入昵称" confirm-type="search" @confirm="search">
+      <input v-model="keyword" class="ul-input" aria-label="搜索同校同学" placeholder="输入昵称" confirm-type="search" @confirm="search">
       <button class="ul-primary" :disabled="loading" @click="search">搜索</button>
     </view>
     <view v-if="searched && !users.length && !loading" class="ul-panel ul-state">
@@ -82,3 +80,5 @@ onShow(async () => { await ensureCampus() })
 .actions button { min-height: 36px; padding: 0 12px; font-size: 12px; }
 @media (max-width: 600px) { .row, .search-row { flex-direction: column; align-items: stretch; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

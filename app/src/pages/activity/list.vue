@@ -1,11 +1,11 @@
 <template>
-  <view class="page ul-page activity-page">
+  <view class="page refined-page ul-page activity-page">
     <view class="ul-page-header activity-header">
       <text class="ul-title">我的安排</text>
       <button class="ul-secondary refresh-action" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '刷新' }}</button>
     </view>
     <template v-if="ready">
-      <view class="activity-tabs" aria-label="安排分类">
+      <view class="activity-tabs rf-tabs" aria-label="安排分类">
         <button v-for="item in visibleTabs" :key="item.key" :aria-pressed="tab === item.key" @click="selectTab(item.key)">
           {{ item.label }}<text v-if="item.key === 'pending' && pending.length">{{ pending.length }}</text>
         </button>
@@ -16,31 +16,34 @@
       <view v-if="error" class="activity-error" role="status">部分安排未加载，请刷新重试。</view>
       <template v-if="tab === 'pending'">
         <view v-if="pending.length" class="timeline-list">
-          <view v-for="notice in pending" :key="notice.id" class="timeline-item task-item">
+          <button v-for="notice in pending" :key="notice.id" class="timeline-item task-item" @click="openNotice(notice)">
             <view class="timeline-marker" aria-hidden="true">!</view>
             <view class="timeline-content">
               <text class="timeline-kicker">{{ noticeKind(notice.kind) }}</text>
               <text class="timeline-title">{{ notice.title }}</text>
               <text class="timeline-copy">{{ notice.message }}</text>
-              <button class="ul-primary timeline-action" @click="openNotice(notice)">查看并处理 →</button>
             </view>
-          </view>
+            <text class="rf-tag is-warm">处理 ›</text>
+          </button>
         </view>
         <view v-else-if="!loading && !error" class="ul-panel ul-state"><text class="ul-state-title">暂时没有待处理事项</text></view>
       </template>
       <template v-else>
         <view v-if="visibleActivities.length || visibleTeams.length" class="timeline-list">
-          <button v-for="activity in visibleActivities" :key="activity.id" class="timeline-item" @click="openActivity(activity)">
-            <view class="timeline-date"><strong>{{ activity.startTime.slice(5, 10).replace('-', '/') }}</strong><text>{{ activity.startTime.slice(11, 16) }}</text></view>
-            <view class="timeline-content">
-              <view class="timeline-top">
-                <text class="timeline-kicker">{{ activity.type === 'reunion' ? '回校局' : '搭子局' }} · {{ activity.organizer ? '我发起' : '我参加' }}</text>
-                <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
+          <view v-for="group in activityGroups" :key="group.date" class="rf-date-group">
+            <text class="rf-date-caption">{{ displayDate(group.date) }}</text>
+            <button v-for="activity in group.entries" :key="activity.id" class="timeline-item" @click="openActivity(activity)">
+              <view class="timeline-date"><strong>{{ activity.startTime.slice(11, 16) }}</strong></view>
+              <view class="timeline-content">
+                <view class="timeline-top">
+                  <text class="timeline-kicker">{{ activity.type === 'reunion' ? '回校局' : '搭子局' }} · {{ activity.organizer ? '我发起' : '我参加' }}</text>
+                  <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
+                </view>
+                <text class="timeline-title">{{ activity.title }}</text>
+                <text class="timeline-copy">⌖ {{ activity.location }}</text>
               </view>
-              <text class="timeline-title">{{ activity.title }}</text>
-              <text class="timeline-copy">⌖ {{ activity.location }}</text>
-            </view>
-          </button>
+            </button>
+          </view>
           <button v-for="team in visibleTeams" :key="team.id" class="timeline-item" @click="openTeam(team.id)">
             <view class="timeline-marker team-marker" aria-hidden="true">◇</view>
             <view class="timeline-content">
@@ -113,6 +116,22 @@ const visibleActivities = computed(() => {
   return activities.value.filter(activity => isCurrent(activity) === upcoming && inScope(activity.organizer))
     .sort((a, b) => upcoming ? a.startTime.localeCompare(b.startTime) : b.startTime.localeCompare(a.startTime))
 })
+const activityGroups = computed(() => {
+  const groups = new Map<string, ActivityItem[]>()
+  for (const activity of visibleActivities.value) {
+    const date = activity.startTime.slice(0, 10)
+    const entries = groups.get(date)
+    if (entries) entries.push(activity)
+    else groups.set(date, [activity])
+  }
+  return Array.from(groups, ([date, entries]) => ({ date, entries }))
+})
+
+function displayDate(date: string) {
+  const [year, month, day] = date.split('-')
+  return year && month && day ? month + ' 月 ' + day + ' 日 · ' + year : '日期待定'
+}
+
 const emptyTitle = computed(() => ({ pending: '', upcoming: '暂无安排', teams: '暂无队伍', history: '暂无历史记录' })[tab.value])
 
 function isCurrent(activity: ActivityItem) {
@@ -228,3 +247,5 @@ onShow(load)
 .application-row:last-child { border: 0; }
 .application-row view text { display: block; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

@@ -1,24 +1,24 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page ul-page">
     <view v-if="post" class="detail-grid">
       <view class="ul-panel event-panel">
         <view class="ul-row"><view class="event-category"><text class="event-icon">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}搭子</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'full' ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text v-if="post.activityProject" class="ul-tag">{{ post.activityProject }}</text><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-for="keyword in post.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text><text v-if="post.smartRecruitment" class="ul-tag ul-tag--green">智能招募</text><text v-if="post.pinned" class="ul-tag">✦ 靠谱置顶</text></view>
-        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }} 至 {{ beijingTime(post.endTime) }}</text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
+        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }}<template v-if="post.endTime"> 至 {{ beijingTime(post.endTime) }}</template></text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
       </view>
       <view class="ul-panel join-panel">
         <view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
-        <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
-        <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '当前不可加入' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
-        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 缺席 {{ post.authorNoShowCount }} 次</text></view></view>
+        <view v-if="post.organizer" class="rf-tag">你是发起人</view><view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 缺席 {{ post.authorNoShowCount }} 次</text></view></view>
         <button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">咨询发起人</button>
         <button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroup">{{ groupBusy ? '正在打开…' : '活动群聊' }}</button>
       </view>
       <view v-if="post.content" class="ul-panel description-block"><text class="ul-section-title">活动说明</text><text class="content">{{ post.content }}</text></view>
       <view class="ul-panel members-panel">
-        <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
-        <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>情况报告经核实后确认；有异议可提交申诉。</text></view>
-        <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view><text class="ul-tag" :class="member.result === 'attended' ? 'ul-tag--green' : member.result === 'exempt' ? 'ul-tag--amber' : 'ul-tag--gray'">{{ outcomeLabel(member.result) }}</text></view><text v-if="member.myMark" class="my-mark">✓ 你已标记：{{ member.myMark === 'attended' ? '赴约' : '缺席' }}</text><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button><view v-if="member.canEvaluate && evaluationOpen" class="member-actions"><button class="ul-secondary attended-action" :disabled="busy" @click="mark(member.userId, 'attended')">✓ TA 赴约了</button><button class="ul-secondary ul-danger" :disabled="busy" @click="confirmAbsent(member.userId)">TA 缺席了</button></view></view></view>
+        <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen"><text>参与成员 · {{ post.members.length }}</text><text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button><template v-if="membersOpen">
+          <view v-if="ended" class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>情况报告经核实后确认；有异议可提交申诉。</text></view>
+          <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view><text class="ul-tag" :class="member.result === 'attended' ? 'ul-tag--green' : member.result === 'exempt' ? 'ul-tag--amber' : 'ul-tag--gray'">{{ outcomeLabel(member.result) }}</text></view><text v-if="member.myMark" class="my-mark">✓ 你已标记：{{ member.myMark === 'attended' ? '赴约' : '缺席' }}</text><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button><view v-if="member.canEvaluate && evaluationOpen" class="member-actions"><button class="ul-secondary attended-action" :disabled="busy" @click="mark(member.userId, 'attended')">✓ TA 赴约了</button><button class="ul-secondary ul-danger" :disabled="busy" @click="confirmAbsent(member.userId)">TA 缺席了</button></view></view></view>
+          <button class="rf-link" :disabled="loading" @click="load">刷新状态</button>
+        </template>
       </view>
     </view>
     <view v-if="naming && post" class="name-mask">
@@ -33,6 +33,10 @@
     </view>
     <AttendanceActions v-if="post && post.joined && ended && post.status !== 'cancelled'" :post-id="post.id" :me-id="meId" :members="post.members" />
     <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
+    <view v-if="post && !post.organizer" class="rf-dock">
+      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
+      <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '当前不可加入' : '退出搭子局' }}</button>
+    </view>
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
   </view>
 </template>
@@ -46,6 +50,7 @@ import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, categoryIcon, category
 import { markAttendance } from '@/api/punctuality'
 import { createGroupFromBuddy } from '@/api/group'
 import { ensureCampus } from './guard'
+const membersOpen = ref(false)
 const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true), student = ref(false), meId = ref(''), groupBusy = ref(false)
 const naming = ref(false)
 const groupName = ref('')
@@ -146,3 +151,5 @@ async function mark(targetId: string, result: 'attended' | 'absent') {
 .name-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .name-actions button { min-height: 40px; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

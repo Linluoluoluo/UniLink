@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-campus ul-page">
     <view v-if="post" class="ul-panel event-panel">
       <view class="ul-row"><view class="event-category"><text class="event-icon">{{ post.visibilityMode === 'capsule' ? '⏳' : '📍' }}</text><text>{{ post.visibilityMode === 'capsule' ? '时间胶囊' : '地图帖' }}</text></view><text v-if="post.visibilityMode === 'capsule'" class="ul-tag ul-tag--amber">已于 {{ beijingTime(post.capsuleVisibleAt || '') }} 解锁</text><text v-else class="ul-tag ul-tag--green">校园足迹</text></view>
       <text class="ul-title event-title">{{ post.title }}</text>
@@ -55,3 +55,5 @@ function preview(index: number) {
 .capsule-note { display: flex; align-items: center; gap: 10px; margin-top: 25px; padding: 14px 17px; background: #f7f9fd; border-radius: 11px; color: #77879f; font-size: 11px; }.capsule-note text:first-child { font-size: 20px; }
 @media (max-width: 600px) { .event-panel { padding: 24px; }.event-title { font-size: 23px; }.image-grid .preview-image { width: 104px; height: 104px; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

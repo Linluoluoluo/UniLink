@@ -1,19 +1,20 @@
 <template>
-  <view class="page">
-    <view v-if="me" class="welcome">
+  <view class="page refined-page rf-plum rf-auth">
+    <view class="rf-title-block"><view class="rf-brand"><text class="rf-brand-mark">U</text><text>UniLink</text></view><text class="rf-title">校园身份认证</text></view>
+    <view v-if="me" class="welcome ul-panel rf-stack">
       <text class="welcome-title">欢迎，{{ me.nickname }}</text>
-      <text v-if="status === 'pending'" class="welcome-desc">学生证审核中，请耐心等待管理员审核</text>
+      <text v-if="status === 'pending'" class="welcome-desc">学生证审核中</text>
       <text v-else class="welcome-desc">完成校园身份认证后即可使用全部功能</text>
     </view>
     <view class="cards">
-      <view v-if="!demoMode" class="card" :class="{ disabled: status === 'pending' }" @click="goEmailVerify">
+      <button v-if="!demoMode" class="card" :disabled="status === 'pending'" @click="goEmailVerify">
         <text class="card-title">校园邮箱认证</text>
         <text class="card-desc">使用本校校园邮箱接收验证码，立即完成认证</text>
-      </view>
-      <view class="card" :class="{ disabled: status === 'pending' }" @click="goManualVerify">
+      </button>
+      <button class="card" :disabled="status === 'pending'" @click="goManualVerify">
         <text class="card-title">学生证人工认证</text>
-        <text class="card-desc">上传学生证照片，由管理员人工审核（学信网认证简化版）</text>
-      </view>
+        <text class="card-desc">上传学生证照片，由管理员审核</text>
+      </button>
     </view>
     <button class="primary-btn" @click="refresh">刷新状态</button>
   </view>
@@ -129,3 +130,5 @@ refresh().catch((e) => console.error(e))
   color: var(--ul-text-soft, #627168);
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

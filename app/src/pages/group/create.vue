@@ -1,39 +1,37 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-chat ul-page">
     <view class="ul-page-header">
       <view>
-        <text class="ul-eyebrow">NEW GROUP</text>
         <text class="ul-title">手动建群</text>
         <text class="ul-subtitle">算上你自己，最多 50 人。只能拉本校已认证的同学。</text>
       </view>
     </view>
     <view class="ul-field">
       <text class="ul-label">群名称</text>
-      <input v-model="name" class="ul-input" maxlength="40" placeholder="例如：周五夜跑">
+      <input v-model="name" class="ul-input" maxlength="40" aria-label="群名称" placeholder="例如：周五夜跑">
+    </view>
+    <view class="ul-panel">
+      <text class="ul-section-title">已选成员 · {{ selected.length }} / 49</text>
+      <view v-if="selected.length" class="chips rf-pills">
+        <button v-for="user in selected" :key="user.userId" class="ul-chip" @click="drop(user.userId)">{{ user.nickname }} ×</button>
+      </view>
     </view>
     <view v-if="friends.length" class="ul-panel">
       <text class="ul-section-title">好友</text>
-      <text class="ul-help">点一下就能邀请，不用再搜索昵称。</text>
       <view v-for="friend in friends" :key="friend.userId" class="row friend-row">
         <text class="name">{{ friend.nickname }}</text>
         <button class="ul-secondary" :disabled="chosen(friend.userId) || selected.length >= 49" @click="pick(friend)">{{ chosen(friend.userId) ? '已加入' : '加入' }}</button>
       </view>
     </view>
     <view class="search-row">
-      <input v-model="keyword" class="ul-input" placeholder="搜索同学昵称" confirm-type="search" @confirm="search">
+      <input v-model="keyword" class="ul-input" aria-label="搜索同学昵称" placeholder="搜索同学昵称" confirm-type="search" @confirm="search">
       <button class="ul-secondary" :disabled="searching" @click="search">搜索</button>
     </view>
     <view v-for="user in users" :key="user.userId" class="ul-panel row">
       <text class="name">{{ user.nickname }}</text>
       <button class="ul-secondary" :disabled="chosen(user.userId) || selected.length >= 49" @click="pick(user)">{{ chosen(user.userId) ? '已加入' : '加入' }}</button>
     </view>
-    <view v-if="selected.length" class="ul-panel">
-      <text class="ul-section-title">已选择 {{ selected.length }} 人</text>
-      <view class="chips">
-        <button v-for="user in selected" :key="user.userId" class="ul-chip" @click="drop(user.userId)">{{ user.nickname }} ×</button>
-      </view>
-    </view>
-    <button class="ul-primary" :disabled="saving" @click="submit">{{ saving ? '创建中…' : '创建群' }}</button>
+    <view class="rf-dock"><button class="ul-primary" :disabled="saving" @click="submit">{{ saving ? '创建中…' : '创建群' }}</button></view>
   </view>
 </template>
 
@@ -109,3 +107,5 @@ onShow(async () => {
 .row .ul-secondary, .search-row .ul-secondary { min-height: 40px; }
 .friend-row { margin-top: 12px; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

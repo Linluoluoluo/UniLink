@@ -1,18 +1,17 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-campus ul-page">
     <view class="ul-page-header">
-      <view><text class="ul-eyebrow">UNILINK · 校园地图</text><text class="ul-title">一张地图，写下校园记忆</text><text class="ul-subtitle">把走过的路标成地点，把想说的话寄给未来。</text></view>
+      <text class="ul-title">校园地图</text>
       <button class="ul-primary publish-btn" @click="publish"><text>＋</text> {{ mode === 'capsule' ? '写下时间胶囊' : '发布地图帖' }}</button>
     </view>
-    <view class="campus-banner">
-      <view><text class="banner-title">同一个校园，同一张地图</text><text class="banner-copy">标记常去的角落，或把心事封存成一颗时间胶囊。</text><view class="banner-tags"><text>✓ 地点打卡</text><text>✓ 胶囊定时解锁</text><text>✓ 到期自动淡出</text></view></view>
-      <view class="banner-art" aria-hidden="true"><view class="art-ticket ticket-pin">📍<text>地图打卡</text></view><view class="art-ticket ticket-capsule">⏳<text>时间胶囊</text></view></view>
-    </view>
+    <button class="rf-map-preview" @click="openViewer">
+      <view class="rf-map-pin" aria-hidden="true"><view>⌖</view></view><text class="rf-map-label">打开地图 ›</text>
+    </button>
     <view class="list-controls">
-      <view class="ul-row control-top"><view class="tabs"><button v-for="tab in tabs" :key="tab.value" :class="{ selected: mode === tab.value }" @click="switchMode(tab.value)">{{ tab.label }}</button></view><view class="control-actions"><button class="ul-secondary" @click="openViewer">🗺 地图视图</button><button class="ul-secondary refresh-btn" :disabled="loading" @click="load(false)">↻ 刷新</button></view></view>
+      <view class="ul-row control-top"><view class="tabs rf-tabs"><button v-for="tab in tabs" :key="tab.value" :class="{ selected: mode === tab.value }" @click="switchMode(tab.value)">{{ tab.label }}</button></view><view class="control-actions"><button class="ul-secondary refresh-btn" :disabled="loading" @click="load(false)">↻ 刷新</button></view></view>
       <view v-if="mode === 'capsule'" class="tag-chips"><button v-for="(tag, index) in tagFilters" :key="tag" class="ul-chip" :class="{ 'is-active': tagIndex === index }" @click="selectTag(index)">{{ tag }}</button></view>
     </view>
-    <view class="ul-row list-caption"><text class="ul-section-title">{{ tabs.find(tab => tab.value === mode)?.label }}</text><text class="ul-muted">北京时间 · 帖子到期后自动淡出</text></view>
+    <view class="ul-row list-caption"><text class="ul-muted">{{ total }} 条记录</text></view>
     <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
     <view v-else class="post-grid">
       <view v-for="post in posts" :key="post.id" class="ul-panel post-card" @click="open(post.id)">
@@ -105,3 +104,5 @@ onUnload(stopTimer)
 </script>
 
 <style scoped src="./map-ui.css"></style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

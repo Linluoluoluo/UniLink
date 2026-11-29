@@ -1,10 +1,13 @@
 <template>
-  <view class="page ul-page campus-page">
+  <view class="page refined-page rf-campus ul-page campus-page">
     <template v-if="ready && campus">
       <view class="campus-heading">
         <text class="ul-title">校园</text>
         <text class="school-chip">{{ schoolName }}<template v-if="alumni"> · 校友</template></text>
       </view>
+      <button class="rf-map-preview" @click="open('/pages/map/list')">
+        <view class="rf-map-pin" aria-hidden="true"><view>⌖</view></view><text class="rf-map-label">地图与时间胶囊 ›</text>
+      </button>
       <view class="campus-links">
         <button v-for="item in links" :key="item.url" class="campus-link" @click="open(item.url)">
           <text class="campus-icon" :class="item.tone" aria-hidden="true">{{ item.icon }}</text>
@@ -32,7 +35,6 @@ const failed = ref(false)
 const alumni = ref(false)
 const schoolName = ref('')
 const links = [
-  { label: '地图与胶囊', description: '查看校园地图和同校地图帖', url: '/pages/map/list', icon: '⌖', tone: 'map' },
   { label: '树洞', description: '匿名发帖和同校讨论', url: '/pages/treehole/list', icon: '☾', tone: 'treehole' },
   { label: '回校局', description: '浏览校友发起的返校活动', url: '/pages/reunion/list', icon: '⌂', tone: 'reunion' },
 ]
@@ -84,3 +86,5 @@ onShow(load)
 .item-description { margin-top: 4px; color: #5f7369; font-size: 12px; }
 .item-arrow { color: #39765f; font-size: 19px; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

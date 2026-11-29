@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page profile-page">
+  <view class="page refined-page rf-plum ul-page profile-page">
     <view class="profile-heading">
       <text class="ul-title">校园名片</text>
       <button class="ul-secondary refresh-btn" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '↻ 刷新' }}</button>
@@ -27,13 +27,13 @@
       </view>
 
       <view v-if="reliability" class="ul-panel reliability-card">
-        <view class="section-head"><view><text class="ul-eyebrow">RELIABILITY</text><text class="ul-section-title">我的靠谱名片</text></view><text class="reliability-badge">{{ reliability.score >= 10 ? '✦ 已解锁靠谱置顶' : '每一次赴约都算数' }}</text></view>
+        <view class="section-head"><view><text class="ul-section-title">我的靠谱名片</text></view><text v-if="reliability.score >= 10" class="reliability-badge">✦ 已解锁靠谱置顶</text></view>
         <view class="reliability-stats"><view><strong>{{ reliability.score }}</strong><text>靠谱值</text></view><view><strong>{{ reliability.successCount }}</strong><text>成功赴约</text></view><view><strong :class="{ muted: reliability.noShowCount === 0 }">{{ reliability.noShowCount }}</strong><text>缺席</text></view></view>
         <view class="reliability-footer"><text>本月请假豁免：{{ reliability.exemptAvailable ? '1 次可用' : '已使用' }}</text></view>
       </view>
 
       <view v-if="student" class="ul-panel capability-card">
-        <view class="section-head"><view><text class="ul-eyebrow">MY CAPABILITIES</text><text class="ul-section-title">技能与组队偏好</text></view><button class="text-action" @click="open('/pages/team/profile')">编辑技能卡</button></view>
+        <view class="section-head"><view><text class="ul-section-title">技能与组队偏好</text></view><button class="text-action" @click="open('/pages/team/profile')">编辑技能卡</button></view>
         <template v-if="teamProfile">
           <view v-if="teamProfile.skillTags.length" class="skill-list"><text v-for="skill in teamProfile.skillTags.slice(0, 8)" :key="skill">{{ skill }}</text></view>
           <view class="capability-meta"><text>每周可投入 <strong>{{ teamProfile.weeklyHours || '待补充' }}{{ teamProfile.weeklyHours ? 'h' : '' }}</strong></text><text>目标赛事 <strong>{{ teamProfile.targetEvent || '待补充' }}</strong></text></view>
@@ -53,7 +53,6 @@
     <view v-if="previewVisible && me" class="preview-mask" @click="previewVisible = false">
       <view class="public-card" @click.stop>
         <button class="preview-close" @click="previewVisible = false">×</button>
-        <text class="public-kicker">UNILINK CAMPUS CARD</text>
         <view class="public-avatar">{{ nameInitial(me.nickname) }}</view>
         <text class="public-name">{{ me.nickname }}</text>
         <text class="public-school">{{ me.schoolName }} · {{ me.identity === 'alumni' ? '校友' : '在校生' }} · 已认证</text>
@@ -238,3 +237,5 @@ onShow(load)
   .account-status { max-width: 88px; text-align: right; }
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

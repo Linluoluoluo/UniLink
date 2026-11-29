@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-campus ul-page">
     <view v-if="post" class="detail-grid">
       <view class="ul-panel event-panel">
         <view class="ul-row"><view class="event-category"><text class="event-icon">🏫</text><text>校友回校局</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'full' ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text v-if="post.allowStudent" class="ul-tag">🎒 欢迎在校生</text><text v-else class="ul-tag ul-tag--gray">仅限校友参加</text></view>
@@ -7,7 +7,7 @@
         <view class="description-block"><text class="ul-section-title">关于这次回校局</text><text class="content">{{ post.content || '发起人还没有补充说明，按约定的时间和地点集合吧。' }}</text></view>
       </view>
       <view class="ul-panel join-panel">
-        <text class="ul-eyebrow">BACK TO CAMPUS</text><view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><text class="ul-help">人数包含发起人</text><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
+        <view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><text class="ul-help">人数包含发起人</text><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
         <view v-if="post.organizer" class="organizer-note">✓ 你是本局发起人</view>
         <button v-else-if="!post.joined && joinVisible" class="ul-primary" :disabled="busy || ended || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : ended ? '活动已结束' : post.joinedCount >= post.capacity ? '人数已满' : '加入回校局 →' }}</button>
@@ -16,8 +16,8 @@
         <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">本局发起人</text></view></view>
       </view>
       <view class="ul-panel members-panel">
-        <view class="ul-row"><view><text class="ul-section-title">一起回校的人 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次返校之约，已经画上句号。' : '加入的人，会在这里集结。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
-        <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">同行校友</text></view></view></view></view>
+        <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen">同行成员 · {{ post.members.length }} <text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button>
+        <view v-if="membersOpen" class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">同行校友</text></view></view></view></view>
       </view>
     </view>
     <button v-if="post?.joined" class="ul-secondary" @click="openActivityGroup">进入活动群聊</button><ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="String(storeUserId)" @updated="load" />
@@ -37,6 +37,7 @@ import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { beijingTime, hasStarted, nameInitial } from '@/api/buddy'
 import { getReunion, joinReunion, leaveReunion, type ReunionPost } from '@/api/map'
 import { ensureCampus } from '@/pages/buddy/guard'
+const membersOpen = ref(false)
 const post = ref<ReunionPost | null>(null)
 const busy = ref(false)
 const loading = ref(true)
@@ -99,3 +100,5 @@ async function leave() {
 @media (max-width: 780px) { .detail-grid { grid-template-columns: minmax(0, 1fr); }.members-panel { grid-column: auto; }.join-panel { display: flex; flex-direction: column; }.organizer-profile { margin-top: 20px; }.member-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .event-panel { padding: 24px; }.event-title { font-size: 23px; }.members-panel { padding: 22px; }.members-panel > .ul-row { flex-wrap: wrap; }.member { padding: 15px; } }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

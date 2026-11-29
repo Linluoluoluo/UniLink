@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page">
+  <view class="page refined-page rf-campus ul-page">
     <view class="ul-page-header reunion-heading">
       <view><text class="ul-title">回校局</text><text v-if="alumni" class="ul-tag ul-tag--amber">校友</text></view>
       <view class="reunion-actions">
@@ -7,6 +7,10 @@
         <button v-if="alumni" class="ul-primary" @click="publish">＋ 发起回校局</button>
         <button v-else class="ul-secondary" :disabled="loading" @click="load(false)">刷新</button>
       </view>
+    </view>
+    <view class="rf-campus-cover">
+      <image class="rf-campus-image" src="/static/reunion-campus.jpg" mode="aspectFill" aria-label="校园掠影" />
+      <text class="rf-campus-image-label">校园掠影</text>
     </view>
     <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
     <view v-else class="post-grid">
@@ -78,3 +82,5 @@ onUnload(stopTimer)
 .reunion-actions { display: flex; flex-shrink: 0; gap: 6px; }
 .reunion-actions button { min-height: 42px; padding: 0 10px; font-size: 12px; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>
