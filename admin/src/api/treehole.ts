@@ -12,7 +12,9 @@ export interface TreeholeAdminPost {
   hidden: boolean; moderationReason: string | null; createdAt: string
 }
 export function listTreeholeReports(schoolId: number, status: string, page: number) {
-  return request<PageResult<TreeholeReport>>({ url: `/admin/treehole/reports?schoolId=${schoolId}&status=${status}&page=${page}&pageSize=20` })
+  const parameters = new URLSearchParams({ schoolId: String(schoolId), page: String(page), pageSize: '20' })
+  if (status) parameters.set('status', status)
+  return request<PageResult<TreeholeReport>>({ url: `/admin/treehole/reports?${parameters}` })
 }
 export function resolveTreeholeReport(id: string, schoolId: number, action: string, note: string) {
   return request<void>({ url: `/admin/treehole/reports/${id}/resolve`, method: 'PUT', data: { schoolId, action, note } })

@@ -87,3 +87,25 @@
 }
 .review-detail-label { margin: 12px 0 5px; color: #354f41; font-size: 13px; }
 .review-drawer form { margin-top: 14px; }
+#app .review-layout .main { min-width: 0; }
+#app .review-page .table-footer { flex-wrap: wrap; }
+#app .review-page .el-table .cell { overflow-wrap: anywhere; }
+#app .review-page .review-side { position: sticky; top: 0; }
+#app .review-page .review-empty { display: grid; place-items: center; min-height: 110px; margin: 0; border: 1px dashed var(--review-line); border-radius: 9px; background: #f6f8f3; }
+#app .review-page .review-proof { height: clamp(132px, 19vh, 195px); object-fit: contain; }
+#app .review-page .el-radio-group { row-gap: 5px; }
+#app .review-page .manage-toolbar, .review-drawer .el-form-item { min-width: 0; }
+@media (max-width: 780px) {
+  #app .review-page .review-side { position: static; }
+  #app .review-page .manage-title { font-size: 21px; }
+  #app .review-layout .header .who { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 570px) {
+  #app .review-layout .aside { width: 51px; }
+  #app .review-layout .brand { justify-content: center; padding-inline: 0; }
+  #app .review-layout .menu .el-menu-item { justify-content: center; padding-inline: 0; margin-inline: 4px; }
+  #app .review-layout .menu .el-menu-item .el-icon { margin: 0; }
+  #app .review-layout .brand-copy, #app .review-layout .menu-label, #app .review-layout .aside-status,
+  #app .review-layout .menu .el-menu-item > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #app .review-layout .header-context span { display: none; }
+}
