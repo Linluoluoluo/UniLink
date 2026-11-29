@@ -391,7 +391,9 @@ onShow(async () => {
 
 .map-title { color: #26324d; font-size: 16px; font-weight: 700; }
 
-.reset-btn { min-height: 36px; padding: 0 14px; font-size: 12px; flex-shrink: 0; }
+.reset-btn { min-height: 40px; margin: 0; padding: 0 11px; border-radius: 8px; background: #e6ecd8; color: #345140; font-size: 12px; font-weight: 650; flex-shrink: 0; }
+.reset-btn::after { border: 0; }
+.map-shell :deep(.maplibregl-ctrl-top-right) { top: 76px; right: 3px; }
 
 .map-legend {
   position: absolute; left: 14px; bottom: 18px; z-index: 2;
@@ -426,18 +428,15 @@ onShow(async () => {
 }
 
 .place-name { font-weight: 600; flex: 1; }
-</style>
-
-<style>
-.ul-map-post {
+.map-shell :deep(.ul-map-post) {
   display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
   border: 2px solid #fffdf4; border-radius: 50%; background: #345140; color: #fff;
   box-shadow: 0 3px 7px #24352746; cursor: pointer;
 }
 
-.ul-map-post--capsule { background: #684679; }
-.ul-map-post:focus-visible { outline: 2px solid #345140; outline-offset: 2px; }
-.ul-map-post-symbol { font-size: 16px; line-height: 1; }
+.map-shell :deep(.ul-map-post--capsule) { background: #684679; }
+.map-shell :deep(.ul-map-post:focus-visible) { outline: 2px solid #345140; outline-offset: 2px; }
+.map-shell :deep(.ul-map-post-symbol) { font-size: 16px; line-height: 1; }
 
-.maplibregl-ctrl-attrib { font-size: 10px; }
+.map-shell :deep(.maplibregl-ctrl-attrib) { font-size: 10px; }
 </style>
