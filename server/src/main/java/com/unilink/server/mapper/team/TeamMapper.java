@@ -236,20 +236,55 @@ public interface TeamMapper extends BaseMapper<Team> {
 
     // ---- 反向匹配：「这 N 个队缺你」 ----
 
+    String MATCHING_ELIGIBILITY = """
+            AND t.owner_id != #{userId}
+            AND (t.recruit_deadline IS NULL OR t.recruit_deadline > UTC_TIMESTAMP() + INTERVAL 8 HOUR)
+            AND NOT EXISTS (SELECT 1 FROM team_member m WHERE m.school_id=t.school_id
+                AND m.team_id=t.id AND m.user_id=#{userId})
+            AND NOT EXISTS (SELECT 1 FROM team_application a WHERE a.school_id=t.school_id
+                AND a.team_id=t.id AND a.user_id=#{userId} AND a.status IN ('pending','invited'))
+            AND NOT EXISTS (SELECT 1 FROM blocklist b WHERE b.school_id=t.school_id
+                AND ((b.blocker_id=#{userId} AND b.blocked_id=t.owner_id)
+                    OR (b.blocker_id=t.owner_id AND b.blocked_id=#{userId})))
+            """;
+
+    @Select("""
+            WITH eligible_teams AS (
+                SELECT t.id,t.owner_id,t.name,t.school_id,c.name AS competition_name,
+                       t.weekly_hours,t.duration_weeks,t.created_at,t.recruit_deadline
+                FROM team t
+                JOIN competition c ON c.school_id=t.school_id AND c.id=t.competition_id
+                WHERE t.school_id=#{schoolId} AND c.name=#{event} AND t.status='recruiting' AND t.hidden=FALSE
+            """ + MATCHING_ELIGIBILITY + """
+                AND EXISTS (SELECT 1 FROM team_gap g WHERE g.school_id=t.school_id
+                    AND g.team_id=t.id AND g.filled+g.reserved<g.count)
+                ORDER BY t.created_at DESC,t.id DESC LIMIT 128
+            )
+            SELECT t.id team_id,t.owner_id,t.name team_name,t.competition_name,t.weekly_hours,t.duration_weeks,
+                   t.created_at,t.recruit_deadline,g.id gap_id,s.name tag_name,g.count seats,g.filled,g.reserved
+            FROM eligible_teams t
+            JOIN team_gap g ON g.school_id=t.school_id AND g.team_id=t.id AND g.filled+g.reserved<g.count
+            JOIN skill_tag s ON s.school_id=t.school_id AND s.id=g.skill_tag_id
+            ORDER BY t.created_at DESC,t.id DESC,g.id
+            """)
+    List<RecruitmentSlot> matchingRecruitmentSlots(@Param("schoolId") long schoolId,
+            @Param("userId") long userId, @Param("event") String event);
+
     @Select("""
             <script>
             SELECT t.id team_id, t.name team_name, c.name competition_name,
-                   (SELECT COUNT(*) FROM team_gap g2 JOIN skill_tag s3 ON s3.id=g2.skill_tag_id
+                   (SELECT COUNT(*) FROM team_gap g2 JOIN skill_tag s3 ON s3.id=g2.skill_tag_id AND s3.school_id=g2.school_id
                      WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled+g2.reserved &lt; g2.count
                        AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s3.name))) matches,
-                   (SELECT GROUP_CONCAT(s4.name) FROM team_gap g3 JOIN skill_tag s4 ON s4.id=g3.skill_tag_id
+                   (SELECT GROUP_CONCAT(s4.name) FROM team_gap g3 JOIN skill_tag s4 ON s4.id=g3.skill_tag_id AND s4.school_id=g3.school_id
                      WHERE g3.school_id=t.school_id AND g3.team_id=t.id AND g3.filled+g3.reserved &lt; g3.count) missing_tags
             FROM team t
             JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id
             JOIN team_profile p ON p.school_id=t.school_id AND p.user_id=#{userId}
             WHERE t.school_id=#{schoolId} AND t.status='recruiting' AND t.hidden=FALSE
               AND c.name = p.target_event
-              AND EXISTS (SELECT 1 FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id
+            """ + MATCHING_ELIGIBILITY + """
+              AND EXISTS (SELECT 1 FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id AND s.school_id=g.school_id
                           WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled+g.reserved &lt; g.count
                             AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s.name)))
             ORDER BY matches DESC, t.created_at DESC LIMIT #{limit}

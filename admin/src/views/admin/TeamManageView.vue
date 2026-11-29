@@ -3,6 +3,9 @@
     <div class="manage-header">
       <div>
         <h1 class="manage-title">组队科研管理</h1>
+        <p v-if="matchingStatus" class="row-note">
+          {{ matchingStatus.available ? `智能匹配 · ${matchingStatus.policyName}` : matchingStatus.error || '已使用规则推荐' }}
+        </p>
       </div>
       <div class="manage-toolbar">
         <el-select v-model="competitionId" placeholder="全部赛事" clearable class="competition-select">
@@ -75,7 +78,7 @@ import TeamInvitations from '@/components/TeamInvitations.vue'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'
-import { getAdminTeam, listAdminTeams, moderateAdminTeam, teamStatus, type AdminTeam } from '@/api/team'
+import { getAdminTeam, getTeamMatchingStatus, listAdminTeams, moderateAdminTeam, teamStatus, type AdminTeam, type TeamMatchingStatus } from '@/api/team'
 
 const schoolId = ref<number | null>(null)
 const competitionId = ref('')
@@ -85,6 +88,7 @@ const total = ref(0)
 const loading = ref(false)
 const current = ref<AdminTeam | null>(null)
 const visible = ref(false)
+const matchingStatus = ref<TeamMatchingStatus | null>(null)
 let revision = 0
 
 const competitionOptions = computed(() => [...new Set(teams.value.map(team => team.competitionName))])
@@ -93,6 +97,9 @@ const hiddenCount = computed(() => teams.value.filter(team => team.hidden).lengt
 
 function reset() { page.value = 1; current.value = null; visible.value = false; load() }
 async function load() {
+  void getTeamMatchingStatus()
+    .then(status => { matchingStatus.value = status })
+    .catch(error => { console.error(error) })
   if (schoolId.value === null) return
   const requestRevision = ++revision
   loading.value = true

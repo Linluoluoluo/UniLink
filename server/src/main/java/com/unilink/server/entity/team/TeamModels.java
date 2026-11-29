@@ -123,4 +123,12 @@ public final class TeamModels {
         private Integer matches;
         private String missingTags;
     }
+
+    @Data
+    public static class RecruitmentSlot {
+        private Long teamId, ownerId, gapId;
+        private String teamName, competitionName, tagName;
+        private Integer weeklyHours, durationWeeks, seats, filled, reserved;
+        private LocalDateTime createdAt, recruitDeadline;
+    }
 }

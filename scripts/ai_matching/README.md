@@ -169,6 +169,17 @@ python train_online.py --domain team --device cuda --rollout-envs 8 --rollout-st
 
 等预算评估达到展示上限后，统一将已有申请和邀请推进到该场结束，避免继续运行只会影响候选组状态的策略推理。
 
+#### 科研竞赛后端推理
+
+Spring 随包加载 `models/unilink-team-matching.onnx` 和赛事、科研方向目录。在 App 的「科研组队 → 匹配推荐」中，后端用技能卡作为意向、在同校目标赛事下仍可申请的招募作为帖子构建图。当前表单未采集的赛道、协作方式等字段按未知处理。每次最多预筛 128 个队伍，为当前申请者保留最多 63 个队伍及其岗位进入 ONNX。Java 原生推理在候选组中按温度 0.8、分层 top-2 采样，优先展示选中的组内队伍，其余名额按同一模型的岗位分数补充。申请、邀请与入队走既有流程。
+
+后台「组队科研管理」会显示模型状态。模型加载失败、推理失败或繁忙时，接口可用规则推荐。可通过 `TEAM_MATCHING_ENABLED=false` 切换规则推荐，或设置 `TEAM_MATCHING_MODEL_PATH` 指定兼容权重文件。更换模型后重启后端即可。
+
+```bash
+python export_team_onnx.py --checkpoint training_runs/team-128-v2-local/best-checkpoint.pt \
+  --output ../../server/src/main/resources/models/unilink-team-matching.onnx
+```
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：
