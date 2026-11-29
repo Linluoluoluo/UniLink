@@ -329,6 +329,8 @@ class PolicyOutput:
     show_user_logits: Tensor | None = None
     compatibility_logits: Tensor | None = None
     compatibility_targets: Tensor | None = None
+    position_logits: Tensor | None = None
+    position_targets: Tensor | None = None
 
 
 class MaskedHierarchicalActorCritic(nn.Module):

@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+
+import torch
+
+from unilink_matching.online_model import batch_online_graph_inputs
+from unilink_matching.team_domain import (
+    TeamGraphMatchingPolicy, TeamSimulatorConfig, position_coverage, same_target, team_catalog,
+)
+from unilink_matching.team_simulator import Application, TeamMatchingSimulator
+
+
+class TeamSimulatorTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.environment = TeamMatchingSimulator(TeamSimulatorConfig(
+            initial_users_min=32, initial_users_max=32, episode_steps=8,
+        ))
+        self.observation = self.environment.reset(seed=19)
+
+    def test_catalog_and_open_wait_branches(self) -> None:
+        self.assertEqual(82, sum(topic.task == "competition" for topic in team_catalog()))
+        self.assertEqual(46, sum(topic.task == "research" for topic in team_catalog()))
+        self.assertTrue(self.observation.wait_mask.all())
+        self.assertEqual((30, 720, 1440), self.environment.wait_minutes)
+        self.assertTrue(all(not entity.keywords for entity in self.environment.entities.values()))
+        wait = next(a for a in self.observation.actions if a.wait_duration_index == 2)
+        _, _, done, info = self.environment.step(wait)
+        self.assertTrue(done)
+        self.assertEqual(8, info["currentStep"])
+
+    def test_each_student_counts_once_in_a_destination(self) -> None:
+        self.assertEqual(1, position_coverage({"alice": ("a", "b")}, {"a": 1, "b": 1}))
+        self.assertEqual(2, position_coverage(
+            {"alice": ("a", "b"), "bob": ("a",)}, {"a": 1, "b": 1},
+        ))
+
+    def test_exact_edition_and_track_require_compatible_targets(self) -> None:
+        entity = next(item for item in self.environment.entities.values() if item.topic.task == "competition")
+        left = replace(entity, edition=2026, track="one")
+        self.assertFalse(same_target(left, replace(left, edition=2027)))
+        self.assertFalse(same_target(left, replace(left, track="two")))
+        self.assertTrue(same_target(left, replace(left, track=None)))
+
+    def test_expired_invitation_releases_once_and_never_fills(self) -> None:
+        env = self.environment
+        post = next(entity for entity in env.entities.values() if entity.entity_type == "POST")
+        intent = next(entity for entity in env.entities.values()
+                      if entity.entity_type == "INTENT" and entity.owner_user_id != post.owner_user_id)
+        position = post.positions[0]
+        position.reserved = 1
+        key = (intent.owner_user_id, post.entity_id)
+        env.applications[key] = Application(intent.entity_id, post.entity_id, position, 4, 1)
+        env.current_step = 1
+        env._expire_and_depart()
+        env._expire_and_depart()
+        self.assertEqual((0, 0), (position.reserved, position.filled))
+        self.assertNotIn(key, env.applications)
+        self.assertEqual(1, env.metrics.as_dict()["expiredInvitations"])
+
+    def test_pending_apps_competing_for_last_seat_cannot_overbook(self) -> None:
+        env = self.environment
+        post = next(entity for entity in env.entities.values() if entity.entity_type == "POST")
+        intents = [entity for entity in env.entities.values()
+                   if entity.entity_type == "INTENT" and entity.owner_user_id != post.owner_user_id][:2]
+        position = post.positions[0]
+        position.seats = 1
+        position.has_strict_hours = False
+        for intent in intents:
+            env.applications[intent.owner_user_id,post.entity_id] = Application(
+                intent.entity_id,post.entity_id,position,env.current_step
+            )
+        env.response_rng.random = lambda: 0.0
+        env._expire_and_depart()
+        self.assertEqual(1, len(env.applications))
+        self.assertEqual(1, position.reserved)
+        app = next(iter(env.applications.values()))
+        applicant = env.entities[app.intent_id]
+        other_intent = replace(applicant, entity_id="unrelated-intent", scope="exact",
+                               topic=next(topic for topic in team_catalog() if topic.task != post.topic.task))
+        env.entities[other_intent.entity_id] = other_intent
+        env.core.register_entity(replace(env.core.entities[applicant.entity_id], entity_id=other_intent.entity_id))
+        env.users[applicant.owner_user_id].entity_ids.append(other_intent.entity_id)
+        app.due_step = env.current_step
+        env._expire_and_depart()
+        self.assertEqual((0, 1), (position.reserved, position.filled))
+        self.assertFalse(applicant.active)
+        self.assertTrue(other_intent.active)
+
+    def test_position_head_keeps_gap_ids_and_batches_without_cross_graph_indices(self) -> None:
+        graph = self.observation.graph_input
+        pairs = graph.position_pairs
+        self.assertGreater(len(pairs.keys), 0)
+        batch = batch_online_graph_inputs([graph, graph])
+        self.assertEqual(pairs.keys + pairs.keys, batch.position_pairs.keys)
+        model = TeamGraphMatchingPolicy().eval()
+        with torch.inference_mode():
+            single = model(self.observation).position_logits
+            batched = model.forward_observations([self.observation, self.observation]).position_logits
+        self.assertEqual(len(pairs.keys), len(single))
+        torch.testing.assert_close(batched, torch.cat((single, single)))

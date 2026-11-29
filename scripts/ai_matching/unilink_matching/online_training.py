@@ -152,14 +152,18 @@ class OnlinePpoTrainer:
         return transitions, next_value, rollout_summary
 
     @staticmethod
-    def _compatibility_loss(output: PolicyOutput, observation: PolicyObservation) -> Tensor:
+    def _compatibility_loss(output: PolicyOutput, valid: Tensor) -> Tensor:
         if output.compatibility_logits is None or output.compatibility_targets is None:
             return output.value.new_zeros(())
-        valid = observation.entity_mask
-        return F.binary_cross_entropy_with_logits(
+        loss = F.binary_cross_entropy_with_logits(
             output.compatibility_logits[valid],
             output.compatibility_targets[valid],
         )
+        if output.position_logits is not None and output.position_logits.numel():
+            loss = loss + F.binary_cross_entropy_with_logits(
+                output.position_logits, output.position_targets
+            )
+        return loss
 
     def _evaluate_transition(
         self, transition: RolloutTransition
@@ -168,7 +172,7 @@ class OnlinePpoTrainer:
         output = policy_forward(self.policy, observation)
         distribution = ConcreteActionDistribution(output, observation)
         log_probability, entropy = distribution.evaluate(transition.action_index)
-        compatibility_loss = self._compatibility_loss(output, observation)
+        compatibility_loss = self._compatibility_loss(output, observation.entity_mask)
         return log_probability, entropy, output.value[0], compatibility_loss
 
     @staticmethod
@@ -202,13 +206,8 @@ class OnlinePpoTrainer:
             log_probability, entropy = distribution.evaluate(transition.action_index)
             log_probabilities.append(log_probability)
             entropies.append(entropy)
-        if output.compatibility_logits is None or output.compatibility_targets is None:
-            compatibility_loss = output.value.new_zeros(())
-        else:
-            valid = torch.cat([item.entity_mask for item in observations], dim=0).to(self.device)
-            compatibility_loss = F.binary_cross_entropy_with_logits(
-                output.compatibility_logits[valid], output.compatibility_targets[valid]
-            )
+        valid = torch.cat([item.entity_mask for item in observations], dim=0).to(self.device)
+        compatibility_loss = self._compatibility_loss(output, valid)
         return (
             torch.stack(log_probabilities),
             torch.stack(entropies),
@@ -304,7 +303,7 @@ class OnlinePpoTrainer:
                 "seed": seed,
                 "build_graph_observations": hasattr(self.policy, "forward_observation"),
             }
-            environment = OnlineMatchingSimulator(type(self.environment.config)(**simulator_values))
+            environment = type(self.environment)(type(self.environment.config)(**simulator_values), self.environment.schema)
             observation = environment.reset(seed=seed)
             generator = torch.Generator(device=self.device.type)
             generator.manual_seed(seed + 99173)

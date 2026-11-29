@@ -12,6 +12,8 @@ from unilink_matching.models import MaskedHierarchicalActorCritic
 from unilink_matching.online_model import OnlineGraphMatchingPolicy
 from unilink_matching.online_simulator import OnlineMatchingSimulator, OnlineSimulatorConfig
 from unilink_matching.online_training import OnlinePpoTrainer, OnlineTrainerConfig
+from unilink_matching.team_domain import TeamGraphMatchingPolicy, TeamSimulatorConfig
+from unilink_matching.team_simulator import TeamMatchingSimulator
 from unilink_matching.training_logging import TrainingRunLogger, unique_train_id, validate_train_id
 
 
@@ -25,7 +27,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--entropy-initial", type=float, default=0.01)
     parser.add_argument("--entropy-final", type=float, default=0.001)
-    parser.add_argument("--episode-steps", type=int, default=288)
+    parser.add_argument("--episode-steps", type=int)
+    parser.add_argument("--domain", choices=["buddy", "team"], default="buddy")
     parser.add_argument("--eval-seeds", type=int, default=4)
     parser.add_argument("--eval-seed-start", type=int, default=20300001)
     parser.add_argument("--decode-temperature", type=float, default=0.8)
@@ -64,11 +67,21 @@ def main() -> None:
         if args.train_id is not None
         else unique_train_id(args.run_root, args.seed)
     )
-    simulator_config = OnlineSimulatorConfig(seed=args.seed, episode_steps=args.episode_steps)
-    environment = OnlineMatchingSimulator(simulator_config)
-    if args.model == "graph":
+    if args.domain == "team" and args.model != "graph":
+        raise ValueError("the team domain uses the HGT graph policy")
+    config_type = TeamSimulatorConfig if args.domain == "team" else OnlineSimulatorConfig
+    simulator_config = config_type(
+        seed=args.seed,
+        episode_steps=config_type.episode_steps if args.episode_steps is None else args.episode_steps,
+    )
+    if args.domain == "team":
+        environment = TeamMatchingSimulator(simulator_config)
+        policy = TeamGraphMatchingPolicy(input_dim=simulator_config.embedding_dim)
+    elif args.model == "graph":
+        environment = OnlineMatchingSimulator(simulator_config)
         policy = OnlineGraphMatchingPolicy(input_dim=simulator_config.embedding_dim)
     else:
+        environment = OnlineMatchingSimulator(simulator_config)
         policy = MaskedHierarchicalActorCritic(
             context_dim=simulator_config.embedding_dim,
             candidate_dim=simulator_config.embedding_dim,
@@ -116,7 +129,7 @@ def main() -> None:
             "learningRate": args.learning_rate,
             "entropyInitial": args.entropy_initial,
             "entropyFinal": args.entropy_final,
-            "episodeSteps": args.episode_steps,
+            "episodeSteps": simulator_config.episode_steps,
             "evaluationSeeds": args.eval_seeds,
             "evaluationSeedStart": args.eval_seed_start,
             "decodeTemperature": args.decode_temperature,
@@ -124,6 +137,7 @@ def main() -> None:
             "device": args.device,
             "seed": args.seed,
             "model": args.model,
+            "domain": args.domain,
         }
         logger.start(run_config, checkpoint_path)
         started_at = time.perf_counter()

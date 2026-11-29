@@ -29,6 +29,8 @@ from unilink_matching.online_simulator import (
     SimAction,
     policy_forward,
 )
+from unilink_matching.team_domain import TeamGraphMatchingPolicy, TeamSimulatorConfig
+from unilink_matching.team_simulator import TeamMatchingSimulator
 
 
 SHANGHAI = timezone(timedelta(hours=8))
@@ -114,8 +116,8 @@ class RuleHeuristicPolicy:
             utility = -1.0
             if action.action_type == 0:
                 assert action.wait_duration_index is not None
-                wait_minutes = MaskedHierarchicalActorCritic.WAIT_MINUTES[action.wait_duration_index]
-                utility = 0.15 - wait_minutes / 600.0
+                wait_minutes = environment.wait_minutes[action.wait_duration_index]
+                utility = 0.15 - 0.2 * wait_minutes / environment.wait_minutes[-1]
             elif action.action_type == 1:
                 assert action.entity_id is not None
                 entity = environment.entities[action.entity_id]
@@ -165,7 +167,9 @@ class RuleHeuristicPolicy:
 def load_policy(checkpoint: dict[str, Any], device: torch.device) -> torch.nn.Module:
     simulator_config = checkpoint["simulatorConfig"]
     model_type = checkpoint.get("modelType", "legacy_masked_actor_critic")
-    if model_type == OnlineGraphMatchingPolicy.MODEL_TYPE:
+    if model_type == TeamGraphMatchingPolicy.MODEL_TYPE:
+        policy = TeamGraphMatchingPolicy(input_dim=simulator_config["embedding_dim"])
+    elif model_type == OnlineGraphMatchingPolicy.MODEL_TYPE:
         policy: torch.nn.Module = OnlineGraphMatchingPolicy(
             input_dim=simulator_config["embedding_dim"]
         )
@@ -191,14 +195,16 @@ def run_episode(
     decode_top_k: int,
 ) -> dict[str, Any]:
     needs_graph = policy_name == "trained" and isinstance(trained_policy, OnlineGraphMatchingPolicy)
-    config = OnlineSimulatorConfig(
+    team = isinstance(trained_policy, TeamGraphMatchingPolicy)
+    config_type = TeamSimulatorConfig if team else OnlineSimulatorConfig
+    config = config_type(
         **{
             **simulator_config,
             "seed": seed,
             "build_graph_observations": needs_graph,
         }
     )
-    environment = OnlineMatchingSimulator(config)
+    environment = TeamMatchingSimulator(config) if team else OnlineMatchingSimulator(config)
     observation = environment.reset(seed=seed)
     heuristic = RuleHeuristicPolicy()
     action_rng = random.Random(seed + 880301)
@@ -277,6 +283,16 @@ def run_episode(
         "formalSelections": selections,
         "formalGroups": int(metrics.get("formalGroups", 0)),
         "postMerges": int(metrics.get("postMerges", 0)),
+        **({
+            "applications": int(metrics.get("applications", 0)),
+            "invitations": int(metrics.get("invitations", 0)),
+            "acceptedInvitations": int(metrics.get("acceptedInvitations", 0)),
+            "expiredInvitations": int(metrics.get("expiredInvitations", 0)),
+            "filledPositions": int(metrics.get("filledPositions", 0)),
+            "duplicateExposures": int(metrics.get("duplicateExposures", 0)),
+            "invitationAcceptanceRate": int(metrics.get("acceptedInvitations", 0)) /
+                max(1, int(metrics.get("invitations", 0))),
+        } if team else {}),
         "selectionRate": selections / max(1, arrivals),
         "showAcceptanceRate": selections / max(1, shows),
         "groupRate": int(metrics.get("formalGroups", 0)) / max(1, arrivals),
@@ -357,11 +373,15 @@ SCALAR_FIELDS = (
 
 
 def aggregate(records: list[dict[str, Any]]) -> dict[str, Any]:
+    team_fields = (
+        "applications", "invitations", "acceptedInvitations", "expiredInvitations", "filledPositions",
+        "duplicateExposures", "invitationAcceptanceRate",
+    ) if "applications" in records[0] else ()
     return {
         "episodes": len(records),
         "metrics": {
             field: summarize([float(record[field]) for record in records])
-            for field in SCALAR_FIELDS
+            for field in (*SCALAR_FIELDS, *team_fields)
         },
         "actionTotals": {
             name: sum(int(record[f"actions.{name}"]) for record in records)
@@ -446,6 +466,9 @@ def main() -> None:
     output_dir = args.output_root / eval_id
     output_dir.mkdir(parents=True, exist_ok=False)
     all_records = [record for name in policy_names for record in records_by_policy[name]]
+    comparison_fields = ("reward", "selectionRate", "formalGroups", "unmatchedDepartureRate")
+    if isinstance(trained_policy, TeamGraphMatchingPolicy):
+        comparison_fields += ("filledPositions", "invitationAcceptanceRate")
     report = {
         "evaluationId": eval_id,
         "generatedAt": datetime.now(SHANGHAI).isoformat(),
@@ -465,7 +488,7 @@ def main() -> None:
         "policies": {name: aggregate(records_by_policy[name]) for name in policy_names},
         "trainedMinusHeuristic": {
             field: paired_delta(records_by_policy["trained"], records_by_policy["heuristic"], field)
-            for field in ("reward", "selectionRate", "formalGroups", "unmatchedDepartureRate")
+            for field in comparison_fields
         },
         "elapsedSeconds": time.perf_counter() - started,
     }

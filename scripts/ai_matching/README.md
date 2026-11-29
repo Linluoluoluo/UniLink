@@ -131,6 +131,22 @@ python evaluate_online.py --checkpoint training_runs/graph-001/best-checkpoint.p
 
 环境不会预先保存固定轨迹。PPO 每次执行一个动作后，环境推进时间、产生新用户、处理延迟响应、模拟退出和清理失效实体，再返回下一状态和奖励。检查点和日志默认保存在对应的 `training_runs/<train-id>/` 目录，该目录不会提交到 Git。
 
+### 科研竞赛组队
+
+在本目录用同一套训练、评估和压测入口启动科研竞赛域：
+
+```powershell
+python train_online.py --domain team --train-id team-001 --device cuda
+python evaluate_online.py --checkpoint training_runs/team-001/best-checkpoint.pt --seeds 100 --eval-id team-001
+python benchmark_action_distribution.py --domain team --tiers 32,64,128
+```
+
+- `data/team_label_schema.json` 保存最终输入决议、82 项竞赛和 46 个科研方向。三个待定项暂缓，竞赛等级仅作为目录属性。短关键词、具体空闲时段、个人匹配截止、导师或学院加权等已舍弃字段不进入此域模型。
+- 复用 HGT、Set Transformer、分层 PPO、熵退火、留出评估、最佳检查点和温度／top-k 解码。新增岗位、技能、赛道节点和带 `gapId` 的意向—岗位辅助头。岗位对的兼容度标签是仿真评分，正式匹配效果以留出场景和后续真实反馈验证。
+- 默认每轮仿真覆盖 7 天，以 30 分钟为基础时间步。三档等待为 30 分钟、12 小时和 24 小时，均可采样。需求充足时的长等待成本通过奖励处理。续训需保留 `--domain team`。
+- 候选组可比较多个招募去向，每个去向独立计算岗位覆盖，同一个人至多占一个席位。模拟器按申请、邀请预留、确认、拒绝或到期推进，培养策略关注真实入队和岗位填补。意向组可展示，正式新建队伍暂未接入。日志的 `events(A/I/J)` 分别表示申请、邀请和接受。
+- 压测分别报告已构图时的模型决策延迟和包含观察构建的总延迟。科研竞赛检查点由评估脚本自动识别。现有搭子 ONNX 导出与 Java 接口继续使用搭子专用张量协议。
+
 ### 多候选组奖励
 
 候选组塑形奖励使用动作前后的状态势能差，不会因为候选组单纯存活或反复等待而持续加分。势能由三部分组成：
