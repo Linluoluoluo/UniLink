@@ -15,6 +15,16 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  # JavaMail 默认不设超时，SMTP 卡住会让发验证码的请求无限挂起；超时后按发送失败处理。
+  # 同时覆盖 smtp 与 smtps（465 端口直连 SSL）两种协议。
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+      "[mail.smtps.connectiontimeout]": 10000
+      "[mail.smtps.timeout]": 10000
+      "[mail.smtps.writetimeout]": 10000
 
 mybatis-plus:
   configuration:

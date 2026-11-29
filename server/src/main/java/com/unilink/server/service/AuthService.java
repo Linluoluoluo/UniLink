@@ -28,6 +28,8 @@ import com.unilink.server.mapper.VerificationRecordMapper;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserMapper userMapper;
@@ -149,6 +152,7 @@ public class AuthService {
             mailSender.send(message);
         }
         } catch (org.springframework.mail.MailException exception) {
+            log.warn("Verification code mail failed for scene={}", scene, exception);
             throw new BizException(ErrorCode.BAD_REQUEST,"验证码邮件发送失败，请稍后重试或使用学生证认证");
         }
         return null;
