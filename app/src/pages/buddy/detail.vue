@@ -3,16 +3,18 @@
     <view v-if="post" class="detail-grid">
       <view class="ul-panel event-panel">
         <view class="ul-row"><view class="event-category"><text class="event-icon">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}搭子</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.status === 'full' ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'full' ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text v-if="post.activityProject" class="ul-tag">{{ post.activityProject }}</text><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-for="keyword in post.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text><text v-if="post.smartRecruitment" class="ul-tag ul-tag--green">智能招募</text><text v-if="post.pinned" class="ul-tag">✦ 靠谱置顶</text></view>
-        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }} 至 {{ beijingTime(post.endTime) }}</text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点（仅供成员核对，不进入智能匹配）</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
-        <view class="description-block"><text class="ul-section-title">关于这次小计划</text><text class="content">{{ post.content || '发起人还没有补充说明，按约定的时间和地点集合吧。' }}</text></view>
+        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }} 至 {{ beijingTime(post.endTime) }}</text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
       </view>
       <view class="ul-panel join-panel">
-        <text class="ul-eyebrow">YOUR NEXT LITTLE PLAN</text><view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><text class="ul-help">人数包含发起人</text><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
+        <view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
         <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
         <button v-else-if="!post.organizer" class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '当前不可加入' : '退出搭子局' }}</button><view v-else class="organizer-note">✓ 你是本局发起人</view>
-        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 鸽过 {{ post.authorNoShowCount }} 次</text></view></view><button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">先咨询</button><button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroupName">{{ groupBusy ? '正在建群…' : '一键建群' }}</button><text v-if="post.pinned" class="ul-help">发起人靠谱值达到 10，帖子优先展示</text>
+        <view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">赴约 {{ post.authorSuccessCount }} 次 · 缺席 {{ post.authorNoShowCount }} 次</text></view></view>
+        <button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">咨询发起人</button>
+        <button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroup">{{ groupBusy ? '正在打开…' : '活动群聊' }}</button>
       </view>
+      <view v-if="post.content" class="ul-panel description-block"><text class="ul-section-title">活动说明</text><text class="content">{{ post.content }}</text></view>
       <view class="ul-panel members-panel">
         <view class="ul-row"><view><text class="ul-section-title">一起出发的伙伴 <text class="member-count">{{ post.members.length }}</text></text><text class="ul-subtitle">{{ ended ? '这次相遇，谁如约而至？' : '活动结束后，可以在这里确认彼此赴约。' }}</text></view><button class="ul-secondary refresh-state" :disabled="loading" @click="load">↻ 刷新状态</button></view>
         <view class="confirmation-rule"><text>确认截止：{{ beijingTime(post.confirmDeadline) }}（北京时间）</text><text>情况报告经核实后确认；有异议可提交申诉。</text></view>
@@ -21,12 +23,11 @@
     </view>
     <view v-if="naming && post" class="name-mask">
       <view class="ul-panel name-card">
-        <text class="ul-section-title">给这个群起个名字</text>
-        <text class="ul-help">不填就用搭子局名称「{{ post.title }}」</text>
-        <input v-model="groupName" class="ul-input" maxlength="40" :placeholder="post.title">
+        <text class="ul-section-title">活动群聊</text>
+        <input v-model="groupName" class="ul-input" maxlength="40" aria-label="建群时使用的群名" :placeholder="post.title">
         <view class="name-actions">
           <button class="ul-secondary" @click="naming = false">取消</button>
-          <button class="ul-primary" :disabled="groupBusy" @click="createGroup">{{ groupBusy ? '正在建群…' : '创建' }}</button>
+          <button class="ul-primary" :disabled="groupBusy" @click="createGroup">{{ groupBusy ? '正在打开…' : '进入群聊' }}</button>
         </view>
       </view>
     </view>
@@ -100,7 +101,11 @@ async function leave() {
   finally { busy.value = false }
 }
 function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}${peerId === organizerId.value ? `&activityId=${id}` : ''}` }) }
-function openGroupName() { groupName.value = ''; naming.value = true }
+function openGroup() {
+  groupName.value = ''
+  if (post.value?.organizer) naming.value = true
+  else void createGroup()
+}
 async function createGroup() {
   if (!id || groupBusy.value) return
   groupBusy.value = true
@@ -132,6 +137,8 @@ async function mark(targetId: string, result: 'attended' | 'absent') {
 .event-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 29px; padding: 23px 0; border-top: 1px solid #edf0f6; border-bottom: 1px solid #edf0f6; }.event-facts > view { display: flex; gap: 13px; align-items: flex-start; }.fact-icon { color: #91a0c8; font-size: 23px; width: 25px; line-height: 1.5; flex-shrink: 0; }.fact-label { display: block; color: #7b899f; font-size: 10px; }.fact-value { display: block; margin-top: 6px; color: #66738e; font-size: 14px; overflow-wrap: anywhere; }.description-block { margin-top: 25px; }.description-block .ul-section-title { font-size: 15px; }.content { display: block; margin-top: 14px; color: #6c7b93; font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .join-panel { padding: 26px; }.join-panel .ul-eyebrow { font-size: 9px; letter-spacing: 1px; }.join-count { margin-top: 16px; color: #a6aec0; font-size: 14px; }.joined-number { color: #5a6fe0; font-size: 38px; font-weight: 700; line-height: 1.4; }.join-panel .ul-progress { margin-top: 18px; }.join-tip { display: block; margin: 12px 0 23px; color: #708099; font-size: 11px; }.organizer-note { padding: 12px; background: #eef7f3; border-radius: 11px; color: #66a188; font-size: 12px; text-align: center; }.organizer-profile { display: flex; align-items: center; gap: 10px; padding-top: 22px; margin-top: 24px; border-top: 1px solid #edf0f6; }.organizer-name { display: block; color: #76829b; font-size: 12px; font-weight: 600; }.organizer-profile .ul-muted { display: block; margin-top: 4px; font-size: 9px; }.organizer-chat, .member-chat { margin-top: 14px; min-height: 36px; font-size: 12px; }
 .members-panel { grid-column: 1 / -1; padding: 28px 30px; }.members-panel .ul-subtitle { font-size: 12px; }.member-count { margin-left: 5px; color: #a1acce; font-size: 13px; }.refresh-state { min-height: 35px; padding: 0 13px; font-size: 11px; flex-shrink: 0; }.confirmation-rule { display: flex; flex-direction: column; gap: 5px; padding: 14px 17px; margin-top: 20px; background: #f7f9fd; border-radius: 11px; color: #77879f; font-size: 11px; }.member-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 23px; }.member { padding: 18px; border: 1px solid #ecf0f6; border-radius: 14px; }.member-profile { display: flex; align-items: center; gap: 10px; min-width: 0; }.member-name { display: block; color: #66738c; font-size: 13px; overflow-wrap: anywhere; }.member-profile .ul-muted { display: block; margin-top: 3px; font-size: 10px; }.member .ul-row { gap: 8px; }.member .ul-tag { flex-shrink: 0; font-size: 10px; }.my-mark { display: block; margin-top: 14px; color: #97a2b8; font-size: 10px; }.member-actions { display: flex; gap: 10px; margin-top: 17px; }.member-actions button { flex: 1; padding: 0 6px; min-height: 36px; font-size: 11px; }.attended-action { background: #f0f8f5; color: #669d86; border-color: #dceee5; }
+.description-block { grid-column: 1 / -1; margin-top: 0; }
+.join-panel .ul-primary:not([disabled]) { background: #b84061; }
 @media (max-width: 780px) { .detail-grid { grid-template-columns: minmax(0, 1fr); }.members-panel { grid-column: auto; }.join-panel { display: flex; flex-direction: column; }.organizer-profile { margin-top: 20px; }.member-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .event-panel { padding: 24px; }.event-title { font-size: 23px; }.members-panel { padding: 22px; }.members-panel > .ul-row { flex-wrap: wrap; }.member { padding: 15px; } }
 .name-mask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(32, 43, 69, .35); }
