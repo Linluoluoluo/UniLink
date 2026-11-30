@@ -34,10 +34,12 @@
 Get-Content server/scripts/seed-buddy-demo.sql | mysql -uroot -p --default-character-set=utf8mb4 unilink_leo
 Get-Content server/scripts/seed-campus-demo.sql | mysql -uroot -p --default-character-set=utf8mb4 unilink_leo
 Get-Content server/scripts/seed-team-demo.sql | mysql -uroot -p --default-character-set=utf8mb4 unilink_leo
+Get-Content server/scripts/seed-matching-demo.sql | mysql -uroot -p --default-character-set=utf8mb4 unilink_leo
 ```
 
 - `seed-campus-demo.sql`：树洞帖子与匿名回复串（洞主 / 同学A / 同学B），重跑会清掉彩排时留下的回复。
 - `seed-team-demo.sql`：4 支竞赛队 + 4 支科研队（导师科研课题 / 实验室项目 / 学术论文合作 / 创新创业训练各一支）；林夏、陈屿、周宁的技能卡；林夏当队长的「校园活动推荐算法」带两条待审岗位申请。重跑会把彩排时的审批、邀请、待办全部恢复。
+- `seed-matching-demo.sql`：智能成局用的活跃匹配意向（期末复习 4 人、食堂约饭 3 人、跑步 2 人、桌游 2 人，时间段互相重叠）。重跑会删掉林夏彩排时发布的意向和相关候选组，现场可以重新发布。
 
 ### 1.3 开录前 5 分钟再执行一次
 
@@ -68,7 +70,23 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 
 - 左侧浏览器窗口固定登录林夏，右侧无痕窗口登录对方账号（陈屿 / 周宁，切换账号的过程剪掉），管理后台单独一个窗口。两部「手机」并排出现在画面里，互动最直观。
 - 录屏可用 Win11 截图工具的录制功能；剪辑、加章节卡可用剪映或 Clipchamp。等待加载的片段剪掉。
-- 彩排后要正式录之前，按 1.2（组队、树洞）和 1.3 重跑脚本恢复初始状态。
+- 彩排后要正式录之前，按 1.2（组队、树洞、智能成局）和 1.3 重跑脚本恢复初始状态。
+
+### 1.6 用手机 APK 录（可选，USB 连本机后端）
+
+仓库根目录的 `UniLink.apk` 连的是远程服务器 `https://unilink.rimeportalva.com/api`，上面没有这些演示数据。要在手机上录，需要装一个连本机后端的包，并通过 USB 端口转发访问电脑：
+
+```powershell
+cd app
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:8081/api'; npm run build:h5; Remove-Item Env:VITE_API_BASE_URL
+npm run build:apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8081 tcp:8081
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist/android/UniLink.apk
+```
+
+- 手机打开 USB 调试，用数据线连电脑；本机后端（8081）必须在运行。
+- 拔掉数据线或重启手机后，要重新执行一次 `adb reverse`。
+- 这个包只能在连着这台电脑时使用；交给老师或同学安装的包，仍然用连远程服务器的版本。
 
 ## 2. 开场（讲稿，约 40 秒）
 
@@ -98,7 +116,7 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 4. 陈屿：打开羽毛球局 → 按钮变为「申请退出」→ 填写理由提交。
 5. 林夏：顶部横幅 + 「消息」红点 → 私聊里看到陈屿的理由 → 「我的安排 → 待处理」出现退局确认 → 详情页「同意退出」→ 成员数减少。
 6. 点成员头像弹出名片（院系年级、技能标签）。
-7. 「智能成局」页签发布意向 → 出现候选组（约 10 秒）。
+7. 「智能成局」页签 →「发布意向」：学习自习 · 期末复习 · 明天 19:00–22:00 · 2–5 人 · 关键词「安静复习」「互相答疑」→ 候选组里出现「期末复习 · 叶青 + 林夏 · 匹配约 92%」，下面还有模型推荐的羽毛球组（约 15 秒）。
 
 **讲稿**
 
@@ -108,7 +126,7 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 >
 > 先看两小时以上：周宁退出明天的自习，直接成功，名额立刻释放。再看两小时以内：这场羽毛球 90 分钟后开始，陈屿只能「申请退出」并填写理由。提交后，系统自动把理由私聊发给发起人，并生成一条待办。林夏同意后，陈屿才真正退出；如果她拒绝，或者到开场还没处理，陈屿保持成员身份。
 >
-> 点成员头像可以看名片。另外还有智能成局：发布意向后，系统用模型推荐候选组，模型不可用时自动降级为规则推荐。
+> 点成员头像可以看名片。另外还有智能成局：用户只要说清想做什么、什么时间、几个人，系统就把时间重叠、兴趣相近的同学推荐成候选组。推荐由我们训练的匹配模型完成；模型某一轮没覆盖到的活动，再用规则策略补位，保证互相匹配的意向都能收到推荐；模型不可用时整体降级为规则推荐。
 
 ### ③ 竞赛与科研组队（功能 4，约 1 分半）
 
@@ -164,17 +182,18 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 
 ## 4. 收尾（讲稿，约 1 分钟）
 
-> 技术上，手机端用 uni-app，一套代码可以出安卓、iOS 和鸿蒙，安卓安装包已经打出来了；服务端是 Spring Boot 加 MySQL，消息用 WebSocket 实时推送；后台用 Vue 3。质量方面，服务端 259 项自动化测试全部通过；另外在真实 MySQL 上跑了集成测试，覆盖两人并发抢名额、事务和消息去重。还没完成的是 iOS、鸿蒙的实机测试和真实用户的易用性测试，这是下一步工作。谢谢老师。
+> 技术上，手机端用 uni-app，一套代码可以出安卓、iOS 和鸿蒙，安卓安装包已经打出来了；服务端是 Spring Boot 加 MySQL，消息用 WebSocket 实时推送；后台用 Vue 3。质量方面，服务端 261 项自动化测试全部通过；另外在真实 MySQL 上跑了集成测试，覆盖两人并发抢名额、事务和消息去重。还没完成的是 iOS、鸿蒙的实机测试和真实用户的易用性测试，这是下一步工作。谢谢老师。
 
 测试数字依据（2026-11-30 本机实测）：
 
-- `mvn test`：259 项，0 失败、0 错误，37 项真实 MySQL 用例默认跳过。
+- `mvn test`：261 项，0 失败、0 错误，37 项真实 MySQL 用例默认跳过（含本次新增的两项智能成局测试）。
 - 打开开关后的真实 MySQL 用例：`BuddyMysqlTest` 12/12 通过；`WorkflowMysqlTest` 11/12 通过（含 `concurrentInvitationsCannotOverReserve` 两人并发抢最后名额），未通过的 `backupCanRestoreAndValidateRelations` 是 Java 进程调用 `python` 时命中 Windows 应用商店占位程序；`TeamMysqlTest` 是旧版用例，仍按「申请不选岗位」的老流程编写，7/13 报「请选择本队具体岗位」，未随岗位邀请流程更新。
 
 ## 5. 现场可能被问到
 
 - **「匹配 2 岗」怎么算的？** 统计的是直接会的技能加相近技能对应的空缺岗位，例如会后端开发也算部分匹配前端开发。
 - **为什么砍掉地图、好友这些功能？** 入口多而浅、使用频率低，集中做找搭子、组队和私聊三条主线，底栏从多个入口收敛为五个。
+- **智能成局怎么推荐的？** 意向和开启智能招募的搭子局一起交给匹配模型（图神经网络 + 强化学习策略，导出为 ONNX 在服务端运行），同一候选组只收同一活动、同一人只占一个位置；模型本轮没覆盖的活动由规则策略按时间重叠和关键词相似度补位，后台「候选组策略审计」能看到每组来自哪种策略。
 - **退局申请没人处理怎么办？** 到开场时仍未同意就保持原成员身份，由统一的定时扫描关闭过期待办。
 - **树洞真的查不到身份吗？** 前台接口与 VO 不含真实身份字段，有反射单元测试兜底；只有管理后台在处理举报时能溯源。
 
