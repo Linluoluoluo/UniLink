@@ -16,6 +16,11 @@ public class TeamAdminController {
         this.service = service;
     }
 
+    @GetMapping("/team/matching/status")
+    public R<MatchingStatusVO> matchingStatus() {
+        return R.ok(service.matchingStatus());
+    }
+
     @GetMapping("/team/teams")
     public R<PageVO<TeamVO>> teams(@RequestParam Long schoolId,
             @RequestParam(required = false) Long competitionId,

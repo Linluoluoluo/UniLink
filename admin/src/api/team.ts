@@ -8,6 +8,13 @@ export interface AdminTeam {
   status: string; hidden: boolean; moderationReason: string | null; memberCount: number
   openSlots: number; gaps: AdminTeamGap[]; members: AdminTeamMember[]
 }
+export interface TeamMatchingStatus {
+  enabled: boolean; available: boolean; policyName: string | null; error: string | null
+}
+
+export function getTeamMatchingStatus() {
+  return request<TeamMatchingStatus>({ url: '/admin/team/matching/status' })
+}
 
 export function listAdminTeams(schoolId: number, page: number, competitionId: string) {
   const query = competitionId ? `&competitionId=${competitionId}` : ''

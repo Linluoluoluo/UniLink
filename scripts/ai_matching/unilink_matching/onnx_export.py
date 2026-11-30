@@ -73,18 +73,28 @@ class OnnxOnlinePolicy(nn.Module):
     def __init__(self, policy: OnlineGraphMatchingPolicy) -> None:
         super().__init__()
         self.policy = policy.eval()
+        self.node_types = policy.node_types
+        self.relations = policy.relations
+        self.input_names = (
+            *(f"node_{node_type}" for node_type in self.node_types),
+            *(f"edge_{relation_key(relation)}" for relation in self.relations),
+            *STATE_INPUT_NAMES,
+        )
+
+    def position_pairs(self, values: dict[str, Tensor]):
+        return None
 
     def forward(self, *values: Tensor) -> tuple[Tensor, ...]:
-        if len(values) != len(INPUT_NAMES):
-            raise ValueError(f"expected {len(INPUT_NAMES)} ONNX inputs, received {len(values)}")
-        by_name = dict(zip(INPUT_NAMES, values))
+        if len(values) != len(self.input_names):
+            raise ValueError(f"expected {len(self.input_names)} ONNX inputs, received {len(values)}")
+        by_name = dict(zip(self.input_names, values))
         graph = HeterogeneousGraph(
             node_features={
-                node_type: by_name[f"node_{node_type}"] for node_type in ONLINE_NODE_TYPES
+                node_type: by_name[f"node_{node_type}"] for node_type in self.node_types
             },
             edge_index={
                 relation: by_name[f"edge_{relation_key(relation)}"]
-                for relation in ONLINE_RELATIONS
+                for relation in self.relations
             },
         )
         pair_features = by_name["pair_features"]
@@ -102,6 +112,7 @@ class OnnxOnlinePolicy(nn.Module):
             pair_features=pair_features,
             pair_targets=torch.zeros_like(pair_features[..., 0]),
             policy_scalar_features=by_name["policy_scalar_features"],
+            position_pairs=self.position_pairs(by_name),
         )
         output = self.policy._forward_batched(
             graph_input,
@@ -119,7 +130,7 @@ class OnnxOnlinePolicy(nn.Module):
             or output.compatibility_logits is None
         ):
             raise ValueError("online graph policy must expose conditional action logits")
-        return (
+        outputs = (
             output.action_type_logits,
             output.wait_duration_logits,
             output.operation_logits,
@@ -132,9 +143,10 @@ class OnnxOnlinePolicy(nn.Module):
             output.show_user_logits,
             output.compatibility_logits,
         )
+        return outputs if output.position_logits is None else (*outputs, output.position_logits)
 
 
-def example_inputs() -> tuple[Tensor, ...]:
+def example_inputs(entities=MAXIMUM_ENTITIES, users=MAXIMUM_USERS) -> tuple[Tensor, ...]:
     nodes = tuple(
         torch.zeros(MAXIMUM_NODES[node_type], EMBEDDING_DIM, dtype=torch.float32)
         for node_type in ONLINE_NODE_TYPES
@@ -143,9 +155,9 @@ def example_inputs() -> tuple[Tensor, ...]:
         torch.zeros(2, MAXIMUM_RELATION_EDGES[relation], dtype=torch.long)
         for relation in ONLINE_RELATIONS
     )
-    candidate_entity_types = torch.full((1, MAXIMUM_ENTITIES), -1, dtype=torch.long)
-    candidate_entity_indices = torch.zeros(1, MAXIMUM_ENTITIES, dtype=torch.long)
-    candidate_user_indices = torch.zeros(1, MAXIMUM_USERS, dtype=torch.long)
+    candidate_entity_types = torch.full((1, entities), -1, dtype=torch.long)
+    candidate_entity_indices = torch.zeros(1, entities, dtype=torch.long)
+    candidate_user_indices = torch.zeros(1, users, dtype=torch.long)
     focus_entity_type = torch.full((1,), -1, dtype=torch.long)
     focus_entity_index = torch.zeros(1, dtype=torch.long)
     group_entity_types = torch.full(
@@ -154,14 +166,14 @@ def example_inputs() -> tuple[Tensor, ...]:
     group_entity_indices = torch.zeros_like(group_entity_types)
     group_entity_padding = torch.ones_like(group_entity_types, dtype=torch.bool)
     group_scalar_features = torch.zeros(1, MAXIMUM_GROUPS, 8, dtype=torch.float32)
-    pair_features = torch.zeros(1, MAXIMUM_ENTITIES, 6, dtype=torch.float32)
+    pair_features = torch.zeros(1, entities, 6, dtype=torch.float32)
     policy_scalar_features = torch.zeros(1, 24, dtype=torch.float32)
     action_mask = torch.tensor([[True, False, False, False]], dtype=torch.bool)
     wait_mask = torch.ones(1, 3, dtype=torch.bool)
     operation_mask = torch.ones(1, 2, dtype=torch.bool)
     group_mask = torch.zeros(1, MAXIMUM_GROUPS, dtype=torch.bool)
-    entity_mask = torch.zeros(1, MAXIMUM_ENTITIES, dtype=torch.bool)
-    user_mask = torch.zeros(1, MAXIMUM_USERS, dtype=torch.bool)
+    entity_mask = torch.zeros(1, entities, dtype=torch.bool)
+    user_mask = torch.zeros(1, users, dtype=torch.bool)
     group_mask[0, 0] = True
     entity_mask[0, 0] = True
     user_mask[0, 0] = True
