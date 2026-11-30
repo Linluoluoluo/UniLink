@@ -211,7 +211,7 @@ class TeamMysqlTest {
         as(302);
         service.saveProfile(new SaveProfileReq(List.of("数学建模","Python"),12,"数学建模竞赛"));
 
-        List<MatchingVO> matches=service.matching();
+        List<MatchingVO> matches=service.matching(null);
 
         assertEquals(1,matches.size());
         assertEquals(team.id(),matches.get(0).teamId());
@@ -220,7 +220,25 @@ class TeamMysqlTest {
 
         as(303);
         service.saveProfile(new SaveProfileReq(List.of("演讲答辩"),8,"挑战杯"));
-        assertTrue(service.matching().isEmpty());
+        assertTrue(service.matching(null).isEmpty());
+    }
+
+    @Test void researchTeamsAreFilteredByCategoryAndMatchedWithTargetFirst() {
+        TeamVO math=createTeam(2);
+        as(301);
+        TeamVO research=service.create(new CreateTeamReq("课题攻关组","",competitionId("导师科研课题"),
+                List.of(new GapReq(tagId("数学建模"),1,"模型推导"))));
+        assertEquals("research",research.category());
+        assertEquals("competition",math.category());
+        assertEquals(1,service.list("recruiting",null,"research",1,20).total());
+        assertEquals(1,service.list("recruiting",null,"competition",1,20).total());
+
+        as(302);
+        service.saveProfile(new SaveProfileReq(List.of("数学建模"),10,"导师科研课题"));
+        List<MatchingVO> all=service.matching(null);
+        assertEquals(2,all.size());
+        assertEquals(research.id(),all.get(0).teamId());
+        assertEquals(List.of(research.id()),service.matching("research").stream().map(MatchingVO::teamId).toList());
     }
 
     @Test void listIsFilteredByCompetitionAndSkipsClosedAndModeratedTeams() {
@@ -229,18 +247,18 @@ class TeamMysqlTest {
         TeamVO challenge=service.create(new CreateTeamReq("挑战杯队","",competitionId("挑战杯"),
                 List.of(new GapReq(tagId("算法竞赛"),2,"主力"))));
 
-        assertEquals(2,service.list("recruiting",null,1,20).total());
-        assertEquals(1,service.list("recruiting",Long.valueOf(challenge.competitionId()),1,20).total());
-        assertEquals(math.id(),service.list("recruiting",competitionId("数学建模竞赛"),1,20).items().get(0).id());
+        assertEquals(2,service.list("recruiting",null,null,1,20).total());
+        assertEquals(1,service.list("recruiting",Long.valueOf(challenge.competitionId()),null,1,20).total());
+        assertEquals(math.id(),service.list("recruiting",competitionId("数学建模竞赛"),null,1,20).items().get(0).id());
 
         apply(math.id(),302,"数学建模");
         decide(math.id(),302,"accept");
-        assertEquals(1,service.list("recruiting",null,1,20).total());
+        assertEquals(1,service.list("recruiting",null,null,1,20).total());
 
         UserContext.set(100L,null,"admin","approved");
         service.moderate(Long.valueOf(challenge.id()),new ModerateReq(1L,true,"测试下架"));
         as(301);
-        assertEquals(0,service.list("recruiting",null,1,20).total());
+        assertEquals(0,service.list("recruiting",null,null,1,20).total());
     }
 
     @Test void crossSchoolAndAlumniActionsAreRejected() {
@@ -295,7 +313,7 @@ class TeamMysqlTest {
         assertThrows(BizException.class,() -> service.moderate(Long.valueOf(team.id()),new ModerateReq(2L,true,"越校下架")));
         service.moderate(Long.valueOf(team.id()),new ModerateReq(1L,true,"测试下架"));
         as(302);
-        assertEquals(0,service.list("recruiting",null,1,20).total());
+        assertEquals(0,service.list("recruiting",null,null,1,20).total());
         assertEquals(31007,assertThrows(BizException.class,() -> service.detail(Long.valueOf(team.id()))).getCode());
         assertEquals(403,http.exchange("/admin/team/teams?schoolId=1",HttpMethod.GET,new HttpEntity<>(headers(302)),String.class).getStatusCode().value());
         UserContext.set(100L,null,"admin","approved");

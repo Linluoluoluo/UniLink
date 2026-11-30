@@ -4,7 +4,7 @@
     page-title="发起组队"
     action="发布队伍"
     :headline="name.trim() || '招募队友'"
-    :kind="selectedCompetitionName || '科研竞赛'"
+    :kind="selectedCompetitionName || categoryLabel"
     mark="🧩"
     :steps="steps"
     fallback="/pages/team/list"
@@ -12,14 +12,20 @@
     :busy="saving"
     @publish="submit"
   >
-    <PublishSection title="赛事与队伍" icon="◇" tone="activity" :summary="name.trim() || '待填队伍名称'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
+    <PublishSection title="类型与队伍" icon="◇" tone="activity" :summary="name.trim() || '待填队伍名称'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
       <view class="pub-field">
-        <text>赛事</text>
+        <text>组队类型</text>
         <view class="pub-options">
-          <button v-for="competition in competitions" :key="competition.id" class="pub-choice" :aria-pressed="competitionId === competition.id" @click="competitionId = competition.id">{{ competition.name }}</button>
+          <button v-for="item in teamCategories" :key="item.value" class="pub-choice" :aria-pressed="category === item.value" @click="chooseCategory(item.value)">{{ item.label }}</button>
+        </view>
+      </view>
+      <view class="pub-field">
+        <text>{{ category === 'research' ? '科研方向' : '赛事' }}</text>
+        <view class="pub-options">
+          <button v-for="competition in categoryCompetitions" :key="competition.id" class="pub-choice" :aria-pressed="competitionId === competition.id" @click="competitionId = competition.id">{{ competition.name }}</button>
         </view>
         <view class="pub-inline">
-          <input v-model="newCompetition" class="pub-control" maxlength="40" aria-label="自定义赛事" placeholder="自定义赛事">
+          <input v-model="newCompetition" class="pub-control" maxlength="40" :aria-label="category === 'research' ? '自定义科研方向' : '自定义赛事'" :placeholder="category === 'research' ? '自定义科研方向，如：导师课题名' : '自定义赛事'">
           <button class="pub-action" :disabled="creatingComp || !newCompetition.trim()" @click="addCompetition">新建</button>
         </view>
       </view>
@@ -47,7 +53,7 @@
       <view class="pub-summary">
         <view class="pub-summary-head"><text class="pub-summary-title">招募摘要</text><text class="pub-audience">本校同学可见</text></view>
         <view class="pub-summary-grid">
-          <view class="pub-summary-detail"><text class="pub-muted">赛事</text><text class="pub-summary-value">{{ selectedCompetitionName || '待选择' }}</text></view>
+          <view class="pub-summary-detail"><text class="pub-muted">{{ categoryLabel }}</text><text class="pub-summary-value">{{ selectedCompetitionName || '待选择' }}</text></view>
           <view class="pub-summary-detail"><text class="pub-muted">招募名额</text><text class="pub-summary-value">{{ totalGapCount }} 人</text></view>
         </view>
       </view>
@@ -61,14 +67,15 @@ import PublishSection from '@/components/PublishSection.vue'
 import PublishStepper from '@/components/PublishStepper.vue'
 import TeamExpectations from '@/components/TeamExpectations.vue'
 import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
-import { createCompetition, createTeam, listCompetitions, listSkillTags, type Competition, type SkillTag } from '@/api/team'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { createCompetition, createTeam, listCompetitions, listSkillTags, teamCategories, type Competition, type SkillTag, type TeamCategory } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
 interface GapDraft { skillTagId: string; tagName: string; count: number; note: string }
 
 const competitions = ref<Competition[]>([])
 const tags = ref<SkillTag[]>([])
+const category = ref<TeamCategory>('competition')
 const competitionId = ref('')
 const newCompetition = ref('')
 const name = ref('')
@@ -82,11 +89,18 @@ const allowed = ref(false)
 
 const tagNames = computed(() => tags.value.map(tag => tag.name))
 const selectedCompetitionName = computed(() => competitions.value.find(c => c.id === competitionId.value)?.name ?? '')
+const categoryCompetitions = computed(() => competitions.value.filter(c => (c.category || 'competition') === category.value))
+const categoryLabel = computed(() => category.value === 'research' ? '科研项目' : '竞赛')
 const totalGapCount = computed(() => gaps.value.reduce((sum, gap) => sum + gap.count, 0))
 const allGapsComplete = computed(() => gaps.value.every(gap => gap.skillTagId))
 
 const steps = computed(() => [Boolean(competitionId.value && name.value.trim()), allGapsComplete.value, true])
 function toggleStep(step: number) { activeStep.value = activeStep.value === step ? -1 : step }
+function chooseCategory(value: TeamCategory) {
+  if (category.value === value) return
+  category.value = value
+  competitionId.value = ''
+}
 
 function gapTagIndex(gap: GapDraft) { return Math.max(tags.value.findIndex(tag => tag.id === gap.skillTagId), 0) }
 function chooseGapTag(e: { detail: { value: number }; currentTarget: { dataset: { index: string } } }) {
@@ -104,17 +118,17 @@ async function addCompetition() {
   if (!text || creatingComp.value) return
   creatingComp.value = true
   try {
-    const created = await createCompetition(text)
+    const created = await createCompetition(text, category.value)
     competitions.value = [...competitions.value, created]
     competitionId.value = created.id
     newCompetition.value = ''
-    uni.showToast({ title: '赛事已创建', icon: 'none' })
+    uni.showToast({ title: category.value === 'research' ? '科研方向已创建' : '赛事已创建', icon: 'none' })
   } catch (error) { console.error(error) } finally { creatingComp.value = false }
 }
 
 async function submit() {
   if (saving.value || !allowed.value) return
-  if (!competitionId.value) { activeStep.value = 0; uni.showToast({ title: '请选择赛事', icon: 'none' }); return }
+  if (!competitionId.value) { activeStep.value = 0; uni.showToast({ title: category.value === 'research' ? '请选择科研方向' : '请选择赛事', icon: 'none' }); return }
   if (!name.value.trim()) { activeStep.value = 0; uni.showToast({ title: '请填写队伍名称', icon: 'none' }); return }
   if (!allGapsComplete.value) { activeStep.value = 1; uni.showToast({ title: '请为每个缺口选择技能', icon: 'none' }); return }
   saving.value = true
@@ -126,6 +140,8 @@ async function submit() {
     uni.redirectTo({ url: `/pages/team/detail?id=${team.id}` })
   } catch (error) { console.error(error) } finally { saving.value = false }
 }
+
+onLoad(options => { if (options?.category === 'research') category.value = 'research' })
 
 onShow(async () => {
   try {

@@ -100,7 +100,7 @@ class TeamServiceTest {
     @Test
     void unapprovedUserCannotAccess() {
         UserContext.set(2L, 1L, "user", "pending");
-        assertEquals(40300, assertThrows(BizException.class, () -> service.list("recruiting", null, 1, 20)).getCode());
+        assertEquals(40300, assertThrows(BizException.class, () -> service.list("recruiting", null, null, 1, 20)).getCode());
     }
 
     @Test
@@ -233,14 +233,15 @@ class TeamServiceTest {
     @Test
     void createCompetitionRejectsDuplicate() {
         assertEquals(TeamErrorCode.COMPETITION_EXISTS.getCode(),
-                assertThrows(BizException.class, () -> service.createCompetition(new NameReq("数学建模竞赛"))).getCode());
+                assertThrows(BizException.class, () -> service.createCompetition(new CompetitionReq("数学建模竞赛", null))).getCode());
     }
 
     @Test
     void createCompetitionPersistsCustom() {
-        CompetitionVO vo = service.createCompetition(new NameReq(" 蓝桥杯 "));
+        CompetitionVO vo = service.createCompetition(new CompetitionReq(" 蓝桥杯 ", null));
         assertEquals("蓝桥杯", vo.name());
         assertTrue(vo.custom());
+        assertEquals("competition", vo.category());
         verify(mapper).insertCompetition(any(), eq(now));
     }
 
@@ -248,12 +249,12 @@ class TeamServiceTest {
 
     @Test
     void listRejectsUnknownMode() {
-        assertEquals(40000, assertThrows(BizException.class, () -> service.list("all", null, 1, 20)).getCode());
+        assertEquals(40000, assertThrows(BizException.class, () -> service.list("all", null, null, 1, 20)).getCode());
     }
 
     @Test
     void listRejectsInvalidPage() {
-        assertEquals(40000, assertThrows(BizException.class, () -> service.list("recruiting", null, 0, 20)).getCode());
+        assertEquals(40000, assertThrows(BizException.class, () -> service.list("recruiting", null, null, 0, 20)).getCode());
     }
 
     // ---- 申请 ----
@@ -344,6 +345,25 @@ class TeamServiceTest {
     }
 
     @Test
+    void ownerApplicationTaskClosesOnlyAfterLastPendingApplicationIsDecided() {
+        var workflows = mock(com.unilink.server.service.activity.ActivityService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "workflows", workflows);
+        doAnswer(inv -> { application.setStatus(inv.getArgument(3)); return 1; })
+                .when(mapper).decideApplication(1L, 10L, 3L, "rejected", 2L, now);
+
+        Application other = new Application();
+        other.setId(99L); other.setTeamId(10L); other.setUserId(4L); other.setStatus("pending");
+        when(mapper.applications(1L, 10L, "pending")).thenReturn(List.of(other));
+        service.decide(10L, 3L, new DecideReq("reject"));
+        verify(workflows, never()).finishNotice(anyLong(), anyLong(), anyString(), anyLong());
+
+        application.setStatus("pending");
+        when(mapper.applications(1L, 10L, "pending")).thenReturn(List.of());
+        service.decide(10L, 3L, new DecideReq("reject"));
+        verify(workflows).finishNotice(1L, 2L, "application", 10L);
+    }
+
+    @Test
     void rejectLeavesRosterUntouched() {
         doAnswer(inv -> { application.setStatus(inv.getArgument(3)); return 1; })
                 .when(mapper).decideApplication(1L, 10L, 3L, "rejected", 2L, now);
@@ -415,7 +435,7 @@ class TeamServiceTest {
     void matchingRequiresProfile() {
         when(mapper.profile(1L, 2L)).thenReturn(null);
         assertEquals(TeamErrorCode.PROFILE.getCode(),
-                assertThrows(BizException.class, () -> service.matching()).getCode());
+                assertThrows(BizException.class, () -> service.matching(null)).getCode());
     }
 
     @Test
@@ -428,13 +448,15 @@ class TeamServiceTest {
         candidate.setTeamId(10L); candidate.setTeamName("数模冲奖队");
         candidate.setCompetitionName("数学建模竞赛"); candidate.setMatches(2);
         candidate.setMissingTags("数学建模,论文写作");
-        when(mapper.matchingTeams(1L, 2L, 10)).thenReturn(List.of(candidate));
+        candidate.setCategory("competition");
+        when(mapper.matchingTeams(1L, 2L, null, 10)).thenReturn(List.of(candidate));
 
-        List<MatchingVO> result = service.matching();
+        List<MatchingVO> result = service.matching(null);
 
         assertEquals(1, result.size());
         assertEquals("10", result.get(0).teamId());
         assertEquals(2, result.get(0).matches());
+        assertEquals("competition", result.get(0).category());
         assertEquals(List.of("数学建模", "论文写作"), result.get(0).missingTags());
     }
 

@@ -36,7 +36,7 @@ public interface TeamMapper extends BaseMapper<Team> {
     void cancel(@Param("s") long s,@Param("id") long id,@Param("now") LocalDateTime now);
 
     String TEAM_SELECT = """
-            SELECT t.id, t.school_id, t.owner_id, t.competition_id, c.name competition_name,
+            SELECT t.id, t.school_id, t.owner_id, t.competition_id, c.name competition_name, c.category competition_category,
                    t.name, t.intro, t.weekly_hours,t.duration_weeks,t.recruit_deadline,t.status, t.hidden, t.moderation_reason, t.created_at,
                    (SELECT COUNT(*) FROM team_member m WHERE m.school_id=t.school_id AND m.team_id=t.id) member_count,
                    (SELECT COALESCE(SUM(g.count-g.filled-g.reserved),0) FROM team_gap g WHERE g.school_id=t.school_id AND g.team_id=t.id) open_slots
@@ -45,6 +45,7 @@ public interface TeamMapper extends BaseMapper<Team> {
     String TEAM_FILTER = """
             WHERE t.school_id=#{schoolId}
             <if test="competitionId != null">AND t.competition_id=#{competitionId}</if>
+            <if test="category != null">AND c.category=#{category}</if>
             <if test="mode != 'admin'">AND t.hidden=FALSE</if>
             <if test="mode == 'recruiting'">AND t.status='recruiting' AND (t.recruit_deadline IS NULL OR t.recruit_deadline>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))</if>
             <if test="mode == 'mine'">AND t.owner_id=#{userId}</if>
@@ -54,11 +55,13 @@ public interface TeamMapper extends BaseMapper<Team> {
     @Select("<script>" + TEAM_SELECT + TEAM_FILTER + " ORDER BY t.created_at DESC, t.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
     List<TeamRow> teams(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
             @Param("mode") String mode, @Param("competitionId") Long competitionId,
-            @Param("offset") int offset, @Param("limit") int limit);
+            @Param("category") String category, @Param("offset") int offset, @Param("limit") int limit);
 
-    @Select("<script>SELECT COUNT(*) FROM team t " + TEAM_FILTER + "</script>")
+    @Select("<script>SELECT COUNT(*) FROM team t JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id "
+            + TEAM_FILTER + "</script>")
     long teamCount(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
-            @Param("mode") String mode, @Param("competitionId") Long competitionId);
+            @Param("mode") String mode, @Param("competitionId") Long competitionId,
+            @Param("category") String category);
 
     @Select(TEAM_SELECT + " WHERE t.school_id=#{schoolId} AND t.id=#{id}")
     TeamRow team(@Param("schoolId") Long schoolId, @Param("id") Long id);
@@ -98,13 +101,13 @@ public interface TeamMapper extends BaseMapper<Team> {
 
     // ---- 赛事 ----
 
-    @Select("SELECT id,school_id,name,custom FROM competition WHERE school_id=#{schoolId} ORDER BY custom,id")
+    @Select("SELECT id,school_id,name,custom,category FROM competition WHERE school_id=#{schoolId} ORDER BY custom,id")
     List<Competition> competitions(@Param("schoolId") Long schoolId);
 
-    @Select("SELECT id,school_id,name,custom FROM competition WHERE school_id=#{schoolId} AND id=#{id}")
+    @Select("SELECT id,school_id,name,custom,category FROM competition WHERE school_id=#{schoolId} AND id=#{id}")
     Competition competition(@Param("schoolId") Long schoolId, @Param("id") Long id);
 
-    @Insert("INSERT INTO competition(id,school_id,name,custom,created_at,updated_at) VALUES(#{c.id},#{c.schoolId},#{c.name},#{c.custom},#{now},#{now})")
+    @Insert("INSERT INTO competition(id,school_id,name,custom,category,created_at,updated_at) VALUES(#{c.id},#{c.schoolId},#{c.name},#{c.custom},#{c.category},#{now},#{now})")
     int insertCompetition(@Param("c") Competition competition, @Param("now") LocalDateTime now);
 
     // ---- 队伍 / 成员 / 缺口 ----
@@ -238,7 +241,7 @@ public interface TeamMapper extends BaseMapper<Team> {
 
     @Select("""
             <script>
-            SELECT t.id team_id, t.name team_name, c.name competition_name,
+            SELECT t.id team_id, t.name team_name, c.name competition_name, c.category,
                    (SELECT COUNT(*) FROM team_gap g2 JOIN skill_tag s3 ON s3.id=g2.skill_tag_id
                      WHERE g2.school_id=t.school_id AND g2.team_id=t.id AND g2.filled+g2.reserved &lt; g2.count
                        AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s3.name))) matches,
@@ -248,13 +251,16 @@ public interface TeamMapper extends BaseMapper<Team> {
             JOIN competition c ON c.id=t.competition_id AND c.school_id=t.school_id
             JOIN team_profile p ON p.school_id=t.school_id AND p.user_id=#{userId}
             WHERE t.school_id=#{schoolId} AND t.status='recruiting' AND t.hidden=FALSE
-              AND c.name = p.target_event
+              AND (t.recruit_deadline IS NULL OR t.recruit_deadline>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))
+              AND t.owner_id&lt;&gt;#{userId}
+              AND NOT EXISTS (SELECT 1 FROM team_member m WHERE m.school_id=t.school_id AND m.team_id=t.id AND m.user_id=#{userId})
+              <if test="category != null">AND c.category=#{category}</if>
               AND EXISTS (SELECT 1 FROM team_gap g JOIN skill_tag s ON s.id=g.skill_tag_id
                           WHERE g.school_id=t.school_id AND g.team_id=t.id AND g.filled+g.reserved &lt; g.count
                             AND JSON_CONTAINS(p.skill_tags, JSON_QUOTE(s.name)))
-            ORDER BY matches DESC, t.created_at DESC LIMIT #{limit}
+            ORDER BY (c.name = p.target_event) DESC, matches DESC, t.created_at DESC LIMIT #{limit}
             </script>
             """)
     List<Candidate> matchingTeams(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
-            @Param("limit") int limit);
+            @Param("category") String category, @Param("limit") int limit);
 }

@@ -43,6 +43,8 @@ public final class TeamModels {
         private Long schoolId;
         private String name;
         private Boolean custom;
+        /** competition（竞赛）/ research（科研项目） */
+        private String category;
     }
 
     @Data
@@ -102,6 +104,7 @@ public final class TeamModels {
         private Long ownerId;
         private Long competitionId;
         private String competitionName;
+        private String competitionCategory;
         private String name;
         private String intro;
         private String status;
@@ -120,6 +123,7 @@ public final class TeamModels {
         private Long teamId;
         private String teamName;
         private String competitionName;
+        private String category;
         private Integer matches;
         private String missingTags;
     }

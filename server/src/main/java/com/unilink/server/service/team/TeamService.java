@@ -167,13 +167,14 @@ public class TeamService {
     public List<CompetitionVO> competitions() {
         long schoolId = schoolId();
         return mapper.competitions(schoolId).stream()
-                .map(c -> new CompetitionVO(c.getId().toString(), c.getName(), Boolean.TRUE.equals(c.getCustom())))
+                .map(c -> new CompetitionVO(c.getId().toString(), c.getName(), Boolean.TRUE.equals(c.getCustom()), c.getCategory()))
                 .toList();
     }
 
     @Transactional
-    public CompetitionVO createCompetition(NameReq req) {
+    public CompetitionVO createCompetition(CompetitionReq req) {
         long schoolId = schoolId();
+        String category = req.category() == null ? "competition" : req.category();
         String name = req.name() == null ? "" : req.name().trim();
         if (name.isEmpty() || name.length() > 64) {
             throw new BizException(ErrorCode.BAD_REQUEST, "赛事名称需为 1 到 64 个字");
@@ -186,22 +187,24 @@ public class TeamService {
         competition.setSchoolId(schoolId);
         competition.setName(name);
         competition.setCustom(true);
+        competition.setCategory(category);
         mapper.insertCompetition(competition, now());
-        return new CompetitionVO(competition.getId().toString(), name, true);
+        return new CompetitionVO(competition.getId().toString(), name, true, category);
     }
 
     // ---- 队伍浏览 ----
 
-    public PageVO<TeamVO> list(String mode, Long competitionId, int page, int size) {
+    public PageVO<TeamVO> list(String mode, Long competitionId, String category, int page, int size) {
         long schoolId = schoolId();
         if (!Set.of("recruiting", "mine", "joined").contains(mode)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "未知列表类型");
         }
+        category = category(category);
         page(page, size);
         long userId = UserContext.requireUserId();
-        List<TeamRow> rows = mapper.teams(schoolId, userId, mode, competitionId, (page - 1) * size, size);
+        List<TeamRow> rows = mapper.teams(schoolId, userId, mode, competitionId, category, (page - 1) * size, size);
         return new PageVO<>(rows.stream().map(row -> toVO(schoolId, row, false)).toList(),
-                mapper.teamCount(schoolId, userId, mode, competitionId), page, size);
+                mapper.teamCount(schoolId, userId, mode, competitionId, category), page, size);
     }
 
     public TeamVO detail(Long id) {
@@ -334,6 +337,8 @@ public class TeamService {
             if(workflows!=null) workflows.notice(schoolId,applicantId,"invitation",application.getId(),team.getName(),"收到岗位邀请，请在 "+deadline+" 前确认");
         } else mapper.decideApplication(schoolId,id,applicantId,"rejected",ownerId,time);
         if(workflows!=null) workflows.audit(schoolId,"team-decision",application.getId(),accepted?"发出岗位邀请":"拒绝申请","pending",accepted?"invited":"rejected");
+        // 队长的「有新的岗位申请」待办按队伍合并为一条；全部审完后才算处理完成。
+        if(workflows!=null && mapper.applications(schoolId,id,"pending").isEmpty()) workflows.finishNotice(schoolId,ownerId,"application",id);
         return toApplicationVO(Objects.requireNonNull(mapper.application(schoolId, id, applicantId)));
     }
 
@@ -364,15 +369,16 @@ public class TeamService {
 
     // ---- 加分项：反向匹配「这 N 个队缺你」 ----
 
-    public List<MatchingVO> matching() {
+    /** 按技能缺口匹配竞赛 / 科研队伍；目标赛事或科研方向一致的排在前面。 */
+    public List<MatchingVO> matching(String category) {
         long schoolId = schoolId();
         long userId = UserContext.requireUserId();
         Profile profile = mapper.profile(schoolId, userId);
-        if (profile == null || profile.getTargetEvent() == null || profile.getTargetEvent().isBlank()) {
+        if (profile == null || fromJson(profile.getSkillTags()).isEmpty()) {
             throw new BizException(TeamErrorCode.PROFILE);
         }
-        return mapper.matchingTeams(schoolId, userId, 10).stream()
-                .map(c -> new MatchingVO(c.getTeamId().toString(), c.getTeamName(), c.getCompetitionName(),
+        return mapper.matchingTeams(schoolId, userId, category(category), 10).stream()
+                .map(c -> new MatchingVO(c.getTeamId().toString(), c.getTeamName(), c.getCompetitionName(), c.getCategory(),
                         c.getMatches() == null ? 0 : c.getMatches(),
                         c.getMissingTags() == null || c.getMissingTags().isBlank()
                                 ? List.of() : List.of(c.getMissingTags().split(","))))
@@ -380,6 +386,16 @@ public class TeamService {
     }
 
     // ---- 通用 ----
+
+    private static String category(String category) {
+        if (category == null || category.isBlank()) {
+            return null;
+        }
+        if (!Set.of("competition", "research").contains(category)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "未知组队类型");
+        }
+        return category;
+    }
 
     private TeamRow requireRow(long schoolId, Long id) {
         TeamRow row = mapper.team(schoolId, id);
@@ -411,7 +427,7 @@ public class TeamService {
         List<GapVO> gaps = gapVOs(schoolId, row.getId());
         List<MemberVO> members = detailed ? memberVOs(schoolId, row.getId()) : List.of();
         return new TeamVO(row.getId().toString(), row.getCompetitionId().toString(),
-                row.getCompetitionName(), row.getName(), row.getIntro(), row.getStatus(),
+                row.getCompetitionName(), row.getCompetitionCategory(), row.getName(), row.getIntro(), row.getStatus(),
                 joined, row.getOwnerId() == me, Boolean.TRUE.equals(row.getHidden()),
                 row.getModerationReason(),
                 row.getMemberCount() == null ? 0 : row.getMemberCount(),
@@ -452,9 +468,9 @@ public class TeamService {
     public PageVO<TeamVO> adminTeams(Long schoolId, Long competitionId, int page, int size) {
         adminSchool(schoolId);
         page(page, size);
-        List<TeamRow> rows = mapper.teams(schoolId, null, "admin", competitionId, (page - 1) * size, size);
+        List<TeamRow> rows = mapper.teams(schoolId, null, "admin", competitionId, null, (page - 1) * size, size);
         return new PageVO<>(rows.stream().map(row -> adminVO(schoolId, row)).toList(),
-                mapper.teamCount(schoolId, null, "admin", competitionId), page, size);
+                mapper.teamCount(schoolId, null, "admin", competitionId, null), page, size);
     }
 
     public TeamVO adminTeam(Long schoolId, Long id) {
@@ -476,7 +492,7 @@ public class TeamService {
 
     private TeamVO adminVO(long schoolId, TeamRow row) {
         return new TeamVO(row.getId().toString(), row.getCompetitionId().toString(),
-                row.getCompetitionName(), row.getName(), row.getIntro(), row.getStatus(),
+                row.getCompetitionName(), row.getCompetitionCategory(), row.getName(), row.getIntro(), row.getStatus(),
                 false, false, Boolean.TRUE.equals(row.getHidden()), row.getModerationReason(),
                 row.getMemberCount() == null ? 0 : row.getMemberCount(),
                 row.getOpenSlots() == null ? 0 : row.getOpenSlots(),

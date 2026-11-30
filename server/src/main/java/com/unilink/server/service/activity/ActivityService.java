@@ -30,6 +30,10 @@ public class ActivityService implements LifecycleStep {
     public void notice(long s,long user,String kind,long ref,String title,String message) {
         mapper.notice(IdWorker.getId(),s,user,kind,ref,title,message,now());
     }
+    /** 把某个用户的一条待办标记为已处理（如岗位申请全部审完后，队长的「有新的岗位申请」）。 */
+    public void finishNotice(long s,long user,String kind,long ref) {
+        mapper.finishUser(s,kind,ref,user,now());
+    }
     public void audit(long s,String kind,long ref,String reason,String before,String after) {
         mapper.audit(IdWorker.getId(),s,UserContext.requireUserId(),kind,ref,reason,before,after,now());
     }

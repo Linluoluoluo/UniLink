@@ -4,7 +4,7 @@ export interface PageResult<T> { items: T[]; total: number; page: number; pageSi
 export interface AdminTeamGap { id: string; skillTagId: string; tagName: string; count: number; filled: number; note: string | null }
 export interface AdminTeamMember { userId: string; nickname: string; owner: boolean }
 export interface AdminTeam {
-  id: string; competitionId: string; competitionName: string; name: string; intro: string | null
+  id: string; competitionId: string; competitionName: string; category: 'competition' | 'research'; name: string; intro: string | null
   status: string; hidden: boolean; moderationReason: string | null; memberCount: number
   openSlots: number; gaps: AdminTeamGap[]; members: AdminTeamMember[]
 }

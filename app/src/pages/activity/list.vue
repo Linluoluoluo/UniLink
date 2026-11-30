@@ -39,7 +39,7 @@
               <view class="timeline-date"><strong>{{ activity.startTime.slice(11, 16) }}</strong></view>
               <view class="timeline-content">
                 <view class="timeline-top">
-                  <text class="timeline-kicker">{{ activity.type === 'reunion' ? '回校局' : '搭子局' }} · {{ activity.organizer ? '我发起' : '我参加' }}</text>
+                  <text class="timeline-kicker">搭子局 · {{ activity.organizer ? '我发起' : '我参加' }}</text>
                   <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
                 </view>
                 <text class="timeline-title">{{ activity.title }}</text>
@@ -57,7 +57,7 @@
           </button>
         </view>
         <view v-else-if="!loading && !error" class="ul-panel ul-state"><text class="ul-state-title">{{ emptyTitle }}</text></view>
-        <button v-if="student && (tab === 'teams' || tab === 'history') && teams.length < teamTotal" class="ul-secondary" :disabled="teamLoading" @click="loadTeams(true)">{{ teamLoading ? '加载中…' : '加载更多队伍' }}</button>
+        <button v-if="student && tab === 'teams' && teams.length < teamTotal" class="ul-secondary" :disabled="teamLoading" @click="loadTeams(true)">{{ teamLoading ? '加载中…' : '加载更多队伍' }}</button>
         <view v-if="tab === 'teams' && scope !== 'hosted'" class="ul-panel application-panel">
           <text class="ul-section-title">组队申请记录</text>
           <text v-if="!applications.length && !loading && !error" class="ul-muted">暂无申请</text>
@@ -85,7 +85,7 @@ import { pendingActivityTasks } from './notice-routing'
 
 const tabs = [
   { key: 'pending', label: '待处理' }, { key: 'upcoming', label: '行程' },
-  { key: 'teams', label: '我的队伍' }, { key: 'history', label: '历史' },
+  { key: 'teams', label: '我的队伍' },
 ] as const
 const scopes = [
   { key: 'all', label: '全部' }, { key: 'hosted', label: '我发起的' }, { key: 'joined', label: '我参加的' },
@@ -110,16 +110,13 @@ let teamPage = 0
 const phaseLabel: Record<string, string> = { recruiting: '即将开始', ongoing: '进行中', ended: '已结束', cancelled: '已取消' }
 const pending = computed(() => pendingActivityTasks(notices.value, student.value))
 const visibleTabs = computed(() => tabs.filter(item => student.value || item.key !== 'teams'))
-const visibleTeams = computed(() => teams.value.filter(team => {
-  if (tab.value === 'teams') return team.status !== 'cancelled' && inScope(team.owner)
-  return tab.value === 'history' && team.status === 'cancelled' && inScope(team.owner)
-}))
-const visibleActivities = computed(() => {
-  if (tab.value !== 'upcoming' && tab.value !== 'history') return []
-  const upcoming = tab.value === 'upcoming'
-  return activities.value.filter(activity => isCurrent(activity) === upcoming && inScope(activity.organizer))
-    .sort((a, b) => upcoming ? a.startTime.localeCompare(b.startTime) : b.startTime.localeCompare(a.startTime))
-})
+const visibleTeams = computed(() => tab.value === 'teams'
+  ? teams.value.filter(team => team.status !== 'cancelled' && inScope(team.owner))
+  : [])
+const visibleActivities = computed(() => tab.value === 'upcoming'
+  ? activities.value.filter(activity => isCurrent(activity) && inScope(activity.organizer))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))
+  : [])
 const activityGroups = computed(() => {
   const groups = new Map<string, ActivityItem[]>()
   for (const activity of visibleActivities.value) {
@@ -136,7 +133,7 @@ function displayDate(date: string) {
   return year && month && day ? month + ' 月 ' + day + ' 日 · ' + year : '日期待定'
 }
 
-const emptyTitle = computed(() => ({ pending: '', upcoming: '暂无安排', teams: '暂无队伍', history: '暂无历史记录' })[tab.value])
+const emptyTitle = computed(() => ({ pending: '', upcoming: '暂无安排', teams: '暂无队伍' })[tab.value])
 
 function isCurrent(activity: ActivityItem) {
   return activity.participation === 'joined' && ['recruiting', 'ongoing'].includes(activity.phase)
@@ -201,8 +198,7 @@ async function load() {
 }
 
 function openActivity(activity: ActivityItem) {
-  const module = activity.type === 'reunion' ? 'reunion' : 'buddy'
-  uni.navigateTo({ url: '/pages/' + module + '/detail?id=' + activity.id })
+  uni.navigateTo({ url: '/pages/buddy/detail?id=' + activity.id })
 }
 function openTeam(id: string) { uni.navigateTo({ url: '/pages/team/detail?id=' + id }) }
 function openNotice(notice: ActivityNotice) {

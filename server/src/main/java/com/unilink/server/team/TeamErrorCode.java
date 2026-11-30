@@ -20,7 +20,7 @@ public enum TeamErrorCode implements BizError {
     DECIDED(31014, "该申请已处理或不存在"),
     UNKNOWN_TAG(31015, "技能标签不存在或不属于本校"),
     UNKNOWN_COMPETITION(31016, "赛事不存在或不属于本校"),
-    PROFILE(31017, "请先在个人资料中完善技能标签与目标赛事"),
+    PROFILE(31017, "请先完善技能卡（技能标签）再查看匹配"),
     COMPETITION_EXISTS(31018, "该校已存在同名赛事");
 
     private final int code;

@@ -27,7 +27,7 @@
             <span class="row-note">{{ row.intro || '暂无队伍介绍' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="赛事" min-width="130"><template #default="{ row }"><el-tag size="small" type="info">{{ row.competitionName }}</el-tag></template></el-table-column>
+        <el-table-column label="类型 · 赛事/方向" min-width="150"><template #default="{ row }"><el-tag size="small" type="info">{{ row.category === 'research' ? '科研' : '竞赛' }} · {{ row.competitionName }}</el-tag></template></el-table-column>
         <el-table-column label="缺口" min-width="230">
           <template #default="{ row }">
             <div class="gap-cell">

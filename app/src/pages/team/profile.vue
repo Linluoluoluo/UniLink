@@ -23,12 +23,12 @@
         <button class="pub-action" :disabled="creatingTag || !newTag.trim()" @click="addTag">新建</button>
       </view>
     </PublishSection>
-    <PublishSection title="投入与目标" icon="◷" tone="schedule" :summary="targetEvent.trim() || '待填目标赛事'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
+    <PublishSection title="投入与目标" icon="◷" tone="schedule" :summary="targetEvent.trim() || '待填目标赛事或科研方向'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
       <PublishStepper v-model="weeklyHours" label="每周可投入（小时）" :min="0" :max="80" />
       <view class="pub-field">
-        <text>目标赛事</text>
-        <input v-model="targetEvent" class="pub-control" maxlength="40" aria-label="目标赛事" placeholder="例如：数学建模竞赛">
-        <CompactChoicePicker v-if="eventOptions.length" label="已收录赛事" :summary="eventOptions.some(item => item.value === targetEvent) ? targetEvent : '查看赛事'" :options="eventOptions" :selected="[targetEvent]" @choose="targetEvent = $event" />
+        <text>目标赛事 / 科研方向</text>
+        <input v-model="targetEvent" class="pub-control" maxlength="40" aria-label="目标赛事或科研方向" placeholder="例如：数学建模竞赛、导师科研课题">
+        <CompactChoicePicker v-if="eventOptions.length" label="已收录赛事与科研方向" :summary="eventOptions.some(item => item.value === targetEvent) ? targetEvent : '查看列表'" :options="eventOptions" :selected="[targetEvent]" @choose="targetEvent = $event" />
       </view>
     </PublishSection>
   </PublishComposer>
@@ -57,7 +57,8 @@ const targetEvent = ref('')
 const creatingTag = ref(false)
 const saving = ref(false)
 
-const eventOptions = computed(() => [...new Set(competitions.value.map(competition => competition.name))].map(value => ({ value, label: value })))
+const eventOptions = computed(() => [...new Map(competitions.value.map(competition => [competition.name, competition])).values()]
+  .map(competition => ({ value: competition.name, label: (competition.category === 'research' ? '科研 · ' : '竞赛 · ') + competition.name })))
 const tagOptions = computed(() => [...new Set([...tags.value.map(tag => tag.name), ...selectedTags.value])].map(value => ({ value, label: value })))
 const steps = computed(() => [
   selectedTags.value.length > 0,

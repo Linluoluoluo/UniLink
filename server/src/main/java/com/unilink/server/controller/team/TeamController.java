@@ -33,7 +33,7 @@ public class TeamController {
     }
 
     @PostMapping("/competitions")
-    public R<CompetitionVO> createCompetition(@Valid @RequestBody NameReq req) {
+    public R<CompetitionVO> createCompetition(@Valid @RequestBody CompetitionReq req) {
         return R.ok(service.createCompetition(req));
     }
 
@@ -50,9 +50,10 @@ public class TeamController {
     @GetMapping("/teams")
     public R<PageVO<TeamVO>> list(@RequestParam(defaultValue = "recruiting") String mode,
             @RequestParam(required = false) Long competitionId,
+            @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
-        return R.ok(service.list(mode, competitionId, page, pageSize));
+        return R.ok(service.list(mode, competitionId, category, page, pageSize));
     }
 
     @GetMapping("/teams/{id}")
@@ -94,7 +95,7 @@ public class TeamController {
     }
 
     @GetMapping("/matching")
-    public R<List<MatchingVO>> matching() {
-        return R.ok(service.matching());
+    public R<List<MatchingVO>> matching(@RequestParam(required = false) String category) {
+        return R.ok(service.matching(category));
     }
 }

@@ -14,7 +14,11 @@ public final class TeamDtos {
 
     public record SkillTagVO(String id, String name, boolean preset) { }
 
-    public record CompetitionVO(String id, String name, boolean custom) { }
+    public record CompetitionVO(String id, String name, boolean custom, String category) { }
+
+    /** category：competition（竞赛）/ research（科研项目），缺省为竞赛。 */
+    public record CompetitionReq(@NotBlank @Size(max = 64) String name,
+            @Pattern(regexp = "competition|research") String category) { }
 
     public record SaveProfileReq(
             @NotNull @Size(min = 1, max = 10) List<@NotBlank @Size(max = 32) String> skillTags,
@@ -41,7 +45,7 @@ public final class TeamDtos {
 
     public record MemberVO(String userId, String nickname, boolean owner) { }
 
-    public record TeamVO(String id, String competitionId, String competitionName, String name,
+    public record TeamVO(String id, String competitionId, String competitionName, String category, String name,
             String intro, String status, boolean joined, boolean owner, boolean hidden,
             String moderationReason, int memberCount, int openSlots, List<GapVO> gaps,
             List<MemberVO> members, Integer weeklyHours, Integer durationWeeks, LocalDateTime recruitDeadline) { }
@@ -63,6 +67,6 @@ public final class TeamDtos {
     public record ModerateReq(@NotNull @Positive Long schoolId, @NotNull Boolean hidden,
             @NotBlank @Size(max = 200) String reason) { }
 
-    public record MatchingVO(String teamId, String teamName, String competitionName,
+    public record MatchingVO(String teamId, String teamName, String competitionName, String category,
             int matches, List<String> missingTags) { }
 }

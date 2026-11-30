@@ -55,6 +55,7 @@ public class TeamInvitationService implements LifecycleStep {
         if("cancelled".equals(t.getStatus()))return;
         for(Application a:mapper.openApplications(s,id)){if("invited".equals(a.getStatus()))close(s,a,"team_cancelled");else mapper.applicationState(s,a.getId(),"closed","team_cancelled",ActivityService.now());}
         mapper.cancel(s,id,ActivityService.now());
+        notices.finishUser(s,"application",id,t.getOwnerId(),ActivityService.now());
         for(Member m:mapper.members(s,id))workflows.notice(s,m.getUserId(),"team-cancelled",id,t.getName(),reason);
         workflows.audit(s,"team-cancel",id,reason,t.getStatus(),"cancelled");
     }
