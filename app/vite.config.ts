@@ -7,9 +7,6 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [uni()],
-    optimizeDeps: {
-      exclude: ['maplibre-gl'],
-    },
     server: {
       proxy: {
         '/api': {

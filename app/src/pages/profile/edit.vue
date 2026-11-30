@@ -3,7 +3,7 @@
     <view class="ul-page-header">
       <view>
         <text class="ul-title">完善资料与密码</text>
-        <text class="ul-subtitle">头像与院系信息用于同校破冰推荐与时间胶囊标签快捷选择。</text>
+        <text class="ul-subtitle">头像与院系信息会展示在你的名片上，同校同学点你的头像就能看到。</text>
       </view>
     </view>
 

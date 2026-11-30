@@ -5,8 +5,7 @@ import globals from 'globals'
 
 export default tseslint.config(
   {
-    // Unmodified third-party browser distributions retain their upstream licenses.
-    ignores: ['dist/**', 'unpackage/**', 'node_modules/**', 'src/uni_modules/**', 'src/static/mobile-map/maplibre-*.mjs', 'src/static/mobile-map/pmtiles.js'],
+    ignores: ['dist/**', 'unpackage/**', 'node_modules/**', 'src/uni_modules/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

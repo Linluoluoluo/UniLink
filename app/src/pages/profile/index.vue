@@ -17,7 +17,7 @@
           </view>
           <view class="identity-copy">
             <text class="identity-name">{{ me.nickname }}</text>
-            <text class="identity-school">{{ me.schoolName || '未绑定学校' }} · {{ me.identity === 'alumni' ? '校友' : '在校生' }}</text>
+            <text class="identity-school">{{ me.schoolName || '未绑定学校' }} · 在校生</text>
             <text v-if="educationText" class="identity-major">{{ educationText }}</text>
             <view class="identity-tags">
               <text class="ul-tag ul-tag--green">✓ 校园身份已认证</text>
@@ -59,7 +59,7 @@
           <text v-else>{{ nameInitial(me.nickname) }}</text>
         </view>
         <text class="public-name">{{ me.nickname }}</text>
-        <text class="public-school">{{ me.schoolName }} · {{ me.identity === 'alumni' ? '校友' : '在校生' }} · 已认证</text>
+        <text class="public-school">{{ me.schoolName }} · 在校生 · 已认证</text>
         <text v-if="educationText" class="public-major">{{ educationText }}</text>
         <view v-if="student && teamProfile?.skillTags.length" class="public-skills"><text v-for="skill in teamProfile.skillTags.slice(0, 5)" :key="skill">{{ skill }}</text></view>
         <view v-if="student" class="public-stats"><view><strong>{{ teamCount }}</strong><text>发起队伍</text></view></view>

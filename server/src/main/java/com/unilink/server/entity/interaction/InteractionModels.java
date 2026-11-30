@@ -18,15 +18,6 @@ public final class InteractionModels {
     }
 
     /** 地图帖评论行：地图帖本身实名（前台昵称），评论同样展示昵称 */
-    @Data
-    public static class NamedCommentRow {
-        private Long id;
-        private String nickname;
-        private String content;
-        private String replyToName;
-        private Boolean mine;
-        private LocalDateTime createdAt;
-    }
 
     /** 管理后台评论行：可溯源真实评论人 */
     @Data
@@ -52,9 +43,4 @@ public final class InteractionModels {
         private Boolean hidden;
     }
 
-    @Data
-    public static class AuthorName {
-        private Long userId;
-        private String nickname;
-    }
 }

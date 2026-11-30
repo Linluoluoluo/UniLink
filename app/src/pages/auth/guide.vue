@@ -56,7 +56,7 @@
             <view class="method-body">
               <view class="method-top">
                 <text class="method-name">学生证 / 毕业证人工核验</text>
-                <text class="method-tag method-tag--muted">在校生与校友</text>
+                <text class="method-tag method-tag--muted">在校生</text>
               </view>
               <text class="method-desc">上传证件内页照片并填写证件姓名，由后台管理员核验放行</text>
             </view>

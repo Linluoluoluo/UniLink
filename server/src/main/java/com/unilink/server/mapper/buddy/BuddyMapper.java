@@ -61,12 +61,10 @@ public interface BuddyMapper extends BaseMapper<Post> {
     int moderate(@Param("schoolId") Long schoolId, @Param("id") Long id, @Param("hidden") boolean hidden,
             @Param("reason") String reason, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE post SET status='ongoing',updated_at=#{now} WHERE school_id=#{schoolId} AND type IN ('buddy','reunion') AND status IN ('recruiting','full') AND activity_time<=#{now} AND activity_end_time>#{now}")
+    @Update("UPDATE post SET status='ongoing',updated_at=#{now} WHERE school_id=#{schoolId} AND type='buddy' AND status IN ('recruiting','full') AND activity_time<=#{now} AND activity_end_time>#{now}")
     int startActivities(@Param("schoolId") Long schoolId,@Param("now") LocalDateTime now);
 
-    @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type IN ('buddy','reunion') AND status IN ('recruiting','full','ongoing') AND COALESCE(activity_end_time,activity_time) <= #{now}")
+    @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type='buddy' AND status IN ('recruiting','full','ongoing') AND COALESCE(activity_end_time,activity_time) <= #{now}")
     int expireActivities(@Param("schoolId") Long schoolId, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE post SET status='ended',updated_at=#{now} WHERE school_id=#{schoolId} AND type='map' AND status!='ended' AND expires_at <= #{now}")
-    int fadePosts(@Param("schoolId") Long schoolId, @Param("now") LocalDateTime now);
 }

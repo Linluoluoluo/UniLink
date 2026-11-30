@@ -11,14 +11,11 @@
       <div class="menu-label">校园治理</div>
       <el-menu router :default-active="route.path" class="menu">
         <el-menu-item index="/verifications"><el-icon><Postcard /></el-icon><span>认证审核</span></el-menu-item>
-        <el-menu-item index="/alumni"><el-icon><School /></el-icon><span>校友管理</span></el-menu-item>
         <el-menu-item index="/treehole"><el-icon><Moon /></el-icon><span>树洞管理</span></el-menu-item>
         <el-menu-item index="/buddy"><el-icon><Coffee /></el-icon><span>搭子局管理</span></el-menu-item>
-        <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><span>私聊与好友</span></el-menu-item>
-        <el-menu-item index="/groups"><el-icon><UserFilled /></el-icon><span>建群管理</span></el-menu-item>
+        <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><span>私聊管理</span></el-menu-item>
         <el-menu-item index="/workflow"><el-icon><List /></el-icon><span>活动与处理历史</span></el-menu-item>
-        <el-menu-item index="/teams"><el-icon><Trophy /></el-icon><span>组队科研管理</span></el-menu-item>
-        <el-menu-item index="/info"><el-icon><Notebook /></el-icon><span>校园资讯</span></el-menu-item>
+        <el-menu-item index="/teams"><el-icon><Trophy /></el-icon><span>竞赛与科研组队</span></el-menu-item>
       </el-menu>
       <div v-if="authStore.me" class="aside-status"><span class="status-dot" />{{ authStore.me.schoolName || '校园管理' }}</div>
     </el-aside>
@@ -49,11 +46,8 @@ import {
   Coffee,
   List,
   Moon,
-  Notebook,
   Postcard,
-  School,
   Trophy,
-  UserFilled,
 } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -63,14 +57,11 @@ const router = useRouter()
 const authStore = useAuthStore()
 const pageTitles: Record<string, string> = {
   '/verifications': '认证审核',
-  '/alumni': '校友管理',
   '/treehole': '树洞管理',
   '/buddy': '搭子局管理',
-  '/chat': '私聊与好友',
-  '/groups': '建群管理',
+  '/chat': '私聊管理',
   '/workflow': '活动与处理历史',
-  '/teams': '组队科研管理',
-  '/info': '校园资讯',
+  '/teams': '竞赛与科研组队',
 }
 const pageTitle = computed(() => pageTitles[route.path] ?? '校园运营')
 

@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface ActivityMapper {
-    @Select("SELECT * FROM post WHERE school_id=#{s} AND id=#{id} AND type IN ('buddy','reunion') FOR UPDATE")
+    @Select("SELECT * FROM post WHERE school_id=#{s} AND id=#{id} AND type='buddy' FOR UPDATE")
     Post lock(@Param("s") long school, @Param("id") long id);
     @Select("SELECT user_id FROM post_member WHERE school_id=#{s} AND post_id=#{id} AND state='joined' ORDER BY user_id")
     List<Long> members(@Param("s") long school, @Param("id") long id);
@@ -56,7 +56,7 @@ public interface ActivityMapper {
     List<Notice> notices(@Param("s") long s,@Param("user") long user);
     @Update("UPDATE workflow_notice SET state='read',updated_at=#{now} WHERE school_id=#{s} AND user_id=#{user} AND id=#{id} AND kind NOT IN ('change','transfer','invitation','leave_request')")
     void read(@Param("s") long s,@Param("user") long user,@Param("id") long id,@Param("now") LocalDateTime now);
-    @Select("SELECT p.*,m.state FROM post p JOIN post_member m ON m.post_id=p.id AND m.school_id=p.school_id WHERE p.school_id=#{s} AND m.user_id=#{user} AND p.type IN ('buddy','reunion') ORDER BY p.activity_time DESC LIMIT 100")
+    @Select("SELECT p.*,m.state FROM post p JOIN post_member m ON m.post_id=p.id AND m.school_id=p.school_id WHERE p.school_id=#{s} AND m.user_id=#{user} AND p.type='buddy' ORDER BY p.activity_time DESC LIMIT 100")
     List<Participation> activities(@Param("s") long s,@Param("user") long user);
     @Insert("INSERT INTO workflow_audit(id,school_id,actor_id,kind,ref_id,reason,before_value,after_value,created_at) VALUES(#{id},#{s},#{actor},#{kind},#{ref},#{reason},#{before},#{after},#{now})")
     void audit(@Param("id") long id,@Param("s") long s,@Param("actor") long actor,@Param("kind") String kind,@Param("ref") long ref,@Param("reason") String reason,@Param("before") String before,@Param("after") String after,@Param("now") LocalDateTime now);

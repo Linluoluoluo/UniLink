@@ -2,9 +2,9 @@
   <view class="page ul-page recruitment-page buddy-page">
     <view class="recruitment-heading">
       <view class="recruitment-label">
-        <button v-if="student" class="recruitment-context" aria-label="打开校园" @click="openCampus">
-          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text> <RecruitmentIcon name="down" />
-        </button>
+        <view v-if="student" class="recruitment-context">
+          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text>
+        </view>
         <text class="ul-title">找搭子</text>
       </view>
       <button v-if="student" class="ul-primary recruitment-action" @click="publish"><RecruitmentIcon name="plus" />发起搭子局</button>
@@ -18,7 +18,7 @@
         <view class="ul-row matching-heading"><view><text class="ul-section-title">智能成局</text></view><view class="matching-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="loadMatching">刷新候选</button><button class="ul-primary recruitment-action" @click="openIntentForm">＋ 发布意向</button></view></view>
         <view class="matching-columns">
           <view class="matching-column"><view class="ul-row"><text class="column-title">我的意向</text><text class="ul-muted">{{ activeIntents.length }} 条有效</text></view><view v-if="activeIntents.length" class="intent-list"><view v-for="intent in activeIntents" :key="intent.id" class="intent-row"><view><text class="intent-project">{{ intent.activityProject }}</text><text class="ul-help">{{ beijingTime(intent.timeWindows[0].start) }} · {{ intent.minimumPeople }}–{{ intent.maximumPeople }} 人</text><view class="mini-tags"><text v-for="keyword in intent.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text></view></view><button class="text-danger" @click="removeIntent(intent.id)">撤销</button></view></view><text v-else class="matching-empty">发布你想做的事，系统会同时匹配其他意向和帖子。</text></view>
-          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><text class="ul-avatar mini-avatar">{{ nameInitial(member.nickname) }}</text><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><text v-else class="matching-empty">暂时没有合适的候选。</text></view>
+          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><UserAvatar class="mini-avatar" :user-id="member.userId" :nickname="member.nickname" :size="27" /><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><text v-else class="matching-empty">暂时没有合适的候选。</text></view>
         </view>
       </view>
       <template v-if="!matchingOpen">
@@ -86,10 +86,11 @@
 
 <script setup lang="ts">
 import CoreProductNav from '@/components/CoreProductNav.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { cancelIntent, categories, decideCandidateGroup, listCandidateGroups, listIntents, nameInitial, beijingTime, listBuddies, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
+import { cancelIntent, categories, decideCandidateGroup, listCandidateGroups, listIntents, beijingTime, listBuddies, type BuddyPost, type BuddyIntent, type CandidateGroup } from '@/api/buddy'
 import { ensureCampus } from './guard'
 
 const filters = [{ value: '', label: '全部', icon: '' }, ...categories]
@@ -229,7 +230,6 @@ function remainingLabel(post: BuddyPost) {
   const available = remaining(post)
   return available ? '剩 ' + available + ' 位' : '已满员'
 }
-function openCampus() { uni.redirectTo({ url: '/pages/info/list' }) }
 function selectMatching(open: boolean) {
   if (matchingOpen.value === open) return
   matchingOpen.value = open
@@ -243,7 +243,6 @@ async function show() {
   try {
     const user = await ensureCampus()
     if (!user || !visible) return
-    if (user.identity === 'alumni') { uni.redirectTo({ url: '/pages/reunion/list' }); return }
     if (legacyScope) { uni.redirectTo({ url: '/pages/activity/list?tab=upcoming&scope=' + legacyScope }); return }
     student.value = true
     schoolName.value = user.schoolName || ''

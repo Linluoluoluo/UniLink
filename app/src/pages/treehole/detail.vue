@@ -121,7 +121,7 @@ function confirmReport(reason: string) {
 }
 </script>
 
-<style scoped src="../map/map-ui.css"></style>
+<style scoped src="./treehole-base.css"></style>
 <style scoped src="./treehole-ui.css"></style>
 
 <style scoped src="../../components/refined-mobile.css"></style>

@@ -4,14 +4,11 @@ import LayoutView from '@/views/LayoutView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
 import VerificationsView from '@/views/admin/VerificationsView.vue'
-import AlumniView from '@/views/admin/AlumniView.vue'
 import TreeholeView from '@/views/admin/TreeholeView.vue'
 import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
-import GroupView from '@/views/admin/GroupView.vue'
 import WorkflowView from '@/views/admin/WorkflowView.vue'
 import TeamManageView from '@/views/admin/TeamManageView.vue'
-import InfoView from '@/views/admin/InfoView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -24,14 +21,11 @@ const router = createRouter({
       redirect: '/verifications',
       children: [
         { path: 'verifications', name: 'verifications', component: VerificationsView },
-        { path: 'alumni', name: 'alumni', component: AlumniView },
         { path: 'treehole', name: 'treehole', component: TreeholeView },
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'chat', name: 'chat', component: ChatView },
-        { path: 'groups', name: 'groups', component: GroupView },
         { path: 'workflow', name: 'workflow', component: WorkflowView },
         { path: 'teams', name: 'teams', component: TeamManageView },
-        { path: 'info', name: 'info', component: InfoView },
       ],
     },
   ],
