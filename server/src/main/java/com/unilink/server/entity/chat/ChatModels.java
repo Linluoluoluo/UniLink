@@ -13,39 +13,12 @@ public final class ChatModels {
         private Long id;
         private Long schoolId;
         private String nickname;
+        private String avatar;
         private String college;
         private String academy;
         private String major;
         private String authStatus;
         private String role;
-    }
-
-    @Data
-    public static class FriendRequestRow {
-        private Long id;
-        private Long schoolId;
-        private Long fromUserId;
-        private Long toUserId;
-        private String status;
-        private String peerNickname;
-        private LocalDateTime createdAt;
-    }
-
-    @Data
-    public static class FriendshipRow {
-        private Long id;
-        private Long schoolId;
-        private Long userLow;
-        private Long userHigh;
-        private String status;
-        private LocalDateTime updatedAt;
-    }
-
-    @Data
-    public static class FriendItemRow {
-        private Long peerId;
-        private String peerNickname;
-        private LocalDateTime updatedAt;
     }
 
     @Data
@@ -69,6 +42,10 @@ public final class ChatModels {
         private Long schoolId;
         private Long userLow;
         private Long userHigh;
+        private String requestState;
+        private Long initiatorId;
+        private Long lowReadId;
+        private Long highReadId;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
     }
@@ -78,8 +55,12 @@ public final class ChatModels {
         private Long id;
         private Long peerId;
         private String peerNickname;
+        private String peerAvatar;
+        private String requestState;
+        private Long initiatorId;
         private String lastContent;
         private LocalDateTime lastAt;
+        private Long unreadCount;
     }
 
     @Data
@@ -89,14 +70,8 @@ public final class ChatModels {
         private Long senderId;
         private String senderNickname;
         private String content;
+        private String imageUrl;
         private LocalDateTime createdAt;
-    }
-
-    @Data
-    public static class IceRow {
-        private Long id;
-        private Long conversationId;
-        private String topics;
     }
 
     @Data
@@ -107,17 +82,6 @@ public final class ChatModels {
         private String lastContent;
         private LocalDateTime lastAt;
         private Long messageCount;
-    }
-
-    @Data
-    public static class AdminFriendRow {
-        private Long id;
-        private Long userLow;
-        private Long userHigh;
-        private String lowNickname;
-        private String highNickname;
-        private String status;
-        private LocalDateTime updatedAt;
     }
 
     @Data

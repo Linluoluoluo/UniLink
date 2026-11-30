@@ -1,48 +1,28 @@
 import { API_BASE_URL } from '@/config'
-import { getToken, request } from '@/utils/request'
+import { getToken, request, upload } from '@/utils/request'
 
 export interface PageResult<T> { items: T[]; total: number; page: number; pageSize: number }
-export interface ChatUser { userId: string; nickname: string; college: string | null; academy: string | null; major: string | null }
-export interface FriendRequest { id: string; userId: string; nickname: string; status: string; createdAt: string }
-export interface FriendItem { userId: string; nickname: string; since: string }
 export interface BlockItem { id: string; userId: string; nickname: string; createdAt: string | null }
-export interface SendLimit { allowed: boolean; retryAfterSeconds: number; friend: boolean }
+/** state：new 未发过 / pending 已发一条等对方确认 / accepted 已确认可互聊 / rejected 被拒绝 */
+export type GateState = 'new' | 'pending' | 'accepted' | 'rejected'
+export interface SendLimit { allowed: boolean; imageAllowed: boolean; state: GateState }
 export interface ConversationItem {
-  id: string; peerUserId: string; peerNickname: string; friend: boolean
-  blockedByMe: boolean; blockedByPeer: boolean
-  lastContent: string | null; lastAt: string | null
+  id: string; peerUserId: string; peerNickname: string; peerAvatar: string | null
+  blockedByMe: boolean; blockedByPeer: boolean; state: GateState; awaitingMyReply: boolean
+  lastContent: string | null; lastAt: string | null; unreadCount: number
 }
 export interface ConversationDetail {
-  id: string; peerUserId: string; peerNickname: string; friend: boolean
-  blockedByMe: boolean; blockedByPeer: boolean; sendLimit: SendLimit; topics: string[]
+  id: string; peerUserId: string; peerNickname: string; peerAvatar: string | null
+  blockedByMe: boolean; blockedByPeer: boolean; sendLimit: SendLimit
 }
 export interface ChatMessage {
-  id: string; conversationId: string; senderId: string; senderNickname: string; content: string; createdAt: string
+  id: string; conversationId: string; senderId: string; senderNickname: string
+  content: string; imageUrl: string | null; createdAt: string
 }
 export interface MessagePage { items: ChatMessage[]; hasMore: boolean }
-export interface SendResult { message: ChatMessage; sendLimit: SendLimit; topics: string[] }
+export interface SendResult { message: ChatMessage; sendLimit: SendLimit }
+export interface Unread { total: number }
 
-export function searchUsers(keyword: string) {
-  return request<ChatUser[]>({ url: '/chat/users', data: { keyword } })
-}
-export function requestFriend(peerUserId: string) {
-  return request<FriendRequest>({ url: '/chat/friends/requests', method: 'POST', data: { peerUserId } })
-}
-export function listRequests(box: 'incoming' | 'outgoing', page: number) {
-  return request<PageResult<FriendRequest>>({ url: '/chat/friends/requests', data: { box, page, pageSize: 20 } })
-}
-export function acceptRequest(id: string) {
-  return request<FriendItem>({ url: `/chat/friends/requests/${id}/accept`, method: 'POST' })
-}
-export function rejectRequest(id: string) {
-  return request<null>({ url: `/chat/friends/requests/${id}/reject`, method: 'POST' })
-}
-export function listFriends(page: number) {
-  return request<PageResult<FriendItem>>({ url: '/chat/friends', data: { page, pageSize: 20 } })
-}
-export function deleteFriend(userId: string) {
-  return request<null>({ url: `/chat/friends/${userId}`, method: 'DELETE' })
-}
 export function blockUser(peerUserId: string) {
   return request<BlockItem>({ url: '/chat/blocks', method: 'POST', data: { peerUserId } })
 }
@@ -67,11 +47,22 @@ export function listMessages(id: string, cursor: { beforeId?: string; afterId?: 
   if (cursor.afterId) data.afterId = cursor.afterId
   return request<MessagePage>({ url: `/chat/conversations/${id}/messages`, data })
 }
-export function sendMessage(id: string, content: string, clientId?: string) {
-  return request<SendResult>({ url: `/chat/conversations/${id}/messages`, method: 'POST', data: { content, clientId } })
+export function sendMessage(id: string, payload: { content?: string; imageUrl?: string }, clientId?: string) {
+  return request<SendResult>({ url: `/chat/conversations/${id}/messages`, method: 'POST', data: { ...payload, clientId } })
 }
-export function sendIcebreaker(id: string, topic: string) {
-  return request<SendResult>({ url: `/chat/conversations/${id}/icebreaker`, method: 'POST', data: { topic } })
+export function markConversationRead(id: string, messageId?: string) {
+  return request<Unread>({
+    url: `/chat/conversations/${id}/read`,
+    method: 'POST',
+    data: messageId ? { messageId } : {},
+    showErrToast: false,
+  })
+}
+export function fetchUnread() {
+  return request<Unread>({ url: '/chat/unread', showErrToast: false })
+}
+export function uploadChatImage(filePath: string) {
+  return upload<{ imageUrl: string }>('/chat/images', filePath)
 }
 
 export function chatSocketUrl(): string {
@@ -85,23 +76,6 @@ export function chatSocketUrl(): string {
     return `${protocol}//${location.host}${API_BASE_URL}${path}`
   }
   return ''
-}
-
-export function requestStatus(status: string) {
-  if (status === 'pending') return '待处理'
-  if (status === 'accepted') return '已同意'
-  if (status === 'rejected') return '已拒绝'
-  return status
-}
-
-export function waitText(seconds: number) {
-  const safe = Math.max(0, seconds)
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const remain = safe % 60
-  if (hours > 0) return `${hours}小时${minutes}分${remain}秒`
-  if (minutes > 0) return `${minutes}分${remain}秒`
-  return `${remain}秒`
 }
 
 export function compareMessageId(left: string, right: string) {

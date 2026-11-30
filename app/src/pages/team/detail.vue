@@ -9,7 +9,7 @@
       <view class="ul-page-header detail-hero">
         <view>
           <view class="head-tags">
-            <text class="ul-tag">{{ team.competitionName }}</text>
+            <text class="ul-tag">{{ team.category === 'research' ? '科研' : '竞赛' }} · {{ team.competitionName }}</text>
             <text class="ul-tag" :class="team.status === 'closed' ? 'ul-tag--gray' : 'ul-tag--green'">{{ statusLabel(team) }}</text>
           </view>
           <text class="ul-title">{{ team.name }}</text>
@@ -43,7 +43,7 @@
         <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen">成员 · {{ team.members.length }}<text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button>
         <view v-if="membersOpen" class="member-list">
           <view v-for="member in team.members" :key="member.userId" class="member-row">
-            <text class="ul-avatar">{{ nameInitial(member.nickname) }}</text>
+            <UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="36" />
             <view class="member-info">
               <text class="member-name">{{ member.nickname }}</text>
               <text class="ul-muted">{{ member.owner ? '队长' : '队员' }}</text>
@@ -58,7 +58,7 @@
           <view v-for="application in applications" :key="application.id" class="application-card">
             <view class="ul-row">
               <view class="member-row">
-                <text class="ul-avatar">{{ nameInitial(application.nickname) }}</text>
+                <UserAvatar :user-id="application.userId" :nickname="application.nickname" :size="36" />
                 <view class="member-info">
                   <text class="member-name">{{ application.nickname }}</text>
                   <text class="ul-muted">{{ beijingTime(application.createdAt) }} 申请</text>
@@ -78,7 +78,7 @@
         </view>
       </view>
 
-      <view v-if="team.joined || team.owner" class="utility-actions"><button v-if="team.joined" class="ul-secondary" @click="openTeamGroup">进入队伍群聊</button><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button></view>
+      <view v-if="team.owner" class="utility-actions"><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button></view>
       <view v-if="team.owner || team.joined || team.status === 'closed'" class="action-panel">
         <button v-if="team.owner" class="ul-secondary action-btn" :disabled="refreshing" @click="load">{{ refreshing ? '刷新中…' : '↻ 刷新队伍' }}</button>
         <text v-else-if="team.joined && !team.owner" class="ul-muted joined-note">你已在队伍中</text>
@@ -102,6 +102,7 @@
         </view>
       </view>
     </template>
+    <UserCardPopup />
   </view>
 </template>
 
@@ -111,8 +112,10 @@ import { request } from '@/utils/request'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import {
   applyTeam, beijingTime, decideTeamApplication, getTeam, leaveTeam, listSkillTags,
-  listTeamApplications, nameInitial, statusLabel, type SkillTag, type Team, type TeamApplication, type TeamGap,
+  listTeamApplications, statusLabel, type SkillTag, type Team, type TeamApplication, type TeamGap,
 } from '@/api/team'
+import UserAvatar from '@/components/UserAvatar.vue'
+import UserCardPopup from '@/components/UserCardPopup.vue'
 import { ensureCampus } from '../buddy/guard'
 
 const membersOpen = ref(false)
@@ -136,7 +139,6 @@ function canApply(gap: TeamGap) { return student.value && !team.value?.owner && 
 function gapProgress(gap: TeamGap) { return gap.count > 0 ? Math.min((gap.filled + gap.reserved) / gap.count * 100, 100) : 0 }
 function deadlineLabel(value: string | null) { return value ? value.slice(5, 10).replace('-', '/') : '未设定' }
 function viewInvitation(id: string) { uni.navigateTo({ url: `/pages/team/invitation?id=${id}` }) }
-async function openTeamGroup() { try { const g = await request<{ id: string }>({ url: `/groups/from-team/${teamId}`, method: 'POST' }); uni.navigateTo({ url: `/pages/group/room?id=${g.id}` }) } catch (e) { console.error(e) } }
 function cancelTeam() { uni.showModal({ title: '取消队伍', content: '将关闭招募与未确认邀请，是否继续？', success: r => { if (r.confirm) request({ url: `/team/teams/${teamId}/cancel`, method: 'POST', data: { reason: '队长取消' } }).then(load).catch(e => console.error(e)) } }) }
 
 async function load() {

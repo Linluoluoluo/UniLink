@@ -8,9 +8,8 @@
       <view class="ul-panel join-panel">
         <view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
         <text class="join-tip">{{ joinTip }}</text>
-        <view v-if="post.organizer" class="rf-tag">你是发起人</view><view class="organizer-profile"><text class="ul-avatar">{{ nameInitial(post.authorNickname) }}</text><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">本局发起人</text></view></view>
+        <view v-if="post.organizer" class="rf-tag">你是发起人</view><view class="organizer-profile"><UserAvatar :user-id="organizerId" :nickname="post.authorNickname" :size="40" /><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">本局发起人</text></view></view>
         <button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button>
-        <button v-if="post.joined" class="ul-secondary organizer-chat" :disabled="groupBusy" @click="openGroup">{{ groupBusy ? '正在打开…' : '活动群聊' }}</button>
       </view>
       <view v-if="post.content" class="ul-panel description-block"><text class="ul-section-title">活动说明</text><text class="content">{{ post.content }}</text></view>
       <view v-if="!post.organizer && !unavailable" class="ul-panel exit-rules" aria-label="退出规则">
@@ -26,7 +25,7 @@
           <view v-for="req in post.leaveRequests" :key="req.id" class="leave-request-card">
             <view class="ul-row">
               <view class="member-profile">
-                <text class="ul-avatar">{{ nameInitial(req.nickname) }}</text>
+                <UserAvatar :user-id="req.userId" :nickname="req.nickname" :size="36" />
                 <view><text class="member-name">{{ req.nickname }}</text><text class="ul-muted">申请临期退出</text></view>
               </view>
               <button class="ul-secondary mini-chat" @click="openChat(req.userId)">私聊沟通</button>
@@ -46,19 +45,9 @@
       </view>
       <view class="ul-panel members-panel">
         <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen"><text>参与成员 · {{ post.members.length }}</text><text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button><template v-if="membersOpen">
-          <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><text class="ul-avatar">{{ nameInitial(member.nickname) }}</text><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view></view><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button></view></view>
+          <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="36" /><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view></view><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button></view></view>
           <button class="rf-link" :disabled="loading" @click="load">刷新状态</button>
         </template>
-      </view>
-    </view>
-    <view v-if="naming && post" class="name-mask">
-      <view class="ul-panel name-card">
-        <text class="ul-section-title">活动群聊</text>
-        <input v-model="groupName" class="ul-input" maxlength="40" aria-label="建群时使用的群名" :placeholder="post.title">
-        <view class="name-actions">
-          <button class="ul-secondary" @click="naming = false">取消</button>
-          <button class="ul-primary" :disabled="groupBusy" @click="createGroup">{{ groupBusy ? '正在打开…' : '进入群聊' }}</button>
-        </view>
       </view>
     </view>
     <view v-if="leaveModalOpen && post" class="name-mask" @click="leaveModalOpen = false">
@@ -74,11 +63,12 @@
     </view>
     <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="post && !post.organizer" class="rf-dock">
-      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '校友不可加入' : '加入搭子局 →' }}</button>
+      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '仅在校生可加入' : '加入搭子局 →' }}</button>
       <button v-else-if="myLeaveRequest" class="ul-secondary" disabled>等待发起人确认退局</button>
       <button v-else class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '活动已开始，不可退出' : withinTwoHours ? '申请退出（需私聊说明理由）' : '退出搭子局' }}</button>
     </view>
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
+    <UserCardPopup />
   </view>
 </template>
 
@@ -86,15 +76,14 @@
 import ActivityActions from '@/components/ActivityActions.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, requestLeaveBuddy, categoryIcon, categoryLabel, nameInitial, beijingTime, hasStarted, type BuddyPost } from '@/api/buddy'
+import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, requestLeaveBuddy, categoryIcon, categoryLabel, beijingTime, hasStarted, type BuddyPost } from '@/api/buddy'
 import { respondChange } from '@/api/activity'
-import { createGroupFromBuddy } from '@/api/group'
+import UserAvatar from '@/components/UserAvatar.vue'
+import UserCardPopup from '@/components/UserCardPopup.vue'
 import { ensureCampus } from './guard'
 
 const membersOpen = ref(false)
-const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true), student = ref(false), meId = ref(''), groupBusy = ref(false)
-const naming = ref(false)
-const groupName = ref('')
+const post = ref<BuddyPost | null>(null), busy = ref(false), loading = ref(true), student = ref(false), meId = ref('')
 const leaveModalOpen = ref(false)
 const leaveReason = ref('')
 const clockNow = ref(Date.now())
@@ -197,21 +186,6 @@ async function decideLeave(changeId: string, action: 'accept' | 'reject') {
   } finally { busy.value = false }
 }
 function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}${peerId === organizerId.value ? `&activityId=${id}` : ''}` }) }
-function openGroup() {
-  groupName.value = ''
-  if (post.value?.organizer) naming.value = true
-  else void createGroup()
-}
-async function createGroup() {
-  if (!id || groupBusy.value) return
-  groupBusy.value = true
-  try {
-    const group = await createGroupFromBuddy(id, groupName.value.trim())
-    naming.value = false
-    uni.navigateTo({ url: `/pages/group/room?id=${group.id}` })
-  } catch (error) { console.error(error) }
-  finally { groupBusy.value = false }
-}
 </script>
 
 <style scoped src="./buddy-ui.css"></style>

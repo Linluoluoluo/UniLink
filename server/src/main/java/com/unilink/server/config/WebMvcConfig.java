@@ -40,6 +40,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/auth/login",
                         "/auth/login-password",
                         "/auth/reset-password",
+                        "/chat/images/*",
                         "/ws/**");
         registry.addInterceptor(new AdminInterceptor())
                 .addPathPatterns("/admin/**");

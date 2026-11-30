@@ -3,7 +3,6 @@ package com.unilink.server.controller.chat;
 import com.unilink.server.common.R;
 import com.unilink.server.dto.chat.ChatDtos.AdminBlockVO;
 import com.unilink.server.dto.chat.ChatDtos.AdminConversationVO;
-import com.unilink.server.dto.chat.ChatDtos.AdminFriendVO;
 import com.unilink.server.dto.chat.ChatDtos.MessagePageVO;
 import com.unilink.server.dto.chat.ChatDtos.PageVO;
 import com.unilink.server.service.chat.ChatService;
@@ -33,12 +32,6 @@ public class ChatAdminController {
     public R<MessagePageVO> messages(@RequestParam Long schoolId, @PathVariable Long id,
             @RequestParam(defaultValue = "50") int limit) {
         return R.ok(service.adminMessages(schoolId, id, limit));
-    }
-
-    @GetMapping("/friendships")
-    public R<PageVO<AdminFriendVO>> friendships(@RequestParam Long schoolId,
-            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return R.ok(service.adminFriends(schoolId, page, pageSize));
     }
 
     @GetMapping("/blocks")

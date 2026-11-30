@@ -1,9 +1,6 @@
 package com.unilink.server.service.chat;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.unilink.server.chat.ChatErrorCode;
 import com.unilink.server.chat.ChatRateLimitException;
 import com.unilink.server.common.BizException;
@@ -12,75 +9,62 @@ import com.unilink.server.common.TimeZones;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.dto.chat.ChatDtos.AdminBlockVO;
 import com.unilink.server.dto.chat.ChatDtos.AdminConversationVO;
-import com.unilink.server.dto.chat.ChatDtos.AdminFriendVO;
 import com.unilink.server.dto.chat.ChatDtos.BlockVO;
 import com.unilink.server.dto.chat.ChatDtos.ConversationDetailVO;
 import com.unilink.server.dto.chat.ChatDtos.ConversationItemVO;
-import com.unilink.server.dto.chat.ChatDtos.FriendRequestVO;
-import com.unilink.server.dto.chat.ChatDtos.FriendVO;
+import com.unilink.server.dto.chat.ChatDtos.ImageVO;
 import com.unilink.server.dto.chat.ChatDtos.MessagePageVO;
 import com.unilink.server.dto.chat.ChatDtos.MessageVO;
 import com.unilink.server.dto.chat.ChatDtos.PageVO;
 import com.unilink.server.dto.chat.ChatDtos.SendLimitVO;
 import com.unilink.server.dto.chat.ChatDtos.SendResultVO;
-import com.unilink.server.dto.chat.ChatDtos.UserBriefVO;
+import com.unilink.server.dto.chat.ChatDtos.UnreadVO;
 import com.unilink.server.entity.chat.ChatModels.BlockRow;
 import com.unilink.server.entity.chat.ChatModels.ConversationListRow;
 import com.unilink.server.entity.chat.ChatModels.ConversationRow;
-import com.unilink.server.entity.chat.ChatModels.FriendRequestRow;
-import com.unilink.server.entity.chat.ChatModels.FriendshipRow;
-import com.unilink.server.entity.chat.ChatModels.IceRow;
 import com.unilink.server.entity.chat.ChatModels.MessageRow;
 import com.unilink.server.entity.chat.ChatModels.Peer;
+import com.unilink.server.entity.chat.ConversationGate;
 import com.unilink.server.mapper.SchoolMapper;
+import com.unilink.server.mapper.chat.ChatFlowMapper;
 import com.unilink.server.mapper.chat.ChatMapper;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+/** 一对一私聊：陌生人先发一条、对方确认后互聊；支持拉黑、未读红点与图片消息。 */
 @Service
 public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
-    private static final int MAX_TOPICS = 6;
-    private static final List<String> GENERIC_TOPICS = List.of(
-            "最近校园里有什么新鲜事？",
-            "有没有想一起试试的小计划？",
-            "你一般喜欢在校园哪个角落待着？");
-    private static final Map<String, String> CATEGORIES = Map.of(
-            "meal", "吃饭",
-            "sport", "运动",
-            "study", "自习",
-            "carpool", "拼车",
-            "show", "演出",
-            "other", "其他");
+    static final String IMAGE_PREVIEW = "[图片]";
+    static final String IMAGE_PATH = "/chat/images/";
 
     private final ChatMapper mapper;
     private final SchoolMapper schools;
-    private final ObjectMapper json;
     private final ChatNotifier notifier;
     private final Clock clock;
     @Autowired private ChatFlowService flow;
-    @Autowired private com.unilink.server.mapper.chat.ChatFlowMapper delivery;
+    @Autowired private ChatFlowMapper delivery;
+    @Autowired private ChatImageStorage images;
 
     @Autowired
-    public ChatService(ChatMapper mapper, SchoolMapper schools, ObjectMapper json, ChatNotifier notifier) {
-        this(mapper, schools, json, notifier, Clock.system(TimeZones.SHANGHAI));
+    public ChatService(ChatMapper mapper, SchoolMapper schools, ChatNotifier notifier) {
+        this(mapper, schools, notifier, Clock.system(TimeZones.SHANGHAI));
     }
 
-    ChatService(ChatMapper mapper, SchoolMapper schools, ObjectMapper json, ChatNotifier notifier, Clock clock) {
+    ChatService(ChatMapper mapper, SchoolMapper schools, ChatNotifier notifier, Clock clock) {
         this.mapper = mapper;
         this.schools = schools;
-        this.json = json;
         this.notifier = notifier;
         this.clock = clock;
     }
@@ -91,86 +75,6 @@ public class ChatService {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
         UserContext.set(user.getId(), user.getSchoolId(), user.getRole(), user.getAuthStatus());
-    }
-
-    public List<UserBriefVO> searchUsers(String keyword) {
-        long schoolId = school();
-        String cleaned = cleanKeyword(keyword);
-        return mapper.search(schoolId, me(), cleaned, 20).stream().map(this::brief).toList();
-    }
-
-    @Transactional
-    public FriendRequestVO requestFriend(Long peerUserId) {
-        long schoolId = school();
-        Peer peer = peerOrThrow(schoolId, peerUserId);
-        long self = me();
-        ensureNotBlocked(schoolId, self, peer.getId(), "你与对方存在拉黑关系，无法添加好友");
-        if (activeFriend(schoolId, self, peer.getId())) {
-            throw new BizException(ChatErrorCode.ALREADY_FRIENDS);
-        }
-        if (mapper.pending(schoolId, self, peer.getId()) != null) {
-            throw new BizException(ChatErrorCode.REQUEST_PENDING);
-        }
-        if (mapper.pending(schoolId, peer.getId(), self) != null) {
-            throw new BizException(ChatErrorCode.INCOMING_PENDING);
-        }
-        LocalDateTime now = now();
-        long id = IdWorker.getId();
-        mapper.insertRequest(id, schoolId, self, peer.getId(), now);
-        return new FriendRequestVO(sid(id), sid(peer.getId()), peer.getNickname(), "pending", now);
-    }
-
-    public PageVO<FriendRequestVO> listRequests(String box, int page, int size) {
-        long schoolId = school();
-        if (!"incoming".equals(box) && !"outgoing".equals(box)) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "未知申请列表");
-        }
-        page(page, size);
-        long self = me();
-        List<FriendRequestVO> items = mapper.requests(schoolId, self, box, offset(page, size), size).stream()
-                .map(row -> new FriendRequestVO(sid(row.getId()), sid(peerOf(row, box)), row.getPeerNickname(),
-                        row.getStatus(), row.getCreatedAt()))
-                .toList();
-        return new PageVO<>(items, mapper.requestCount(schoolId, self, box), page, size);
-    }
-
-    @Transactional
-    public FriendVO accept(Long requestId) {
-        long schoolId = school();
-        FriendRequestRow row = requireIncoming(schoolId, requestId);
-        ensureNotBlocked(schoolId, row.getToUserId(), row.getFromUserId(), "你与对方存在拉黑关系，无法添加好友");
-        activate(schoolId, row.getFromUserId(), row.getToUserId());
-        mapper.setRequestStatus(schoolId, row.getId(), "accepted", now());
-        Peer peer = mapper.peer(schoolId, row.getFromUserId());
-        return new FriendVO(sid(row.getFromUserId()), peer == null ? "同学" : peer.getNickname(), now());
-    }
-
-    @Transactional
-    public void reject(Long requestId) {
-        long schoolId = school();
-        FriendRequestRow row = requireIncoming(schoolId, requestId);
-        mapper.setRequestStatus(schoolId, row.getId(), "rejected", now());
-    }
-
-    public PageVO<FriendVO> listFriends(int page, int size) {
-        long schoolId = school();
-        page(page, size);
-        long self = me();
-        List<FriendVO> items = mapper.friends(schoolId, self, offset(page, size), size).stream()
-                .map(row -> new FriendVO(sid(row.getPeerId()), row.getPeerNickname(), row.getUpdatedAt()))
-                .toList();
-        return new PageVO<>(items, mapper.friendCount(schoolId, self), page, size);
-    }
-
-    @Transactional
-    public void deleteFriend(Long peerUserId) {
-        long schoolId = school();
-        peerOrThrow(schoolId, peerUserId);
-        FriendshipRow row = mapper.lockFriendship(schoolId, low(me(), peerUserId), high(me(), peerUserId));
-        if (row == null || !"active".equals(row.getStatus())) {
-            throw new BizException(ChatErrorCode.NOT_FRIEND);
-        }
-        mapper.setFriendshipStatus(schoolId, row.getId(), "dissolved", now());
     }
 
     @Transactional
@@ -184,8 +88,6 @@ public class ChatService {
         if (existing == null) {
             mapper.insertBlock(id, schoolId, self, peer.getId(), now);
         }
-        dissolve(schoolId, self, peer.getId());
-        mapper.rejectPendingBetween(schoolId, self, peer.getId(), now);
         return new BlockVO(sid(id), sid(peer.getId()), peer.getNickname(), existing == null ? now : null);
     }
 
@@ -225,11 +127,18 @@ public class ChatService {
             long peerId = row.getPeerId();
             boolean blockedByMe = mapper.findBlock(schoolId, self, peerId) != null;
             boolean blockedByPeer = mapper.findBlock(schoolId, peerId, self) != null;
-            items.add(new ConversationItemVO(sid(row.getId()), sid(peerId), row.getPeerNickname(),
-                    activeFriend(schoolId, self, peerId), blockedByMe, blockedByPeer,
-                    row.getLastContent(), row.getLastAt()));
+            boolean awaitingMyReply = ChatFlowService.PENDING.equals(row.getRequestState())
+                    && row.getInitiatorId() != null && row.getInitiatorId() != self;
+            items.add(new ConversationItemVO(sid(row.getId()), sid(peerId), row.getPeerNickname(), row.getPeerAvatar(),
+                    blockedByMe, blockedByPeer, row.getRequestState(), awaitingMyReply,
+                    row.getLastContent(), row.getLastAt(), row.getUnreadCount() == null ? 0 : Math.toIntExact(row.getUnreadCount())));
         }
-        return new PageVO<>(items, mapper.conversationCount(schoolId, self), page, size);
+        return new PageVO<>(items, mapper.visibleConversationCount(schoolId, self), page, size);
+    }
+
+    public UnreadVO unread() {
+        long schoolId = school();
+        return new UnreadVO(unreadTotal(schoolId, me()));
     }
 
     @Transactional
@@ -254,43 +163,62 @@ public class ChatService {
             rows = new ArrayList<>(rows.subList(0, limit));
         }
         if (afterId == null) {
-            java.util.Collections.reverse(rows);
+            Collections.reverse(rows);
         }
         return new MessagePageVO(rows.stream().map(this::message).toList(), hasMore);
     }
 
+    /** 把会话标记为已读到 messageId（为空则到最新一条），并推送新的未读总数。 */
     @Transactional
-    public SendResultVO send(Long conversationId, String content) { return send(conversationId,content,null); }
-
-    @Transactional
-    public SendResultVO send(Long conversationId, String content,String clientId) {
+    public UnreadVO markRead(Long conversationId, Long messageId) {
         long schoolId = school();
-        ConversationRow conversation = requireMember(schoolId, conversationId, true);
-        String clean=normalize(content);
-        if(clientId!=null) {
-            if(!clientId.matches("[A-Za-z0-9_-]{8,80}")) throw new BizException(ErrorCode.BAD_REQUEST,"消息标识不合法");
-            MessageRow previous=delivery.delivered(schoolId,me(),clientId);
-            if(previous!=null) {
-                if(!conversationId.equals(previous.getConversationId()) || !clean.equals(previous.getContent())) throw new BizException(ErrorCode.BAD_REQUEST,"消息标识与原内容不一致");
-                return new SendResultVO(message(previous),limitOf(schoolId,conversationId,me(),peerId(conversation,me()),activeFriend(schoolId,me(),peerId(conversation,me()))),List.of());
-            }
-        }
-        SendResultVO result=doSend(schoolId,conversation,clean);
-        if(clientId!=null) delivery.client(schoolId,Long.parseLong(result.message().id()),clientId);
-        return result;
+        long self = me();
+        ConversationRow conversation = requireMember(schoolId, conversationId, false);
+        long latest = mapper.latestMessageId(schoolId, conversation.getId());
+        long target = messageId == null ? latest : Math.min(messageId, latest);
+        advanceRead(schoolId, conversation, self, target);
+        UnreadVO unread = new UnreadVO(unreadTotal(schoolId, self));
+        notifier.notifyUser(self, "unread", unread);
+        return unread;
+    }
+
+    public ImageVO uploadImage(MultipartFile file) {
+        school();
+        return new ImageVO(IMAGE_PATH + images.store(file));
+    }
+
+    public ChatImageStorage.StoredImage image(String name) {
+        return images.load(name);
     }
 
     @Transactional
-    public SendResultVO sendTopic(Long conversationId, String topic) {
+    public SendResultVO send(Long conversationId, String content) {
+        return send(conversationId, content, null, null);
+    }
+
+    @Transactional
+    public SendResultVO send(Long conversationId, String content, String imageUrl, String clientId) {
         long schoolId = school();
         ConversationRow conversation = requireMember(schoolId, conversationId, true);
-        if (mapper.messageCount(schoolId, conversation.getId()) > 0) {
-            throw new BizException(ChatErrorCode.TOPIC_INVALID);
+        String imageName = imageName(imageUrl);
+        String clean = imageName != null ? IMAGE_PREVIEW : normalize(content);
+        if (clientId != null) {
+            if (!clientId.matches("[A-Za-z0-9_-]{8,80}")) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "消息标识不合法");
+            }
+            MessageRow previous = delivery.delivered(schoolId, me(), clientId);
+            if (previous != null) {
+                if (!conversationId.equals(previous.getConversationId()) || !clean.equals(previous.getContent())) {
+                    throw new BizException(ErrorCode.BAD_REQUEST, "消息标识与原内容不一致");
+                }
+                return new SendResultVO(message(previous), limitOf(schoolId, conversation, me()));
+            }
         }
-        if (!visibleTopics(schoolId, conversation).contains(topic)) {
-            throw new BizException(ChatErrorCode.TOPIC_INVALID);
+        SendResultVO result = doSend(schoolId, conversation, clean, imageName);
+        if (clientId != null) {
+            delivery.client(schoolId, Long.parseLong(result.message().id()), clientId);
         }
-        return doSend(schoolId, conversation, topic);
+        return result;
     }
 
     @Transactional
@@ -306,12 +234,14 @@ public class ChatService {
         }
         LocalDateTime now = now();
         long messageId = IdWorker.getId();
-        mapper.insertMessage(messageId, schoolId, conversation.getId(), senderId, clean, now);
+        mapper.insertMessage(messageId, schoolId, conversation.getId(), senderId, clean, null, now);
         mapper.touchConversation(schoolId, conversation.getId(), now);
+        advanceRead(schoolId, conversation, senderId, messageId);
         Peer senderPeer = mapper.peer(schoolId, senderId);
         MessageVO message = new MessageVO(sid(messageId), sid(conversation.getId()), sid(senderId),
-                senderPeer == null ? "同学" : senderPeer.getNickname(), clean, now);
+                senderPeer == null ? "同学" : senderPeer.getNickname(), clean, null, now);
         notifier.notifyUser(recipientId, "message", message);
+        notifier.notifyUser(recipientId, "unread", new UnreadVO(unreadTotal(schoolId, recipientId)));
         notifier.notifyUser(senderId, "message", message);
     }
 
@@ -334,18 +264,8 @@ public class ChatService {
             throw new BizException(ChatErrorCode.CONVERSATION_NOT_FOUND);
         }
         List<MessageRow> rows = new ArrayList<>(mapper.messages(schoolId, conversationId, null, null, limit));
-        java.util.Collections.reverse(rows);
+        Collections.reverse(rows);
         return new MessagePageVO(rows.stream().map(this::message).toList(), false);
-    }
-
-    public PageVO<AdminFriendVO> adminFriends(Long schoolId, int page, int size) {
-        requireSchool(schoolId);
-        page(page, size);
-        List<AdminFriendVO> items = mapper.adminFriends(schoolId, offset(page, size), size).stream()
-                .map(row -> new AdminFriendVO(sid(row.getId()), sid(row.getUserLow()), row.getLowNickname(),
-                        sid(row.getUserHigh()), row.getHighNickname(), row.getStatus(), row.getUpdatedAt()))
-                .toList();
-        return new PageVO<>(items, mapper.adminFriendCount(schoolId), page, size);
     }
 
     public PageVO<AdminBlockVO> adminBlocks(Long schoolId, int page, int size) {
@@ -358,126 +278,59 @@ public class ChatService {
         return new PageVO<>(items, mapper.adminBlockCount(schoolId), page, size);
     }
 
-    private SendResultVO doSend(long schoolId, ConversationRow conversation, String content) {
+    private SendResultVO doSend(long schoolId, ConversationRow conversation, String content, String imageName) {
         long self = me();
         long peer = peerId(conversation, self);
         if (mapper.blockEither(schoolId, self, peer) > 0) {
             throw new BizException(ChatErrorCode.BLOCKED);
         }
-        boolean friend = activeFriend(schoolId, self, peer);
-        SendLimitVO limit = limitOf(schoolId, conversation.getId(), self, peer, friend);
-        if (!limit.allowed()) {
-            throw new ChatRateLimitException(limit);
+        ConversationGate gate = flow.gate(schoolId, conversation.getId());
+        if (!flow.allowed(gate, self)) {
+            throw new ChatRateLimitException(limitOf(schoolId, conversation, self));
         }
-        flow.beforeSend(schoolId,conversation.getId(),self,peer,friend);
+        flow.beforeSend(schoolId, conversation.getId(), self, imageName != null);
         LocalDateTime now = now();
         long messageId = IdWorker.getId();
-        mapper.insertMessage(messageId, schoolId, conversation.getId(), self, content, now);
+        mapper.insertMessage(messageId, schoolId, conversation.getId(), self, content, imageName, now);
         mapper.touchConversation(schoolId, conversation.getId(), now);
+        advanceRead(schoolId, conversation, self, messageId);
         Peer selfPeer = mapper.peer(schoolId, self);
         MessageVO message = new MessageVO(sid(messageId), sid(conversation.getId()), sid(self),
-                selfPeer == null ? "我" : selfPeer.getNickname(), content, now);
+                selfPeer == null ? "我" : selfPeer.getNickname(), content, imageUrl(imageName), now);
         notifier.notifyUser(peer, "message", message);
+        notifier.notifyUser(peer, "unread", new UnreadVO(unreadTotal(schoolId, peer)));
         notifier.notifyUser(self, "message", message);
-        SendLimitVO next = limitOf(schoolId, conversation.getId(), self, peer, friend);
-        List<String> topics = mapper.messageCount(schoolId, conversation.getId()) > 0
-                ? List.of()
-                : visibleTopics(schoolId, conversation);
-        return new SendResultVO(message, next, topics);
+        return new SendResultVO(message, limitOf(schoolId, conversation, self));
     }
 
-    private SendLimitVO limitOf(long schoolId, long conversationId, long self, long peer, boolean friend) {
-        return new SendLimitVO(flow.allowed(schoolId,conversationId,self,friend),0,friend);
+    private int unreadTotal(long schoolId, long userId) {
+        return (int) Math.min(Integer.MAX_VALUE, mapper.unreadTotal(schoolId, userId));
+    }
+
+    private void advanceRead(long schoolId, ConversationRow conversation, long user, long messageId) {
+        if (messageId <= 0) {
+            return;
+        }
+        if (conversation.getUserLow() == user) {
+            mapper.markLowRead(schoolId, conversation.getId(), messageId);
+        } else {
+            mapper.markHighRead(schoolId, conversation.getId(), messageId);
+        }
+    }
+
+    private SendLimitVO limitOf(long schoolId, ConversationRow conversation, long self) {
+        ConversationGate gate = flow.gate(schoolId, conversation.getId());
+        boolean blocked = mapper.blockEither(schoolId, self, peerId(conversation, self)) > 0;
+        boolean allowed = !blocked && flow.allowed(gate, self);
+        return new SendLimitVO(allowed, allowed && flow.imageAllowed(gate), gate.getRequestState());
     }
 
     private ConversationDetailVO detailOf(long schoolId, ConversationRow conversation, Peer peer) {
         long self = me();
-        boolean friend = activeFriend(schoolId, self, peer.getId());
         boolean blockedByMe = mapper.findBlock(schoolId, self, peer.getId()) != null;
         boolean blockedByPeer = mapper.findBlock(schoolId, peer.getId(), self) != null;
-        SendLimitVO limit = (blockedByMe || blockedByPeer)
-                ? new SendLimitVO(false, 0, friend)
-                : limitOf(schoolId, conversation.getId(), self, peer.getId(), friend);
-        return new ConversationDetailVO(sid(conversation.getId()), sid(peer.getId()), peer.getNickname(), friend,
-                blockedByMe, blockedByPeer, limit, visibleTopics(schoolId, conversation));
-    }
-
-    private List<String> visibleTopics(long schoolId, ConversationRow conversation) {
-        if (mapper.messageCount(schoolId, conversation.getId()) > 0) {
-            return List.of();
-        }
-        IceRow existing = mapper.ice(schoolId, conversation.getId());
-        if (existing != null) {
-            return readTopics(existing.getTopics());
-        }
-        List<String> topics = buildTopics(schoolId, conversation.getUserLow(), conversation.getUserHigh());
-        try {
-            mapper.insertIce(IdWorker.getId(), schoolId, conversation.getId(), writeTopics(topics), now());
-        } catch (DuplicateKeyException e) {
-            IceRow raced = mapper.ice(schoolId, conversation.getId());
-            if (raced == null) {
-                throw new IllegalStateException("icebreaker insert failed", e);
-            }
-            return readTopics(raced.getTopics());
-        }
-        return topics;
-    }
-
-    private List<String> buildTopics(long schoolId, long userLow, long userHigh) {
-        List<String> topics = new ArrayList<>();
-        for (String title : mapper.sharedBuddyTitles(schoolId, userLow, userHigh)) {
-            if (title != null && !title.isBlank()) {
-                topics.add("我们一起参加过「" + title.trim() + "」");
-            }
-        }
-        for (String category : mapper.sharedCategories(schoolId, userLow, userHigh)) {
-            String label = CATEGORIES.get(category);
-            if (label != null) {
-                topics.add("我们都参加过" + label + "类搭子");
-            }
-        }
-        Peer left = mapper.peer(schoolId, userLow);
-        Peer right = mapper.peer(schoolId, userHigh);
-        if (left != null && right != null) {
-            addPlace(topics, left.getCollege(), right.getCollege());
-            addPlace(topics, left.getAcademy(), right.getAcademy());
-            addMajor(topics, left.getMajor(), right.getMajor());
-        }
-        if (topics.isEmpty()) {
-            topics.addAll(GENERIC_TOPICS);
-        } else {
-            topics.add(GENERIC_TOPICS.get(0));
-        }
-        if (topics.size() > MAX_TOPICS) {
-            return List.copyOf(topics.subList(0, MAX_TOPICS));
-        }
-        return List.copyOf(topics);
-    }
-
-    private void addPlace(List<String> topics, String mine, String theirs) {
-        String shared = sharedText(mine, theirs);
-        if (shared != null) {
-            topics.add("我们都在" + shared);
-        }
-    }
-
-    private void addMajor(List<String> topics, String mine, String theirs) {
-        String shared = sharedText(mine, theirs);
-        if (shared != null) {
-            topics.add("我们的专业都是" + shared);
-        }
-    }
-
-    private String sharedText(String mine, String theirs) {
-        if (mine == null || theirs == null) {
-            return null;
-        }
-        String left = mine.trim();
-        String right = theirs.trim();
-        if (left.isEmpty() || !left.equals(right)) {
-            return null;
-        }
-        return left;
+        return new ConversationDetailVO(sid(conversation.getId()), sid(peer.getId()), peer.getNickname(), peer.getAvatar(),
+                blockedByMe, blockedByPeer, limitOf(schoolId, conversation, self));
     }
 
     private ConversationRow ensurePair(long schoolId, long userLow, long userHigh) {
@@ -497,45 +350,6 @@ public class ChatService {
         return row;
     }
 
-    private void activate(long schoolId, long userA, long userB) {
-        long userLow = low(userA, userB);
-        long userHigh = high(userA, userB);
-        FriendshipRow row = mapper.lockFriendship(schoolId, userLow, userHigh);
-        if (row == null) {
-            mapper.insertFriendship(IdWorker.getId(), schoolId, userLow, userHigh, "active", now());
-            return;
-        }
-        if (!"active".equals(row.getStatus())) {
-            mapper.setFriendshipStatus(schoolId, row.getId(), "active", now());
-        }
-    }
-
-    private void dissolve(long schoolId, long userA, long userB) {
-        FriendshipRow row = mapper.lockFriendship(schoolId, low(userA, userB), high(userA, userB));
-        if (row != null && "active".equals(row.getStatus())) {
-            mapper.setFriendshipStatus(schoolId, row.getId(), "dissolved", now());
-        }
-    }
-
-    private boolean activeFriend(long schoolId, long userA, long userB) {
-        FriendshipRow row = mapper.findFriendship(schoolId, low(userA, userB), high(userA, userB));
-        return row != null && "active".equals(row.getStatus());
-    }
-
-    private void ensureNotBlocked(long schoolId, long userA, long userB, String message) {
-        if (mapper.blockEither(schoolId, userA, userB) > 0) {
-            throw new BizException(ChatErrorCode.BLOCKED, message);
-        }
-    }
-
-    private FriendRequestRow requireIncoming(long schoolId, Long requestId) {
-        FriendRequestRow row = mapper.lockRequest(schoolId, requestId);
-        if (row == null || !Long.valueOf(me()).equals(row.getToUserId()) || !"pending".equals(row.getStatus())) {
-            throw new BizException(ChatErrorCode.REQUEST_CLOSED);
-        }
-        return row;
-    }
-
     private ConversationRow requireMember(long schoolId, Long conversationId, boolean lock) {
         ConversationRow row = lock ? mapper.lockById(schoolId, conversationId) : mapper.findById(schoolId, conversationId);
         if (row == null || (row.getUserLow() != me() && row.getUserHigh() != me())) {
@@ -544,12 +358,23 @@ public class ChatService {
         return row;
     }
 
-    private long peerId(ConversationRow conversation, long self) {
-        return conversation.getUserLow() == self ? conversation.getUserHigh() : conversation.getUserLow();
+    private String imageName(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return null;
+        }
+        String name = imageUrl.startsWith(IMAGE_PATH) ? imageUrl.substring(IMAGE_PATH.length()) : imageUrl;
+        if (!images.exists(name)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "图片不存在，请重新上传");
+        }
+        return name;
     }
 
-    private long peerOf(FriendRequestRow row, String box) {
-        return "incoming".equals(box) ? row.getFromUserId() : row.getToUserId();
+    private static String imageUrl(String imageName) {
+        return imageName == null ? null : IMAGE_PATH + imageName;
+    }
+
+    private long peerId(ConversationRow conversation, long self) {
+        return conversation.getUserLow() == self ? conversation.getUserHigh() : conversation.getUserLow();
     }
 
     private Peer peerOrThrow(long schoolId, Long peerUserId) {
@@ -563,13 +388,9 @@ public class ChatService {
         return peer;
     }
 
-    private UserBriefVO brief(Peer peer) {
-        return new UserBriefVO(sid(peer.getId()), peer.getNickname(), peer.getCollege(), peer.getAcademy(), peer.getMajor());
-    }
-
     private MessageVO message(MessageRow row) {
         return new MessageVO(sid(row.getId()), sid(row.getConversationId()), sid(row.getSenderId()),
-                row.getSenderNickname(), row.getContent(), row.getCreatedAt());
+                row.getSenderNickname(), row.getContent(), imageUrl(row.getImageUrl()), row.getCreatedAt());
     }
 
     private String normalize(String content) {
@@ -581,35 +402,6 @@ public class ChatService {
             throw new BizException(ChatErrorCode.CONTENT_INVALID);
         }
         return trimmed;
-    }
-
-    private String cleanKeyword(String keyword) {
-        if (keyword == null) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "请输入 1 到 32 个字的昵称");
-        }
-        String cleaned = keyword.trim().replace("%", "").replace("_", "").replace("\\", "");
-        if (cleaned.isEmpty() || cleaned.length() > 32) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "请输入 1 到 32 个字的昵称");
-        }
-        return cleaned;
-    }
-
-    private List<String> readTopics(String text) {
-        try {
-            List<String> topics = json.readValue(text, new TypeReference<List<String>>() {
-            });
-            return topics == null ? List.of() : List.copyOf(topics);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("icebreaker topics invalid", e);
-        }
-    }
-
-    private String writeTopics(List<String> topics) {
-        try {
-            return json.writeValueAsString(topics);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("icebreaker topics invalid", e);
-        }
     }
 
     private void requireSchool(Long schoolId) {

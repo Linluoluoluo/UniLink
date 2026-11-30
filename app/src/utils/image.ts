@@ -1,3 +1,5 @@
+import Compressor from 'compressorjs'
+
 export function chooseImageAsBase64(): Promise<string> {
   return new Promise((resolve, reject) => {
     uni.chooseImage({
@@ -85,4 +87,46 @@ function toBase64(path: string): Promise<string> {
     })
   })
   // #endif
+}
+
+const CHAT_IMAGE_MAX_SIDE = 1280
+const CHAT_IMAGE_QUALITY = 0.8
+
+/**
+ * 选一张私聊图片并返回可上传的本地路径。H5（含安卓壳）里用成熟的开源库 Compressor.js
+ * 压到长边 1280px、JPEG 0.8；GIF 保持原样以保留动图。其他端交给 chooseImage 的 compressed。
+ */
+export function chooseChatImage(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const files: unknown = res.tempFiles
+        const first = Array.isArray(files) ? files[0] : undefined
+        if (typeof File !== 'undefined' && first instanceof File && first.type !== 'image/gif') {
+          compressFile(first).then(resolve).catch(reject)
+          return
+        }
+        const path = res.tempFilePaths[0]
+        if (path) resolve(path)
+        else reject(new Error('未选择图片'))
+      },
+      fail: reject,
+    })
+  })
+}
+
+function compressFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    new Compressor(file, {
+      quality: CHAT_IMAGE_QUALITY,
+      maxWidth: CHAT_IMAGE_MAX_SIDE,
+      maxHeight: CHAT_IMAGE_MAX_SIDE,
+      mimeType: 'image/jpeg',
+      success: (result) => resolve(URL.createObjectURL(result)),
+      error: reject,
+    })
+  })
 }

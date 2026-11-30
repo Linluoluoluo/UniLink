@@ -10,7 +10,6 @@ import com.unilink.server.dto.team.TeamDtos.*;
 import com.unilink.server.service.activity.*;
 import com.unilink.server.service.buddy.BuddyService;
 import com.unilink.server.service.chat.*;
-import com.unilink.server.service.group.GroupService;
 import com.unilink.server.service.team.*;
 import com.unilink.server.service.treehole.TreeholeService;
 import java.nio.file.*;
@@ -32,7 +31,7 @@ class WorkflowMysqlTest {
     static String database,adminUrl,testUrl,username,password;
     @Autowired JdbcTemplate jdbc;@Autowired BuddyService buddy;@Autowired ActivityService activities;
     @Autowired TeamService teams;@Autowired TeamInvitationService invitations;
-    @Autowired ChatService chat;@Autowired ChatFlowService flow;@Autowired GroupService groups;@Autowired TreeholeService treehole;
+    @Autowired ChatService chat;@Autowired ChatFlowService flow;@Autowired TreeholeService treehole;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry properties) throws Exception {
@@ -114,10 +113,9 @@ class WorkflowMysqlTest {
         assertEquals("approved_late_leave",jdbc.queryForObject("SELECT exit_reason FROM post_member WHERE post_id=? AND user_id=3002",String.class,id));
     }
 
-    @Test void consultationRequiresResponseAndDeliveryDeduplicates(){as(3001);long id=Long.parseLong(chat.open(3002L).id());var first=chat.send(id,"首次咨询","workflow_message_01");assertEquals(first.message().id(),chat.send(id,"首次咨询","workflow_message_01").message().id());assertThrows(com.unilink.server.chat.ChatRateLimitException.class,()->chat.send(id,"重复咨询","workflow_message_02"));as(3002);flow.respond(id,"accept");as(3001);chat.send(id,"正常消息1","workflow_message_03");chat.send(id,"正常消息2","workflow_message_04");assertEquals(3,count("SELECT COUNT(*) FROM chat_message WHERE conversation_id=?",id));}
+    @Test void consultationRequiresResponseAndDeliveryDeduplicates(){as(3001);long id=Long.parseLong(chat.open(3002L).id());var first=chat.send(id,"首次咨询",null,"workflow_message_01");assertEquals(first.message().id(),chat.send(id,"首次咨询",null,"workflow_message_01").message().id());assertThrows(com.unilink.server.chat.ChatRateLimitException.class,()->chat.send(id,"重复咨询",null,"workflow_message_02"));as(3002);flow.respond(id,"accept");as(3001);chat.send(id,"正常消息1",null,"workflow_message_03");chat.send(id,"正常消息2",null,"workflow_message_04");assertEquals(3,count("SELECT COUNT(*) FROM chat_message WHERE conversation_id=?",id));}
     @Test void rejectionStopsContact(){as(3001);long id=Long.parseLong(chat.open(3002L).id());chat.send(id,"咨询");as(3002);flow.respond(id,"exit");as(3001);assertThrows(com.unilink.server.chat.ChatRateLimitException.class,()->chat.send(id,"再次联系"));}
     @Test void treeholeBanDoesNotRevokeCampusIdentity(){as(3001);long id=Long.parseLong(treehole.create(new com.unilink.server.dto.treehole.TreeholeDtos.CreateReq("匿名测试")).id());as(3002);treehole.report(id,new com.unilink.server.dto.treehole.TreeholeDtos.ReportReq("违规"));long report=jdbc.queryForObject("SELECT id FROM post_report",Long.class);admin();treehole.adminResolve(report,new com.unilink.server.dto.treehole.TreeholeDtos.ResolveReq(1L,"ban","核实"));assertEquals("approved",jdbc.queryForObject("SELECT auth_status FROM unilink_user WHERE id=3001",String.class));as(3001);assertThrows(BizException.class,()->treehole.create(new com.unilink.server.dto.treehole.TreeholeDtos.CreateReq("再发")));assertNotNull(buddy.create(new CreateReq("继续参加",null,"study",ActivityService.now().plusHours(3),"图书馆",3,"")));}
-    @Test void teamGroupAndGroupMessageRetryAreUnique(){long team=team();long id=Long.parseLong(groups.createFromTeam(team).id());assertEquals(id,Long.parseLong(groups.createFromTeam(team).id()));var first=groups.send(id,"集合安排","workflow_group_message_01");assertEquals(first.id(),groups.send(id,"集合安排","workflow_group_message_01").id());assertEquals(1,count("SELECT COUNT(*) FROM chat_message WHERE group_id=?",id));}
     @Test void emptyTreeholeFeedIsValid(){as(3001);assertTrue(treehole.list(1,20).items().isEmpty());}
     @Test void backupCanRestoreAndValidateRelations()throws Exception{
         long id=post(3);join(id,3002);long team=team();apply(team,3002);as(3001);teams.decide(team,3002L,new DecideReq("accept"));

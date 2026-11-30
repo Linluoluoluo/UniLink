@@ -7,7 +7,7 @@
     kind="匿名树洞"
     mark="💬"
     :steps="[Boolean(content.trim()), true]"
-    fallback="/pages/treehole/list"
+    fallback="/pages/chat/list?tab=treehole"
     :busy="saving"
     :disabled="!allowed"
     @publish="submit"

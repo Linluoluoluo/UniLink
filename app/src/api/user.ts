@@ -25,3 +25,23 @@ export function updatePassword(oldPassword: string, newPassword: string): Promis
     data: { oldPassword, newPassword },
   })
 }
+
+/** 点头像查看的同校公开名片（不含邮箱、真实姓名）。 */
+export interface UserCard {
+  userId: string
+  nickname: string
+  avatar: string | null
+  schoolName: string | null
+  college: string | null
+  academy: string | null
+  major: string | null
+  grade: string | null
+  skillTags: string[]
+  weeklyHours: number | null
+  self: boolean
+  blockedByMe: boolean
+}
+
+export function fetchUserCard(userId: string): Promise<UserCard> {
+  return request<UserCard>({ url: `/user/${userId}/card` })
+}

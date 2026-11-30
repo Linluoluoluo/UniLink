@@ -12,20 +12,26 @@
         <view class="core-nav-mark">
           <RecruitmentIcon :name="navIcons[item.key]" />
           <text v-if="item.key === 'activity' && taskCount" class="task-badge" :aria-label="`${taskCount} 项待处理`">{{ taskCount > 99 ? '99+' : taskCount }}</text>
+          <text v-if="item.key === 'messages' && chat.unread" class="task-badge" :aria-label="`${chat.unread} 条未读私聊`">{{ chat.unread > 99 ? '99+' : chat.unread }}</text>
         </view>
         <text>{{ item.label }}</text>
       </button>
     </view>
+    <MessageBanner />
+    <UserCardPopup />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
+import MessageBanner from '@/components/MessageBanner.vue'
+import UserCardPopup from '@/components/UserCardPopup.vue'
+import { useChatStore } from '@/stores/chat'
 import { listNotices } from '@/api/activity'
 import { pendingActivityTasks } from '@/pages/activity/notice-routing'
 
-type NavKey = 'buddy' | 'team' | 'reunion' | 'campus' | 'activity' | 'messages' | 'profile'
+type NavKey = 'buddy' | 'team' | 'activity' | 'messages' | 'profile'
 
 interface NavItem {
   key: NavKey
@@ -34,20 +40,19 @@ interface NavItem {
 }
 
 const props = defineProps<{ active: NavKey; student: boolean; pendingCount?: number; recruitment?: boolean }>()
-const navIcons = { buddy: 'people', team: 'team', reunion: 'campus', campus: 'news', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
+const navIcons = { buddy: 'people', team: 'team', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
+const chat = useChatStore()
 const loadedCount = ref(0)
 const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
 const items: NavItem[] = [
   { key: 'buddy', label: '找搭子', url: '/pages/buddy/list' },
   { key: 'team', label: '组队', url: '/pages/team/list' },
-  { key: 'reunion', label: '回校局', url: '/pages/reunion/list' },
-  { key: 'campus', label: '校园', url: '/pages/info/list' },
   { key: 'activity', label: '我的安排', url: '/pages/activity/list' },
   { key: 'messages', label: '消息', url: '/pages/chat/list' },
   { key: 'profile', label: '我的', url: '/pages/profile/index' },
 ]
-const visibleItems = computed(() => items.filter(item => props.student ? item.key !== 'reunion' : !['buddy', 'team'].includes(item.key)))
+const visibleItems = computed(() => items.filter(item => props.student || !['buddy', 'team'].includes(item.key)))
 
 onMounted(async () => {
   if (props.pendingCount !== undefined) return

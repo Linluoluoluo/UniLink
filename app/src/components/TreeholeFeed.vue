@@ -1,6 +1,6 @@
 <template>
-  <view class="page refined-page rf-plum ul-page">
-    <view class="ul-page-header">
+  <view class="treehole-tab rf-plum">
+    <view class="hole-header">
       <view class="rf-title-block"><text class="ul-section-title">同校匿名交流</text><text class="rf-muted">{{ total }} 条 · 前台永不显示真实身份</text></view>
       <button class="ul-primary publish-btn" @click="publish"><text>＋</text> 说出心事</button>
     </view>
@@ -18,7 +18,7 @@
       <view v-for="post in posts" :key="post.id" class="ul-panel treehole-card" @click="open(post.id)">
         <view class="treehole-head">
           <text class="treehole-avatar">🎭</text>
-          <view style="flex: 1; min-width: 0"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }}</text></view>
+          <view class="treehole-who"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }}</text></view>
           <text v-if="post.topic" class="hole-topic-tag">#{{ post.topic }}</text>
         </view>
         <text class="treehole-content hole-clamp">{{ post.content }}</text>
@@ -35,10 +35,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { hugTreehole, listTreeholePosts, timeAgo, treeholeSorts, treeholeTopics, unhugTreehole, type TreeholePost, type TreeholeSort } from '@/api/treehole'
-import { ensureCampus } from '@/pages/buddy/guard'
+
 const posts = ref<TreeholePost[]>([])
 const loading = ref(false)
 const loadError = ref(false)
@@ -48,6 +47,7 @@ const sort = ref<TreeholeSort>('latest')
 let page = 0
 let revision = 0
 let timer: ReturnType<typeof setInterval> | undefined
+
 async function load(more = false) {
   const requestRevision = ++revision
   const nextPage = more ? page + 1 : 1
@@ -57,12 +57,17 @@ async function load(more = false) {
     const result = await listTreeholePosts(nextPage, topic.value, sort.value)
     if (requestRevision !== revision) return
     posts.value = more ? [...posts.value, ...result.items] : result.items
-    total.value = Number(result.total); page = nextPage
-  } catch (error) { if (requestRevision === revision) loadError.value = true; console.error(error) }
-  finally { if (requestRevision === revision) loading.value = false }
+    total.value = Number(result.total)
+    page = nextPage
+  } catch (error) {
+    if (requestRevision === revision) loadError.value = true
+    console.error(error)
+  } finally {
+    if (requestRevision === revision) loading.value = false
+  }
 }
-function changeTopic(value: string) { topic.value = value; load(false) }
-function changeSort(value: TreeholeSort) { sort.value = value; load(false) }
+function changeTopic(value: string) { topic.value = value; void load(false) }
+function changeSort(value: TreeholeSort) { sort.value = value; void load(false) }
 async function toggleHug(post: TreeholePost) {
   try {
     const updated = post.huggedByMe ? await unhugTreehole(post.id) : await hugTreehole(post.id)
@@ -72,25 +77,23 @@ async function toggleHug(post: TreeholePost) {
 }
 function publish() { uni.navigateTo({ url: '/pages/treehole/create' }) }
 function open(id: string) { uni.navigateTo({ url: `/pages/treehole/detail?id=${id}` }) }
-function stopTimer() { if (timer) clearInterval(timer); timer = undefined }
-onShow(async () => {
-  try {
-    const user = await ensureCampus()
-    if (!user) return
-    await load(false)
-    stopTimer()
-    timer = setInterval(() => { if (!loading.value) load(false) }, 60000)
-  } catch (error) { console.error(error) }
+
+onMounted(() => {
+  void load(false)
+  timer = setInterval(() => { if (!loading.value) void load(false) }, 60000)
 })
-onHide(stopTimer)
-onUnload(stopTimer)
+onUnmounted(() => { if (timer) clearInterval(timer) })
+
+defineExpose({ reload: () => load(false) })
 </script>
 
-<style scoped src="../map/map-ui.css"></style>
-<style scoped src="./treehole-ui.css"></style>
-
-<style scoped src="../../components/refined-mobile.css"></style>
+<style scoped src="../pages/treehole/treehole-base.css"></style>
+<style scoped src="../pages/treehole/treehole-ui.css"></style>
+<style scoped src="./refined-mobile.css"></style>
 <style scoped>
+.treehole-tab { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.hole-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.treehole-who { flex: 1; min-width: 0; }
 .hole-sorts { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #ece6ef; }
 .hole-sort { flex: 1; min-height: 36px; margin: 0; padding: 0; border-radius: 10px; color: #6c5a74; background: transparent; font-size: 13px; line-height: 36px; }
 .hole-sort[aria-pressed="true"] { color: #4c2f5c; background: #fffdfb; font-weight: 750; box-shadow: 0 2px 6px #4c2f5c14; }

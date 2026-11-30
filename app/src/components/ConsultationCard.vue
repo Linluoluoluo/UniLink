@@ -2,17 +2,17 @@
   <view v-if="gate && (standalone || gate.title || gate.state === 'pending' || gate.state === 'rejected')" class="consult-card">
     <view class="consult-heading">
       <view class="consult-mark"><RecruitmentIcon name="chat" /></view>
-      <text class="consult-title">{{ gate.title || '校园咨询' }}</text>
-      <text class="consult-status">{{ labels[gate.state] || '咨询' }}</text>
+      <text class="consult-title">{{ gate.title || '陌生人私聊' }}</text>
+      <text class="consult-status">{{ labels[gate.state] || '私聊' }}</text>
     </view>
     <text v-if="gate.summary" class="consult-summary">{{ gate.summary }}</text>
     <view v-if="gate.state === 'pending' && gate.initiatorId !== meId" class="consult-actions">
       <button class="consult-secondary" :disabled="busy" @click="respond('exit')">拒绝</button>
-      <button class="consult-primary" :disabled="busy" @click="respond('accept')">接受咨询</button>
+      <button class="consult-primary" :disabled="busy" @click="respond('accept')">接受私聊</button>
     </view>
   </view>
   <view v-else-if="standalone" class="consult-card" role="status">
-    <text>{{ loading ? '正在加载咨询…' : '暂时无法加载咨询' }}</text>
+    <text>{{ loading ? '正在加载私聊…' : '暂时无法加载私聊' }}</text>
     <button v-if="!loading" class="consult-secondary" @click="load">重试</button>
   </view>
 </template>
@@ -28,7 +28,7 @@ interface Gate { state: string; initiatorId: string | null; title: string | null
 const gate = ref<Gate | null>(null)
 const loading = ref(true)
 const busy = ref(false)
-const labels: Record<string, string> = { new: '待发起', pending: '待回应', accepted: '已接受', rejected: '已拒绝' }
+const labels: Record<string, string> = { new: '待发起', pending: '待确认', accepted: '已接受', rejected: '已拒绝' }
 
 async function load() {
   loading.value = true

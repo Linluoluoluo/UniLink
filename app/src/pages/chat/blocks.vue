@@ -3,7 +3,7 @@
     <view class="ul-page-header">
       <view>
         <text class="ul-title">黑名单</text>
-        <text class="ul-subtitle">拉黑会自动解除好友。移出后不会恢复好友，需要重新申请。</text>
+        <text class="ul-subtitle">被拉黑的同学不能再给你发私聊，你也不能给对方发。移出后可以重新私聊。</text>
       </view>
     </view>
     <view v-if="!items.length && !loading" class="ul-panel ul-state">
@@ -49,13 +49,13 @@ async function load(more = false) {
 function remove(item: BlockItem) {
   uni.showModal({
     title: '移出黑名单',
-    content: `确定把${item.nickname}移出黑名单吗？移出后可以重新发消息，好友关系不会自动恢复。`,
+    content: `确定把${item.nickname}移出黑名单吗？移出后双方可以重新私聊。`,
     success: async (result) => {
       if (!result.confirm) return
       busy.value = true
       try {
         await unblockUser(item.userId)
-        uni.showToast({ title: '已移出，好友关系不会自动恢复', icon: 'none' })
+        uni.showToast({ title: '已移出黑名单', icon: 'none' })
         await load(false)
       } catch (error) {
         console.error(error)

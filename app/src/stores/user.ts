@@ -15,6 +15,7 @@ import {
   type UpdateProfilePayload,
 } from '@/api/user'
 import { clearToken, getToken, setToken } from '@/utils/request'
+import { useChatStore } from './chat'
 
 export const useUserStore = defineStore('user', () => {
   const me = ref<AuthUser | null>(null)
@@ -75,6 +76,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function logout() {
+    useChatStore().disconnect()
     token.value = ''
     me.value = null
     clearToken()
