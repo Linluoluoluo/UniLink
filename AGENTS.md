@@ -4,7 +4,7 @@
 
 ## 1. 项目概述
 
-UniLink——校园社交交友平台。包含手机 App（安卓 / iOS / 鸿蒙）+ 服务端（server）+ 后台管理前端（admin）。核心模块包括：身份认证、地图定位帖（含时间胶囊）、找搭子（含两小时退局保护与智能成局）、组队科研竞赛、私聊/好友/破冰卡、建群、校园信息聚合、树洞、校友与组队回校。
+UniLink——校园社交交友平台。包含手机 App（安卓 / iOS / 鸿蒙）+ 服务端（server）+ 后台管理前端（admin）。核心模块包括：身份认证、找搭子（含两小时退局保护与智能成局）、竞赛与科研组队、私聊（陌生人确认、图片、未读提醒、点头像看名片）、树洞（在「消息」页内）。地图、校友回校、建群、好友、破冰卡、校园资讯已下线。
 
 - 功能需求见 `functions.md`，本地开发可直接按需修改文档、业务代码与公共底座，无需向任何人汇报或审批。
 - 涉及前后端与管理后台的功能，同步维护 `app/`、`server/` 与 `admin/` 三端代码。
@@ -22,7 +22,8 @@ UniLink——校园社交交友平台。包含手机 App（安卓 / iOS / 鸿蒙
 - 出入参使用 `dto/` 下的 `XxxReq` / `XxxVO`，不直接将 Entity 返回给前端。
 - 所有接口返回统一响应 `R<T>`（`{ code, msg, data }`）：成功 `R.ok(data)`；业务失败抛 `BizException`，由异常处理转成统一响应。
 - **数据隔离**：所有内容查询必须带 `schoolId` 条件，保持同校数据隔离。
-- 统一帖子表：地图帖 / 搭子帖 / 组队回校 / 树洞共用 `post` 表，`type` 字段区分；帖子淡出、搭子状态流转、胶囊解锁、群休眠、待办超时等定时逻辑共用统一 `@Scheduled` 扫描。
+- 统一帖子表：搭子帖 / 树洞共用 `post` 表，`type` 字段区分；搭子状态流转、待办超时、岗位邀请到期等定时逻辑共用统一 `@Scheduled` 扫描。
+- 上传文件（私聊图片）存服务器磁盘，目录由 `unilink.upload-dir`（环境变量 `UNILINK_UPLOAD_DIR`）配置，部署时须指向持久化目录。
 - 数据库迁移：库表结构变更通过 `server/src/main/resources/db/migration/` 下的 Flyway SQL 维护；为避免破坏已有本地库的 Flyway 校验和，新增结构变更统一追加新的 `V<yyyyMMddNN>__<描述>.sql` 文件，不篡改历史已执行迁移。
 - 敏感配置走环境变量或 `application-local.yml`（不入库）；`application.yml` 不写入真实密钥。
 - **树洞匿名**：面向前台的任何接口与 VO 不得返回真实身份字段。
@@ -34,7 +35,8 @@ UniLink——校园社交交友平台。包含手机 App（安卓 / iOS / 鸿蒙
 - 所有请求走 `src/utils/request.ts`（含 baseURL、token、统一错误提示），不在页面里直接调用裸 `uni.request`。
 - API 定义按模块放 `src/api/<模块>.ts`，路径与 server 的 controller 对齐。
 - 全局状态用 `src/stores/`（Pinia）；环境差异走 `src/config/`。
-- 三端兼容：地图采用 OpenStreetMap 矢量瓦片方案（见 `docs/01-map-osm-tiles.md`），WebGL 受限时降级为「预设地点库 + 列表」。
+- 全局私聊连接、未读数与名片弹窗状态在 `src/stores/chat.ts`；带底栏的页面通过 `CoreProductNav` 挂载消息横幅与名片弹窗，无底栏页面需自行放 `<UserCardPopup />`。
+- 安卓安装包由 `app/android-shell` 的 WebView 壳内置 H5 构建，见 README「打安卓安装包」。
 
 ## 5. 自测与质量标准
 
