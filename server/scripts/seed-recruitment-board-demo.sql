@@ -1,6 +1,6 @@
 -- 本地联调的招募板展示数据，不通过 Flyway 自动执行。
 -- 只有一个具备已认证学生的学校时自动选定；多校环境先在同一连接中设定 @recruitment_school_id。
--- 固定演示主键，重复执行不会覆盖已存在的活动、队伍或报名记录。
+-- 固定演示主键，重复执行不会覆盖已存在的活动、队伍或报名记录（演示用户的昵称会刷新为下方列表）。
 SET NAMES utf8mb4;
 SET @board_school := (
     SELECT IF(@recruitment_school_id IS NULL, IF(COUNT(DISTINCT school_id) = 1, MIN(school_id), NULL), MAX(school_id))
@@ -15,10 +15,11 @@ SET @board_tomorrow := DATE_ADD(DATE(@board_now), INTERVAL 1 DAY);
 SET @board_saturday := DATE_ADD(DATE(@board_now), INTERVAL MOD(12 - WEEKDAY(@board_now), 7) DAY);
 SET @board_evening := GREATEST(DATE_ADD(@board_now, INTERVAL 60 MINUTE), TIMESTAMP(DATE(@board_now), '18:30:00'));
 
+-- 昵称避开 seed-buddy-demo.sql 的课堂演示账号（林夏、陈屿、唐可、苏禾、陆川等），台上不会出现两个同名用户。
 CREATE TEMPORARY TABLE recruitment_demo_people (seq INT PRIMARY KEY, nickname VARCHAR(24) NOT NULL);
 INSERT INTO recruitment_demo_people VALUES
-    (1, '林夏'), (2, '简宁'), (3, '唐可'), (4, '周屿'),
-    (5, '许晴'), (6, '陈榆'), (7, '苏禾'), (8, '陆川');
+    (1, '何沐'), (2, '简宁'), (3, '孟秋'), (4, '方默'),
+    (5, '许晴'), (6, '钟岚'), (7, '罗溪'), (8, '韩笙');
 
 CREATE TEMPORARY TABLE recruitment_demo_posts (
     seq INT PRIMARY KEY, author_seq INT NOT NULL, category VARCHAR(20) NOT NULL,
@@ -67,7 +68,7 @@ SELECT @board_base + seq, @board_school, CONCAT('demo.buddy.board.', @board_scho
        CONCAT('demo.buddy.board.', @board_school, '.', seq, '@unilink.local'), nickname, CONCAT('招募演示', seq),
        'student', 'approved', 'email', 'user', @board_now, @board_now
 FROM recruitment_demo_people WHERE @board_school IS NOT NULL
-ON DUPLICATE KEY UPDATE id = unilink_user.id;
+ON DUPLICATE KEY UPDATE nickname = VALUES(nickname);
 
 INSERT INTO post (id, school_id, author_id, type, title, content, category, activity_time, activity_end_time, location_text,
                   capacity, joined_count, threshold, status, hidden, visibility_mode, activity_project, minimum_people,
