@@ -469,6 +469,8 @@ final class OnnxBuddyMatchingPlanner {
         if (group.entityKeys().contains(entity.key())) return false;
         List<EntityState> members = group.entityKeys().stream().map(state.byKey()::get).toList();
         if (members.stream().anyMatch(member -> member.ownerId().equals(entity.ownerId()))) return false;
+        // 与规则策略一致：同一候选组只收同一活动项目，避免把羽毛球、桌游等不同活动的人拼进一组。
+        if (members.stream().anyMatch(member -> !member.activityProject().equals(entity.activityProject()))) return false;
         long posts = members.stream().filter(member -> "POST".equals(member.entityType())).count();
         if ("POST".equals(entity.entityType()) && posts >= MAXIMUM_POSTS) return false;
         int capacity = Math.min(entity.maximumPeople(),

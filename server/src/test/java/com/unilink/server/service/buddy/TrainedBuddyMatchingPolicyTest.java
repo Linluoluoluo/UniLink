@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.unilink.server.common.TimeZones;
+import com.unilink.server.service.buddy.BuddyMatchingPolicy.CandidateProposal;
 import com.unilink.server.service.buddy.BuddyMatchingPolicy.MatchingEntity;
 import com.unilink.server.service.buddy.BuddyMatchingPolicy.TimeWindow;
 import java.time.LocalDateTime;
@@ -48,6 +49,51 @@ class TrainedBuddyMatchingPolicyTest {
         policy.close();
     }
 
+    @Test void trainedPolicyNeverMixesActivitiesInOneGroup() {
+        LocalDateTime now = LocalDateTime.now(TimeZones.SHANGHAI);
+        LocalDateTime start = now.plusHours(3);
+        TrainedBuddyMatchingPolicy policy = new TrainedBuddyMatchingPolicy(
+                new HeuristicBuddyMatchingPolicy(), OnnxMatchingModel.DEFAULT_LOCATION, true);
+        String[][] activities = {{"sport", "羽毛球"}, {"study", "期末复习"}, {"leisure", "桌游"}};
+
+        List<MatchingEntity> demand = new ArrayList<>();
+        for (long index = 1; index <= 24; index++) {
+            String[] activity = activities[(int) (index % activities.length)];
+            demand.add(new MatchingEntity(index % 2 == 0 ? "POST" : "INTENT", index, 100L + index,
+                    activity[0], activity[1], List.of(new TimeWindow(start, start.plusHours(2))), 2, 4,
+                    now.plusHours(2), true, List.of("轻松"), start.minusHours(4).plusMinutes(index)));
+        }
+        var result = policy.propose(7L, demand, 10);
+
+        assertFalse(result.isEmpty(), "trained policy should still group compatible demand");
+        assertTrue(result.stream().allMatch(proposal -> proposal.members().stream()
+                .map(MatchingEntity::activityProject).distinct().count() == 1),
+                "a candidate group must not mix different activities");
+        policy.close();
+    }
+
+    @Test void ruleProposalsOnlyFillActivitiesTheModelLeftUncovered() {
+        LocalDateTime start = LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3);
+        MatchingEntity badmintonA = activity("INTENT", 1L, 11L, "sport", "羽毛球", start);
+        MatchingEntity badmintonB = activity("INTENT", 2L, 12L, "sport", "羽毛球", start);
+        MatchingEntity badmintonC = activity("INTENT", 3L, 13L, "sport", "羽毛球", start);
+        MatchingEntity studyA = activity("INTENT", 4L, 14L, "study", "期末复习", start);
+        MatchingEntity studyB = activity("INTENT", 5L, 15L, "study", "期末复习", start);
+        MatchingEntity studyC = activity("INTENT", 6L, 16L, "study", "期末复习", start);
+        var model = List.of(proposal("hgt-ppo-onnx-u39", start, badmintonA, badmintonB));
+        var rules = List.of(
+                proposal("heuristic-v1", start, badmintonB, badmintonC),
+                proposal("heuristic-v1", start, studyA, studyB),
+                proposal("heuristic-v1", start, studyB, studyC));
+
+        var merged = TrainedBuddyMatchingPolicy.coverMissingActivities(model, rules, 10);
+
+        assertEquals(2, merged.size());
+        assertEquals("hgt-ppo-onnx-u39", merged.get(0).policyName());
+        assertEquals(List.of(studyA, studyB), merged.get(1).members());
+        assertEquals("heuristic-v1", merged.get(1).policyName());
+    }
+
     @Test void disabledModelUsesExplicitHeuristicFallback() {
         LocalDateTime now = LocalDateTime.now(TimeZones.SHANGHAI);
         LocalDateTime start = now.plusHours(3);
@@ -75,6 +121,18 @@ class TrainedBuddyMatchingPolicyTest {
         return List.of(
                 entity("INTENT", 1L, 11L, start, end, deadline),
                 entity("POST", 2L, 12L, start, end, deadline));
+    }
+
+    private MatchingEntity activity(String type, Long id, Long owner, String category, String project,
+            LocalDateTime start) {
+        return new MatchingEntity(type, id, owner, category, project,
+                List.of(new TimeWindow(start, start.plusHours(2))), 2, 4, start.minusHours(1), true,
+                List.of("轻松"), start.minusHours(3));
+    }
+
+    private CandidateProposal proposal(String policy, LocalDateTime start, MatchingEntity... members) {
+        return new CandidateProposal(List.of(members), start, start.plusHours(2), 0.8, 0.9,
+                start.minusHours(1), policy);
     }
 
     private MatchingEntity entity(String type, Long id, Long owner, LocalDateTime start,
