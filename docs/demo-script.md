@@ -57,7 +57,7 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 
 ### 1.4 演示账号
 
-登录时点「发送验证码」，开发模式会直接弹出 6 位验证码（同一邮箱 60 秒内只能发一次）。
+本机开发环境：登录时点「发送验证码」，开发模式会直接弹出 6 位验证码（同一邮箱 60 秒内只能发一次）。远程服务器 / 连远程的 APK：用账号密码登录，见 1.6。
 
 | 角色 | 邮箱 | 用途 |
 | --- | --- | --- |
@@ -72,9 +72,15 @@ Get-Content server/scripts/demo-prep-exit-protection.sql | mysql -uroot -p --def
 - 录屏可用 Win11 截图工具的录制功能；剪辑、加章节卡可用剪映或 Clipchamp。等待加载的片段剪掉。
 - 彩排后要正式录之前，按 1.2（组队、树洞、智能成局）和 1.3 重跑脚本恢复初始状态。
 
-### 1.6 用手机 APK 录（可选，USB 连本机后端）
+### 1.6 用手机 APK 录
 
-仓库根目录的 `UniLink.apk` 连的是远程服务器 `https://unilink.rimeportalva.com/api`，上面没有这些演示数据。要在手机上录，需要装一个连本机后端的包，并通过 USB 端口转发访问电脑：
+**方式一：连远程服务器（2026-11-30 已就绪）。** 远程服务器 `https://unilink.rimeportalva.com/api` 已灌入 1.2 的全部演示数据并部署了最新后端，仓库根目录的 `UniLink.apk` 就连这个地址。
+
+- 远程的验证码走真实邮件，演示账号的 `@unilink.local` 邮箱收不到，所以在 APK 里用**账号密码登录**，不要点「使用邮箱验证码登录」。
+- 演示账号的密码由运维人员在服务器上执行 `python3 server/scripts/set-demo-password.py` 设置，脚本会提示输入密码，三个演示账号共用。
+- 在远程重置演示状态：把 `server/scripts/` 下的脚本上传到服务器，用 `docker exec -i unilink-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 unilink_leo' < 脚本名.sql` 执行。`seed-buddy-demo.sql` 要先把 `@viewer_id` 固定为陈屿（`7300000000000000002`），否则演示意向会挂到最近注册的真实用户名下。
+
+**方式二：USB 连本机后端。** 本机库有数据、远程不可用时，装一个连本机后端的包，并通过 USB 端口转发访问电脑：
 
 ```powershell
 cd app
