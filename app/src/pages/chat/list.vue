@@ -164,7 +164,7 @@ onHide(() => { visible = false })
 .message-tabs button::after { border: 0; }
 .message-card::after { display: none; }
 .tab-dot { min-width: 16px; padding: 0 4px; border-radius: 9px; color: #fff; background: #a62d48; font-size: 10px; line-height: 16px; text-align: center; }
-.message-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin: 0; padding: 10px 13px; border: 1px solid #e2eae2; border-radius: 13px; background: #fff; color: #253c30; text-align: left; line-height: 1.45; }
+.message-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 66px; margin: 0; padding: 10px 13px; border: 1px solid #e2eae2; border-radius: 13px; background: #fff; color: #253c30; text-align: left; line-height: 1.45; }
 .avatar-wrap { position: relative; display: flex; }
 .unread-badge { position: absolute; z-index: 2; top: -4px; right: -6px; min-width: 16px; padding: 0 4px; border: 2px solid #fff; border-radius: 10px; color: #fff; background: #a62d48; font-size: 10px; line-height: 16px; text-align: center; }
 .message-copy { min-width: 0; }
