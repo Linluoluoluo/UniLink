@@ -1,53 +1,88 @@
 <template>
   <view class="page refined-page ul-page">
-    <view v-if="post" class="detail-grid">
-      <view class="ul-panel event-panel">
-        <view class="ul-row"><view class="event-category"><text class="event-icon">{{ categoryIcon(post.category) }}</text><text>{{ categoryLabel(post.category) }}搭子</text></view><text class="ul-tag" :class="ended ? 'ul-tag--gray' : post.joinedCount >= post.capacity ? 'ul-tag--amber' : 'ul-tag--green'">{{ ended ? '已结束' : post.status === 'cancelled' ? '已取消' : post.joinedCount >= post.capacity ? '已满员' : '正在招募' }}</text></view><text class="ul-title event-title">{{ post.title }}</text><view class="event-tags"><text v-if="post.activityProject" class="ul-tag">{{ post.activityProject }}</text><text class="ul-tag ul-tag--gray">{{ thresholdLabel(post.threshold) }}</text><text v-for="keyword in post.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text><text v-if="post.smartRecruitment" class="ul-tag ul-tag--green">智能招募</text></view>
-        <view class="event-facts"><view><text class="fact-icon">◷</text><view><text class="fact-label">活动时间 · 北京时间</text><text class="fact-value">{{ beijingTime(post.activityTime) }}<template v-if="post.endTime"> 至 {{ beijingTime(post.endTime) }}</template></text></view></view><view><text class="fact-icon">⌖</text><view><text class="fact-label">集合地点</text><text class="fact-value">{{ post.locationText }}</text></view></view></view>
+    <view v-if="post" class="dt-layout">
+      <view class="dt-hero">
+        <view class="dt-hero-top">
+          <view class="dt-category"><view class="dt-category-icon"><RecruitmentIcon :name="activityIcon(post.category)" /></view><text>{{ categoryLabel(post.category) }}邀约</text></view>
+          <text class="dt-status" :class="`is-${statusTone}`">{{ statusLabel }}</text>
+        </view>
+        <text class="dt-title">{{ post.title }}</text>
+        <view class="dt-tags">
+          <text v-if="post.activityProject" class="dt-tag is-strong">{{ post.activityProject }}</text>
+          <text class="dt-tag">{{ thresholdLabel(post.threshold) }}</text>
+          <text v-for="keyword in post.keywords" :key="keyword" class="dt-tag">{{ keyword }}</text>
+          <text v-if="post.smartRecruitment" class="dt-tag is-smart"><RecruitmentIcon name="sparkle" />智能招募</text>
+        </view>
+        <view class="dt-facts">
+          <view class="dt-fact"><view class="dt-fact-icon"><RecruitmentIcon name="clock" /></view><view class="dt-fact-text"><text class="dt-fact-label">活动时间 · 北京时间</text><text class="dt-fact-value">{{ timeRange }}</text></view></view>
+          <view class="dt-fact"><view class="dt-fact-icon"><RecruitmentIcon name="place" /></view><view class="dt-fact-text"><text class="dt-fact-label">集合地点</text><text class="dt-fact-value">{{ post.locationText }}</text></view></view>
+        </view>
       </view>
-      <view class="ul-panel join-panel">
-        <view class="join-count"><text class="joined-number">{{ post.joinedCount }}</text><text> / {{ post.capacity }} 人</text></view><view class="ul-progress"><view class="ul-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
-        <text class="join-tip">{{ joinTip }}</text>
-        <view v-if="post.organizer" class="rf-tag">你是发起人</view><view class="organizer-profile"><UserAvatar :user-id="organizerId" :nickname="post.authorNickname" :size="40" /><view><text class="organizer-name">{{ post.authorNickname }}</text><text class="ul-muted">本局发起人</text></view></view>
-        <button v-if="organizerId && organizerId !== meId" class="ul-secondary organizer-chat" @click="openChat(organizerId)">私聊发起人</button>
+
+      <view class="dt-side">
+        <view class="dt-card dt-join">
+          <view class="dt-join-head">
+            <view class="dt-count"><text class="dt-count-number">{{ post.joinedCount }}</text><text class="dt-count-total">/ {{ post.capacity }} 人</text></view>
+            <text v-if="seatsLeft > 0 && statusTone === 'open'" class="dt-seats">剩 {{ seatsLeft }} 位</text>
+          </view>
+          <view class="dt-progress" role="progressbar" :aria-valuenow="post.joinedCount" :aria-valuemax="post.capacity"><view class="dt-progress-fill" :style="{ width: `${Math.min(post.joinedCount / post.capacity * 100, 100)}%` }" /></view>
+          <text class="dt-join-tip">{{ joinTip }}</text>
+          <view class="dt-organizer">
+            <UserAvatar :user-id="organizerId" :nickname="post.authorNickname" :size="44" />
+            <view class="dt-organizer-text"><text class="dt-organizer-name">{{ post.authorNickname }}</text><text class="dt-organizer-role">{{ post.organizer ? '你是本局发起人' : '本局发起人' }}</text></view>
+            <button v-if="organizerId && organizerId !== meId" class="dt-chat-button" aria-label="私聊发起人" @click="openChat(organizerId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
+          </view>
+          <view v-if="post.members.length" class="dt-avatars" @click="membersOpen = true">
+            <view class="dt-avatar-stack"><UserAvatar v-for="member in post.members.slice(0, 5)" :key="member.userId" class="dt-avatar" :user-id="member.userId" :nickname="member.nickname" :size="30" /></view>
+            <text class="dt-avatars-label">{{ post.members.length }} 人已加入</text>
+          </view>
+        </view>
       </view>
-      <view v-if="post.content" class="ul-panel description-block"><text class="ul-section-title">活动说明</text><text class="content">{{ post.content }}</text></view>
-      <view v-if="!post.organizer && !unavailable" class="ul-panel exit-rules" aria-label="退出规则">
-        <text class="ul-section-title">退出规则</text>
-        <view class="exit-rule" :class="{ 'is-current': !withinTwoHours }"><text class="exit-rule-dot" /><view><text class="exit-rule-title">{{ freeExitDeadline }} 前</text><text class="ul-help">可随时无责退出，名额立即释放给其他同学</text></view></view>
-        <view class="exit-rule" :class="{ 'is-current': withinTwoHours }"><text class="exit-rule-dot" /><view><text class="exit-rule-title">开场前 2 小时内</text><text class="ul-help">需填写理由，系统私聊发给发起人，发起人同意后才退出</text></view></view>
-        <view class="exit-rule"><text class="exit-rule-dot" /><view><text class="exit-rule-title">活动开始后</text><text class="ul-help">不可再加入或退出；发起人修改时间地点时可直接退出</text></view></view>
-      </view>
-      <view v-if="post.organizer && post.leaveRequests.length" class="ul-panel leave-requests-panel">
-        <text class="ul-section-title">待确认退局申请 · {{ post.leaveRequests.length }}</text>
-        <text class="ul-help">成员在距离开场不足 2 小时申请退出，理由已同步发送至私聊，同意后才释放名额。</text>
-        <view class="leave-request-list">
-          <view v-for="req in post.leaveRequests" :key="req.id" class="leave-request-card">
-            <view class="ul-row">
-              <view class="member-profile">
-                <UserAvatar :user-id="req.userId" :nickname="req.nickname" :size="36" />
-                <view><text class="member-name">{{ req.nickname }}</text><text class="ul-muted">申请临期退出</text></view>
-              </view>
-              <button class="ul-secondary mini-chat" @click="openChat(req.userId)">私聊沟通</button>
+
+      <view class="dt-body">
+        <view v-if="post.content" class="dt-card"><text class="dt-section-title">活动说明</text><text class="dt-content">{{ post.content }}</text></view>
+        <view v-if="post.organizer && post.leaveRequests.length" class="dt-card dt-leave">
+          <text class="dt-section-title">待确认退局申请 · {{ post.leaveRequests.length }}</text>
+          <text class="dt-help">成员在距离开场不足 2 小时申请退出，理由已同步发送至私聊，同意后才释放名额。</text>
+          <view v-for="req in post.leaveRequests" :key="req.id" class="dt-leave-card">
+            <view class="dt-person-row">
+              <UserAvatar :user-id="req.userId" :nickname="req.nickname" :size="38" />
+              <view class="dt-person-text"><text class="dt-person-name">{{ req.nickname }}</text><text class="dt-person-role">申请临期退出</text></view>
+              <button class="dt-chat-button" @click="openChat(req.userId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
             </view>
-            <text class="leave-reason">理由：{{ req.reason }}</text>
-            <view class="member-actions">
+            <text class="dt-leave-reason">理由：{{ req.reason }}</text>
+            <view class="dt-leave-actions">
               <button class="ul-secondary" :disabled="busy" @click="decideLeave(req.id, 'reject')">不同意</button>
               <button class="ul-primary" :disabled="busy" @click="decideLeave(req.id, 'accept')">同意退出</button>
             </view>
           </view>
         </view>
-      </view>
-      <view v-else-if="!post.organizer && myLeaveRequest" class="ul-panel leave-requests-panel">
-        <text class="ul-section-title">退局申请待发起人确认</text>
-        <text class="leave-reason">已向发起人私聊发送退局理由：{{ myLeaveRequest.reason }}</text>
-        <text class="ul-help">发起人确认同意后将完成退出并释放名额。</text>
-      </view>
-      <view class="ul-panel members-panel">
-        <button class="rf-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen"><text>参与成员 · {{ post.members.length }}</text><text>{{ membersOpen ? '收起' : '查看 ›' }}</text></button><template v-if="membersOpen">
-          <view class="member-grid"><view v-for="member in post.members" :key="member.userId" class="member"><view class="ul-row"><view class="member-profile"><UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="36" /><view><text class="member-name">{{ member.nickname }}</text><text class="ul-muted">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view></view></view><button v-if="member.userId !== meId" class="ul-secondary member-chat" @click="openChat(member.userId)">私聊</button></view></view>
-          <button class="rf-link" :disabled="loading" @click="load">刷新状态</button>
-        </template>
+        <view v-else-if="!post.organizer && myLeaveRequest" class="dt-card dt-leave">
+          <text class="dt-section-title">退局申请待发起人确认</text>
+          <text class="dt-leave-reason">已向发起人私聊发送退局理由：{{ myLeaveRequest.reason }}</text>
+          <text class="dt-help">发起人确认同意后将完成退出并释放名额。</text>
+        </view>
+        <view v-if="!post.organizer && !unavailable" class="dt-card" aria-label="退出规则">
+          <text class="dt-section-title">退出规则</text>
+          <view class="dt-rules">
+            <view class="dt-rule" :class="{ 'is-current': !withinTwoHours }"><view class="dt-rule-dot" /><view><text class="dt-rule-title">{{ freeExitDeadline }} 前</text><text class="dt-help">可随时无责退出，名额立即释放给其他同学</text></view></view>
+            <view class="dt-rule" :class="{ 'is-current': withinTwoHours }"><view class="dt-rule-dot" /><view><text class="dt-rule-title">开场前 2 小时内</text><text class="dt-help">需填写理由，系统私聊发给发起人，发起人同意后才退出</text></view></view>
+            <view class="dt-rule"><view class="dt-rule-dot" /><view><text class="dt-rule-title">活动开始后</text><text class="dt-help">不可再加入或退出；发起人修改时间地点时可直接退出</text></view></view>
+          </view>
+        </view>
+        <view class="dt-card">
+          <button class="dt-disclosure" :aria-expanded="membersOpen" @click="membersOpen = !membersOpen"><text class="dt-section-title">参与成员 · {{ post.members.length }}</text><text class="dt-disclosure-action">{{ membersOpen ? '收起' : '查看全部' }}<RecruitmentIcon :name="membersOpen ? 'down' : 'next'" /></text></button>
+          <template v-if="membersOpen">
+            <view class="dt-members">
+              <view v-for="member in post.members" :key="member.userId" class="dt-person-row dt-member">
+                <UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="38" />
+                <view class="dt-person-text"><text class="dt-person-name">{{ member.nickname }}</text><text class="dt-person-role">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view>
+                <button v-if="member.userId !== meId" class="dt-chat-button" @click="openChat(member.userId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
+              </view>
+            </view>
+            <button class="rf-link" :disabled="loading" @click="load">刷新状态</button>
+          </template>
+        </view>
       </view>
     </view>
     <view v-if="leaveModalOpen && post" class="name-mask" @click="leaveModalOpen = false">
@@ -76,9 +111,10 @@
 import ActivityActions from '@/components/ActivityActions.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, requestLeaveBuddy, categoryIcon, categoryLabel, beijingTime, hasStarted, type BuddyPost } from '@/api/buddy'
+import { thresholdLabel, getBuddy, joinBuddy, leaveBuddy, requestLeaveBuddy, categoryLabel, beijingTime, hasStarted, type BuddyPost } from '@/api/buddy'
 import { respondChange } from '@/api/activity'
 import UserAvatar from '@/components/UserAvatar.vue'
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import UserCardPopup from '@/components/UserCardPopup.vue'
 import { ensureCampus } from './guard'
 
@@ -97,6 +133,26 @@ const freeExitDeadline = computed(() => {
 })
 const ended = computed(() => post.value ? post.value.status === 'ended' || clockNow.value >= new Date(`${post.value.endTime || post.value.activityTime}+08:00`).getTime() : true)
 const organizerId = computed(() => post.value?.members.find(member => member.organizer)?.userId ?? '')
+const seatsLeft = computed(() => post.value ? Math.max(0, post.value.capacity - post.value.joinedCount) : 0)
+const statusLabel = computed(() => {
+  const activity = post.value
+  if (!activity) return ''
+  if (activity.status === 'cancelled') return '已取消'
+  if (ended.value) return '已结束'
+  return activity.joinedCount >= activity.capacity ? '已满员' : '正在招募'
+})
+const statusTone = computed(() => statusLabel.value === '正在招募' ? 'open' : statusLabel.value === '已满员' ? 'full' : 'closed')
+/** 同一天只写一次日期：2026-12-01 19:30 – 21:30。 */
+const timeRange = computed(() => {
+  const activity = post.value
+  if (!activity) return ''
+  const start = beijingTime(activity.activityTime)
+  if (!activity.endTime) return start
+  const end = beijingTime(activity.endTime)
+  return end.slice(0, 10) === start.slice(0, 10) ? `${start} – ${end.slice(11)}` : `${start} – ${end}`
+})
+const activityIcons = { sport: 'sport', meal: 'meal', study: 'study', carpool: 'travel', leisure: 'leisure', campus: 'campus' } as const
+function activityIcon(value: string) { return activityIcons[value as keyof typeof activityIcons] ?? 'people' }
 const myLeaveRequest = computed(() => post.value?.leaveRequests.find(item => item.userId === meId.value && item.state === 'pending') ?? null)
 const joinTip = computed(() => {
   const activity = post.value
@@ -190,26 +246,90 @@ function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peer
 
 <style scoped src="./buddy-ui.css"></style>
 <style scoped>
-.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 285px; align-items: start; gap: 22px; }.event-panel { padding: 30px; }.event-category { display: flex; align-items: center; gap: 11px; color: #8591ac; font-size: 12px; }.event-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 13px; background: #f4f6fc; font-size: 25px; }.event-title { margin-top: 23px; font-size: 26px; }.event-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
-.event-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 29px; padding: 23px 0; border-top: 1px solid #edf0f6; border-bottom: 1px solid #edf0f6; }.event-facts > view { display: flex; gap: 13px; align-items: flex-start; }.fact-icon { color: #91a0c8; font-size: 23px; width: 25px; line-height: 1.5; flex-shrink: 0; }.fact-label { display: block; color: #7b899f; font-size: 10px; }.fact-value { display: block; margin-top: 6px; color: #66738e; font-size: 14px; overflow-wrap: anywhere; }.description-block { margin-top: 25px; }.description-block .ul-section-title { font-size: 15px; }.content { display: block; margin-top: 14px; color: #6c7b93; font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
-.join-panel { padding: 26px; }.join-panel .ul-eyebrow { font-size: 9px; letter-spacing: 1px; }.join-count { margin-top: 16px; color: #a6aec0; font-size: 14px; }.joined-number { color: #5a6fe0; font-size: 38px; font-weight: 700; line-height: 1.4; }.join-panel .ul-progress { margin-top: 18px; }.join-tip { display: block; margin: 12px 0 23px; color: #708099; font-size: 11px; }.organizer-profile { display: flex; align-items: center; gap: 10px; padding-top: 22px; margin-top: 24px; border-top: 1px solid #edf0f6; }.organizer-name { display: block; color: #76829b; font-size: 12px; font-weight: 600; }.organizer-profile .ul-muted { display: block; margin-top: 4px; font-size: 9px; }.organizer-chat, .member-chat { margin-top: 14px; min-height: 36px; font-size: 12px; }
-.members-panel, .leave-requests-panel { grid-column: 1 / -1; padding: 28px 30px; }.leave-requests-panel { display: flex; flex-direction: column; gap: 10px; }.leave-request-list { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }.leave-request-card { padding: 16px; border: 1px solid #e6ecf5; border-radius: 14px; background: #fbfcfe; }.leave-reason { display: block; margin-top: 10px; color: #4d5b75; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }.mini-chat { margin: 0; padding: 0 12px; min-height: 32px; font-size: 11px; }.member-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 23px; }.member { padding: 18px; border: 1px solid #ecf0f6; border-radius: 14px; }.member-profile { display: flex; align-items: center; gap: 10px; min-width: 0; }.member-name { display: block; color: #66738c; font-size: 13px; overflow-wrap: anywhere; }.member-profile .ul-muted { display: block; margin-top: 3px; font-size: 10px; }.member .ul-row { gap: 8px; }.member-actions { display: flex; gap: 10px; margin-top: 14px; }.member-actions button { flex: 1; padding: 0 6px; min-height: 36px; font-size: 11px; }
-.description-block { grid-column: 1 / -1; margin-top: 0; }
-.join-panel .ul-primary:not([disabled]) { background: #b84061; }
+.dt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "hero side" "body side"; align-items: start; gap: 16px; }
+.dt-hero { grid-area: hero; padding: 24px; border: 1px solid var(--rf-line); border-radius: 18px; background: var(--rf-soft); }
+.dt-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dt-category { display: inline-flex; align-items: center; gap: 8px; color: var(--rf-accent); font-size: 13px; font-weight: 700; }
+.dt-category-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--rf-surface); --recruit-icon-size: 19px; }
+.dt-status { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.dt-status.is-open { background: var(--rf-surface); color: var(--rf-accent); }
+.dt-status.is-full { background: var(--rf-warm); color: var(--rf-warm-ink); }
+.dt-status.is-closed { background: #ecece6; color: #5c6656; }
+.dt-title { display: block; margin-top: 16px; color: var(--rf-ink); font-size: 26px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.dt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dt-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .55); color: var(--rf-muted); font-size: 12px; line-height: 1.4; --recruit-icon-size: 12px; }
+.dt-tag.is-strong { background: var(--rf-surface); color: var(--rf-accent); font-weight: 700; }
+.dt-tag.is-smart { background: var(--rf-action); color: #fff; }
+.dt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.dt-fact { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--rf-surface); }
+.dt-fact-icon { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--rf-soft); color: var(--rf-accent); --recruit-icon-size: 18px; }
+.dt-fact-text { min-width: 0; }
+.dt-fact-label { display: block; color: var(--rf-muted); font-size: 12px; }
+.dt-fact-value { display: block; margin-top: 2px; color: var(--rf-ink); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+
+.dt-side { grid-area: side; position: sticky; top: 16px; }
+.dt-card { padding: 20px 22px; border: 1px solid var(--rf-line); border-radius: 18px; background: var(--rf-surface); }
+.dt-join-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dt-count { display: flex; align-items: baseline; gap: 6px; }
+.dt-count-number { color: var(--rf-accent); font-size: 40px; font-weight: 800; line-height: 1; }
+.dt-count-total { color: var(--rf-muted); font-size: 15px; }
+.dt-seats { padding: 3px 9px; border-radius: 999px; background: var(--rf-soft); color: var(--rf-accent); font-size: 12px; font-weight: 700; }
+.dt-progress { height: 8px; margin-top: 14px; overflow: hidden; border-radius: 999px; background: var(--rf-line); }
+.dt-progress-fill { height: 100%; border-radius: inherit; background: var(--rf-action); transition: width .3s ease; }
+.dt-join-tip { display: block; margin-top: 10px; color: var(--rf-muted); font-size: 13px; line-height: 1.6; }
+.dt-organizer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rf-line); }
+.dt-organizer-text, .dt-person-text { min-width: 0; }
+.dt-organizer-name, .dt-person-name { display: block; overflow: hidden; color: var(--rf-ink); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dt-organizer-role, .dt-person-role { display: block; margin-top: 2px; color: var(--rf-muted); font-size: 12px; }
+.dt-chat-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 5px; min-width: 76px; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--rf-line); border-radius: 12px; background: var(--rf-soft); color: var(--rf-accent); font-size: 13px; font-weight: 700; line-height: 1; transition: background-color .15s ease, border-color .15s ease; --recruit-icon-size: 16px; }
+.dt-chat-button::after { border: none; }
+.dt-chat-button:active { border-color: var(--rf-accent); }
+.dt-avatars { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 14px; padding: 7px 10px; border-radius: 12px; background: var(--rf-paper); cursor: pointer; }
+.dt-avatar-stack { display: flex; }
+.dt-avatar { margin-left: -8px; border: 2px solid var(--rf-paper); border-radius: 50%; }
+.dt-avatar:first-child { margin-left: 0; }
+.dt-avatars-label { color: var(--rf-muted); font-size: 13px; }
+
+.dt-body { grid-area: body; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dt-section-title { display: block; color: var(--rf-ink); font-size: 16px; font-weight: 800; }
+.dt-content { display: block; margin-top: 10px; color: var(--rf-ink); font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dt-help { display: block; margin-top: 4px; color: var(--rf-muted); font-size: 13px; line-height: 1.6; }
+.dt-rules { position: relative; display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.dt-rules::before { position: absolute; top: 10px; bottom: 10px; left: 5px; width: 2px; background: var(--rf-line); content: ''; }
+.dt-rule { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; align-items: start; opacity: .62; }
+.dt-rule.is-current { opacity: 1; }
+.dt-rule-dot { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #c7d0c8; }
+.dt-rule.is-current .dt-rule-dot { background: var(--rf-accent); box-shadow: 0 0 0 4px var(--rf-soft); }
+.dt-rule-title { display: block; color: var(--rf-ink); font-size: 14px; font-weight: 700; }
+.dt-disclosure { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; margin: 0; padding: 0; border: 0; background: transparent; line-height: 1.4; text-align: left; }
+.dt-disclosure::after { border: none; }
+.dt-disclosure-action { display: inline-flex; align-items: center; gap: 2px; color: var(--rf-accent); font-size: 13px; font-weight: 700; --recruit-icon-size: 14px; }
+.dt-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.dt-person-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.dt-member { padding: 12px; border: 1px solid var(--rf-line); border-radius: 14px; background: var(--rf-paper); }
+.dt-leave { display: flex; flex-direction: column; gap: 10px; }
+.dt-leave-card { padding: 14px; border: 1px solid var(--rf-line); border-radius: 14px; background: var(--rf-paper); }
+.dt-leave-reason { display: block; margin-top: 10px; color: var(--rf-ink); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.dt-leave-actions { display: flex; gap: 10px; margin-top: 12px; }
+.dt-leave-actions button { flex: 1; min-height: 44px; font-size: 13px; }
 .leave-textarea { height: 96px; min-height: 96px; padding: 12px 14px; line-height: 1.7; }
-@media (max-width: 780px) { .detail-grid { grid-template-columns: minmax(0, 1fr); }.members-panel, .leave-requests-panel { grid-column: auto; }.join-panel { display: flex; flex-direction: column; }.organizer-profile { margin-top: 20px; }.member-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .event-panel { padding: 24px; }.event-title { font-size: 23px; }.members-panel, .leave-requests-panel { padding: 22px; }.member { padding: 15px; } }
 .name-mask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(32, 43, 69, .35); }
 .name-card { width: min(440px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .name-actions { display: flex; justify-content: flex-end; gap: 10px; }
-.name-actions button { min-height: 40px; }
-.exit-rules { grid-column: 1 / -1; }
-.exit-rules { display: grid; gap: 10px; }
-.exit-rule { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; align-items: start; opacity: .62; }
-.exit-rule.is-current { opacity: 1; }
-.exit-rule-dot { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #c7d0c8; }
-.exit-rule.is-current .exit-rule-dot { background: #3f6b3a; box-shadow: 0 0 0 4px #dcebd6; }
-.exit-rule-title { display: block; font-size: 14px; font-weight: 700; }
+.name-actions button { min-height: 44px; }
+@media (max-width: 860px) {
+  .dt-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "side" "body"; gap: 12px; }
+  .dt-side { position: static; }
+  .dt-body { gap: 12px; }
+}
+@media (max-width: 600px) {
+  .dt-hero { padding: 18px; border-radius: 16px; }
+  .dt-title { font-size: 22px; }
+  .dt-facts { grid-template-columns: minmax(0, 1fr); }
+  .dt-card { padding: 16px; border-radius: 16px; }
+  .dt-members { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .dt-progress-fill, .dt-chat-button { transition: none; } }
 </style>
 
 <style scoped src="../../components/refined-mobile.css"></style>
