@@ -280,7 +280,7 @@ function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peer
 .dt-organizer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rf-line); }
 .dt-organizer-text, .dt-person-text { min-width: 0; }
 .dt-organizer-name, .dt-person-name { display: block; overflow: hidden; color: var(--rf-ink); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.dt-organizer-role, .dt-person-role { display: block; margin-top: 2px; color: var(--rf-muted); font-size: 12px; }
+.dt-organizer-role, .dt-person-role { display: block; margin-top: 2px; overflow: hidden; color: var(--rf-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .dt-chat-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 5px; min-width: 76px; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--rf-line); border-radius: 12px; background: var(--rf-soft); color: var(--rf-accent); font-size: 13px; font-weight: 700; line-height: 1; transition: background-color .15s ease, border-color .15s ease; --recruit-icon-size: 16px; }
 .dt-chat-button::after { border: none; }
 .dt-chat-button:active { border-color: var(--rf-accent); }
@@ -304,7 +304,8 @@ function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peer
 .dt-disclosure { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; margin: 0; padding: 0; border: 0; background: transparent; line-height: 1.4; text-align: left; }
 .dt-disclosure::after { border: none; }
 .dt-disclosure-action { display: inline-flex; align-items: center; gap: 2px; color: var(--rf-accent); font-size: 13px; font-weight: 700; --recruit-icon-size: 14px; }
-.dt-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+/* 每张成员卡至少 260px（头像 + 名字 + 私聊按钮放得下），容器窄时自动变成单列，避免名字被挤成竖排。 */
+.dt-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
 .dt-person-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .dt-member { padding: 12px; border: 1px solid var(--rf-line); border-radius: 14px; background: var(--rf-paper); }
 .dt-leave { display: flex; flex-direction: column; gap: 10px; }
@@ -327,7 +328,6 @@ function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peer
   .dt-title { font-size: 22px; }
   .dt-facts { grid-template-columns: minmax(0, 1fr); }
   .dt-card { padding: 16px; border-radius: 16px; }
-  .dt-members { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .dt-progress-fill, .dt-chat-button { transition: none; } }
 </style>

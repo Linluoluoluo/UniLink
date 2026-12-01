@@ -87,6 +87,14 @@ ON DUPLICATE KEY UPDATE
     minimum_people=VALUES(minimum_people),smart_recruitment=VALUES(smart_recruitment),matching_deadline=VALUES(matching_deadline),
     organizer_willingness=TRUE,match_keywords=VALUES(match_keywords),updated_at=NOW();
 
+-- 重置为「只有发起人」：清掉演示期间其他人加入的成员与未处理的退局 / 变更申请，
+-- 否则 joined_count 被重置为 1 而成员列表仍显示多人，人数对不上。
+DELETE FROM activity_change
+WHERE post_id BETWEEN 7310000000000000001 AND 7310000000000000012 AND state = 'pending';
+DELETE FROM post_member
+WHERE post_id BETWEEN 7310000000000000001 AND 7310000000000000012
+  AND id NOT BETWEEN 7330000000000000001 AND 7330000000000000012;
+
 INSERT INTO post_member (id,school_id,post_id,user_id,created_at,state,exit_reason) VALUES
 (7330000000000000001,@school_id,7310000000000000001,7300000000000000001,NOW(),'joined',NULL),
 (7330000000000000002,@school_id,7310000000000000002,7300000000000000002,NOW(),'joined',NULL),
@@ -101,6 +109,11 @@ INSERT INTO post_member (id,school_id,post_id,user_id,created_at,state,exit_reas
 (7330000000000000011,@school_id,7310000000000000011,7300000000000000016,NOW(),'joined',NULL),
 (7330000000000000012,@school_id,7310000000000000012,7300000000000000012,NOW(),'joined',NULL)
 ON DUPLICATE KEY UPDATE school_id=VALUES(school_id),user_id=VALUES(user_id),state='joined',exit_reason=NULL,created_at=NOW();
+
+-- 人数一律按实际在局成员回填，保证列表「x / 容量」与成员列表一致。
+UPDATE post p
+SET p.joined_count = (SELECT COUNT(*) FROM post_member m WHERE m.post_id = p.id AND m.state = 'joined')
+WHERE p.id BETWEEN 7310000000000000001 AND 7310000000000000012;
 
 -- 当前账号的演示意向创建得更早，使在线策略优先围绕当前用户寻找候选对象。
 INSERT INTO buddy_intent (
