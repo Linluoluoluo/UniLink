@@ -12,25 +12,25 @@ const BUDDY_ITEMS = [
     id: 'b1',
     cat: '运动',
     title: '今晚北馆羽毛球双打 3=1',
-    badge: '距开场 90 分钟 · 保护生效',
-    badgeClass: 'warn',
+    badge: '正在招募 · 剩 1 位',
+    badgeClass: 'ok',
     time: '今日 19:30–21:30',
     place: '校北体育馆 4 号场',
     members: '3 / 4 人（发起人：林夏）',
-    tags: ['两小时内退局需发起人同意', '娱乐局不压力', '自带球拍'],
-    rule: '当前距开场不足 2 小时：若需退出须填写理由并自动私聊发起人，经同意后释放名额。',
+    tags: ['娱乐双打', '新手友好', '自带球拍'],
+    detailNote: '球场已预约，现场按水平自由组合双打，重在出汗放松。',
   },
   {
     id: 'b2',
     cat: '自习',
     title: '明早图书馆三楼安静自习打卡',
-    badge: '招募中 · 可自由退出',
+    badge: '正在招募 · 剩 2 位',
     badgeClass: 'ok',
     time: '明日 08:30–11:30',
     place: '图书馆三楼东侧自习区',
     members: '2 / 4 人（发起人：周宁）',
-    tags: ['开场前 >2h 无责秒退', '高数与线代', '静音专注'],
-    rule: '当前距开场超过 2 小时：成员可随时一键自由无责退出，系统立即释放名额。',
+    tags: ['高数与线代', '静音专注', '上午场'],
+    detailNote: '各自安静复习，休息时段可顺便交流近期课程疑难点。',
   },
   {
     id: 'b3',
@@ -41,8 +41,8 @@ const BUDDY_ITEMS = [
     time: '周五 18:15–19:45',
     place: '东门学生美食街',
     members: '4 / 4 人（发起人：陈屿）',
-    tags: ['AA 制', '微辣友好', '同院认识新朋友'],
-    rule: '人数已达上限；若开场前有人合规退出释放名额，同校同学可继续报名加入。',
+    tags: ['AA 制', '微辣友好', '轻松聊天'],
+    detailNote: '周末前一起吃顿热乎晚饭，费用平摊，欢迎同校同学认识交流。',
   },
 ];
 
@@ -51,37 +51,37 @@ const TEAM_ITEMS = [
     id: 't1',
     cat: '科研',
     title: '近海水质多源传感器数据平台',
-    badge: '科研 · 匹配 2 岗',
+    badge: '科研课题 · 招募中',
     badgeClass: 'info',
     track: '实验室项目 · 截止 12/20',
     gaps: '后端开发（Spring Boot · 余 1 岗） / 数据分析（Python · 余 1 岗）',
     effort: '每周约 8 小时 · 持续 1 学期',
-    tags: ['个人技能卡优先匹配', '限时岗位邀请预留名额', '可附 GitHub 作品链接'],
-    flow: '申请指定岗位 → 队长审核通过后发出限时岗位邀请（锁定预留名额）→ 申请人确认接受后正式入队。',
+    tags: ['物联网数据', 'Spring Boot', 'Python'],
+    detailNote: '依托学院海洋传感实验室课题，完成数据采集网关接口与可视化分析模块。',
   },
   {
     id: 't2',
     cat: '竞赛',
     title: '全国大学生数学建模国赛冲奖队',
-    badge: '竞赛 · 招募中',
+    badge: '学科竞赛 · 招募中',
     badgeClass: 'ok',
     track: '数学建模 · 截止 12/15',
-    gaps: '编程建模手（Python / MATLAB · 余 1 岗） / 论文排版（LaTeX · 余 1 岗）',
+    gaps: '编程建模（Python / MATLAB · 余 1 岗） / 论文写作（LaTeX · 余 1 岗）',
     effort: '每周约 6 小时 · 寒假集训',
-    tags: ['往届省一队长带队', '角色分工明确', '防并发抢岗超额'],
-    flow: '两人同时争抢最后一个名额时，数据库行锁确保仅产生一个有效预留，杜绝超额入队。',
+    tags: ['数学建模', 'LaTeX', '角色分工明确'],
+    detailNote: '计划寒假完成三轮真题模拟演练，目标冲刺全国奖项。',
   },
   {
     id: 't3',
     cat: '科研',
     title: '多模态校园协同推荐算法实证研究',
-    badge: '科研 · 学术论文合作',
+    badge: '论文合作 · 招募中',
     badgeClass: 'purple',
     track: '学术论文合作 · 截止 12/28',
     gaps: '实验复现与评估（PyTorch · 余 1 岗）',
     effort: '每周约 10 小时 · 持续 4 个月',
-    tags: ['图神经网络', '强化学习策略', '指导教师已立项'],
-    flow: '支持按「全部 / 竞赛 / 科研」及细分方向筛选，目标方向与技能卡一致的队伍自动排在推荐首位。',
+    tags: ['深度学习', '图神经网络', '实验评估'],
+    detailNote: '指导教师课题已立项，主要负责基线实验对比与评估指标整理。',
   },
 ];
 
@@ -162,12 +162,12 @@ function renderBuddy() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">两小时退局保护机制</p>
-        <p class="blue-card-sub">开场前 &gt; 2h 自由无责退出；≤ 2h 需填写理由自动私聊发起人并经同意后释放名额</p>
+        <p class="blue-card-title">同校日常同伴邀约</p>
+        <p class="blue-card-sub">运动锻炼、图书馆自习、食堂约饭与日常出行，随时发起或加入本校同学的活动计划</p>
       </div>
       <div class="blue-card-stat">
-        <strong>2h</strong>
-        <span>防鸽保护窗</span>
+        <strong>12 场</strong>
+        <span>正在招募</span>
       </div>
     </div>
     <div class="filter-bar">
@@ -178,7 +178,7 @@ function renderBuddy() {
           )
           .join('')}
       </div>
-      <span style="font-size:11.5px;color:#74859e;">点击卡片查看退出规则详情</span>
+      <span style="font-size:11.5px;color:#74859e;">点击卡片查看活动详情</span>
     </div>
     <div class="demo-list">
       ${list
@@ -192,7 +192,7 @@ function renderBuddy() {
             <div class="item-meta">
               <span>时间：${escapeHtml(item.time)}</span>
               <span>地点：${escapeHtml(item.place)}</span>
-              <span>名额：${escapeHtml(item.members)}</span>
+              <span>人数：${escapeHtml(item.members)}</span>
             </div>
             <div class="item-tags">
               ${item.tags.map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('')}
@@ -208,19 +208,19 @@ function renderMatching() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">异构图神经网络 + 强化学习智能成局</p>
-        <p class="blue-card-sub">发布空闲时间窗与活动意向，自动将时间重叠、兴趣相近的同校同学聚合成候选组</p>
+        <p class="blue-card-title">发布空闲意向 · 自动撮合成局</p>
+        <p class="blue-card-sub">填写想参与的活动与空闲时间段，系统自动将时间重合、兴趣一致的同校同学推荐成组</p>
       </div>
       <div class="blue-card-stat">
-        <strong>94%</strong>
-        <span>最高匹配度</span>
+        <strong>2 组</strong>
+        <span>候选推荐</span>
       </div>
     </div>
     <div class="demo-list">
       <article class="demo-item-card is-static">
         <div class="item-top">
-          <h4 class="item-title">我的活跃意向 · 学习自习 / 期末复习</h4>
-          <span class="status-badge info">智能寻伴中</span>
+          <h4 class="item-title">我的意向 · 学习自习 / 期末复习</h4>
+          <span class="status-badge info">匹配中</span>
         </div>
         <div class="item-meta">
           <span>期望时段：明日 19:00–22:00</span>
@@ -229,37 +229,36 @@ function renderMatching() {
         <div class="item-tags">
           <span class="mini-tag">安静复习</span>
           <span class="mini-tag">互相答疑</span>
-          <span class="mini-tag">同校去重防拉黑</span>
         </div>
       </article>
 
       <article class="demo-item-card" data-match-group="g1" tabindex="0" role="button">
         <div class="item-top">
-          <h4 class="item-title">推荐候选组 #A1 · 期末复习四人组（叶青、林夏、苏然）</h4>
-          <span class="status-badge ok">匹配约 94%</span>
+          <h4 class="item-title">候选小组 · 期末复习三人组（叶青、林夏、苏然）</h4>
+          <span class="status-badge ok">时段高度重合</span>
         </div>
         <div class="item-meta">
-          <span>公共重叠时段：明日 19:15–21:45</span>
-          <span>策略引擎：ONNX 图模型在线推理</span>
+          <span>建议时段：明日 19:15–21:45</span>
+          <span>活动方向：学习自习 · 期末复习</span>
         </div>
         <div class="item-tags">
-          <span class="mini-tag">点头像可看校园名片</span>
-          <span class="mini-tag">全员确认后锁定唯一席位</span>
+          <span class="mini-tag">安静复习</span>
+          <span class="mini-tag">互相答疑</span>
         </div>
       </article>
 
       <article class="demo-item-card" data-match-group="g2" tabindex="0" role="button">
         <div class="item-top">
-          <h4 class="item-title">推荐候选组 #B2 · 周四晚羽毛球运动组</h4>
-          <span class="status-badge info">匹配约 89%</span>
+          <h4 class="item-title">候选小组 · 周四晚羽毛球运动组</h4>
+          <span class="status-badge info">2 / 3 人已确认</span>
         </div>
         <div class="item-meta">
-          <span>公共重叠时段：周四 20:00–21:30</span>
-          <span>当前进度：2 / 3 人已接受候选</span>
+          <span>建议时段：周四 20:00–21:30</span>
+          <span>活动方向：球类运动 · 羽毛球</span>
         </div>
         <div class="item-tags">
-          <span class="mini-tag">智能招募帖联合撮合</span>
-          <span class="mini-tag">冲突自动释放承诺</span>
+          <span class="mini-tag">晚间运动</span>
+          <span class="mini-tag">新手友好</span>
         </div>
       </article>
     </div>
@@ -275,12 +274,12 @@ function renderTeam() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">按技能缺口精准招募 · 竞赛与科研并重</p>
-        <p class="blue-card-sub">填写个人技能卡，自动置顶目标赛事或科研方向一致且仍有空缺岗位的队伍</p>
+        <p class="blue-card-title">学科竞赛与科研课题组队</p>
+        <p class="blue-card-sub">围绕具体赛事与实验室研究方向发布岗位分工，高效招募技能互补的同校合作伙伴</p>
       </div>
       <div class="blue-card-stat">
-        <strong>2 类</strong>
-        <span>竞赛 &amp; 科研</span>
+        <strong>8 支</strong>
+        <span>招募中队伍</span>
       </div>
     </div>
     <div class="filter-bar">
@@ -291,7 +290,7 @@ function renderTeam() {
           )
           .join('')}
       </div>
-      <span style="font-size:11.5px;color:#74859e;">点击队伍查看岗位邀请机制</span>
+      <span style="font-size:11.5px;color:#74859e;">点击队伍查看招募详情</span>
     </div>
     <div class="demo-list">
       ${list
@@ -306,7 +305,7 @@ function renderTeam() {
               <span>方向：${escapeHtml(item.track)}</span>
               <span>投入：${escapeHtml(item.effort)}</span>
             </div>
-            <div style="font-size:12.5px;color:#344660;margin-bottom:8px;">空缺岗位：${escapeHtml(item.gaps)}</div>
+            <div style="font-size:12.5px;color:#344660;margin-bottom:8px;">招募岗位：${escapeHtml(item.gaps)}</div>
             <div class="item-tags">
               ${item.tags.map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('')}
             </div>
@@ -321,50 +320,45 @@ function renderSchedule() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">我的安排 · 待处理与行程集中闭环</p>
-        <p class="blue-card-sub">集中收拢退局申请审批、活动变更确认、发起人转让、岗位申请与限时岗位邀请</p>
+        <p class="blue-card-title">待办事项与近期校园行程</p>
+        <p class="blue-card-sub">集中查看待确认的活动通知、岗位邀请、即将开始的同伴邀约以及我参与的队伍</p>
       </div>
       <div class="blue-card-stat">
-        <strong>2 项</strong>
-        <span>待你处理</span>
+        <strong>3 项</strong>
+        <span>近期安排</span>
       </div>
     </div>
     <div class="demo-list">
       <article class="demo-item-card is-static">
         <div class="item-top">
-          <h4 class="item-title">[退局审批] 陈屿 申请退出「今晚北馆羽毛球双打」</h4>
-          <span class="status-badge warn">待发起人确认</span>
+          <h4 class="item-title">「近海水质传感器数据平台」向你发出「后端开发」岗位邀请</h4>
+          <span class="status-badge info">待处理</span>
         </div>
         <div class="item-meta">
-          <span>提交时间：距开场 88 分钟</span>
-          <span>联动：退出说明已自动同步至私聊</span>
-        </div>
-        <div style="font-size:12.5px;color:#465873;">退局理由：「导师临时通知晚间组会汇报，实在抱歉，下次请大家喝水！」</div>
-      </article>
-
-      <article class="demo-item-card is-static">
-        <div class="item-top">
-          <h4 class="item-title">[岗位邀请] 「近海水质传感器数据平台」邀请你担任「后端开发」</h4>
-          <span class="status-badge info">名额已预留 · 23h 后到期</span>
-        </div>
-        <div class="item-meta">
-          <span>队长已通过你的岗位申请</span>
-          <span>接受邀请后正式计入队伍成员</span>
-        </div>
-        <div class="item-tags">
-          <span class="mini-tag">处理后待办自动关闭</span>
-          <span class="mini-tag">拒绝或超时自动释放预留</span>
+          <span>分类：组队岗位邀请</span>
+          <span>确认后正式加入该科研队伍</span>
         </div>
       </article>
 
       <article class="demo-item-card is-static">
         <div class="item-top">
-          <h4 class="item-title">[近期行程] 明早图书馆三楼安静自习打卡</h4>
-          <span class="status-badge ok">已报名 · 明日 08:30</span>
+          <h4 class="item-title">明早图书馆三楼安静自习打卡</h4>
+          <span class="status-badge ok">明日 08:30</span>
         </div>
         <div class="item-meta">
+          <span>分类：同伴邀约 · 我参加的</span>
           <span>地点：图书馆三楼东侧自习区</span>
-          <span>全部申请审完后冗余提醒自动清零</span>
+        </div>
+      </article>
+
+      <article class="demo-item-card is-static">
+        <div class="item-top">
+          <h4 class="item-title">全国大学生数学建模国赛冲奖队</h4>
+          <span class="status-badge purple">我的队伍</span>
+        </div>
+        <div class="item-meta">
+          <span>角色：队员 · 编程建模</span>
+          <span>状态：寒假集训筹备中</span>
         </div>
       </article>
     </div>
@@ -375,38 +369,30 @@ function renderChat() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">陌生人首条确认防骚扰 · 半实名校园名片</p>
-        <p class="blue-card-sub">对方接受或回复前仅可发 1 条文字；确认后解锁互聊与压缩发图，跨页面顶部横幅实时提醒</p>
+        <p class="blue-card-title">一对一同校私聊与个人名片</p>
+        <p class="blue-card-sub">查看同学的院系年级与技能方向，随时沟通活动集合安排与项目分工细节</p>
       </div>
       <div class="blue-card-stat">
-        <strong>1 条</strong>
-        <span>未确认前限流</span>
+        <strong>2 条</strong>
+        <span>最近会话</span>
       </div>
     </div>
     <div class="demo-grid-two">
       <div class="demo-list">
         <div class="demo-item-card is-static">
           <div class="item-top">
-            <h4 class="item-title">周宁 · 陌生人私信请求</h4>
-            <span class="status-badge warn">待你确认</span>
+            <h4 class="item-title">周宁 · 图书馆自习同伴</h4>
+            <span class="status-badge info">新消息</span>
           </div>
-          <div style="font-size:12.5px;color:#4a5c77;margin-bottom:8px;">「你好！看到你发的明早图书馆自习局，请问可以带电脑敲代码吗？」</div>
-          <div class="item-tags">
-            <span class="mini-tag">确认前拦截第 2 条消息</span>
-            <span class="mini-tag">确认前禁止发图</span>
-          </div>
+          <div style="font-size:12.5px;color:#4a5c77;">「你好！看到你发的明早图书馆自习邀约，请问三楼东区插座够用吗？」</div>
         </div>
 
         <div class="demo-item-card is-static">
           <div class="item-top">
             <h4 class="item-title">叶青 · 数模竞赛队友</h4>
-            <span class="status-badge ok">已确认互聊 · 未读 1</span>
+            <span class="status-badge ok">刚刚活跃</span>
           </div>
-          <div style="font-size:12.5px;color:#4a5c77;margin-bottom:8px;">「[图片] 刚把第一问的数据清洗结果截图发你啦，晚上讨论～」</div>
-          <div class="item-tags">
-            <span class="mini-tag">长边 1280px 自动压缩上传</span>
-            <span class="mini-tag">WebSocket 实时送达</span>
-          </div>
+          <div style="font-size:12.5px;color:#4a5c77;">「[图片] 刚把第一问的数据清洗结果整理好发你啦，晚上一起对一下～」</div>
         </div>
       </div>
 
@@ -419,15 +405,12 @@ function renderChat() {
           </div>
         </div>
         <div style="font-size:12px;color:#52647f;margin-bottom:10px;line-height:1.6;">
-          每周可投入 8–10 小时，目标方向：实验室项目 / 数学建模。
+          每周可投入 8–10 小时，关注方向：实验室项目 / 数学建模。
         </div>
-        <div class="item-tags" style="margin-bottom:12px;">
+        <div class="item-tags">
           <span class="mini-tag">Python</span>
           <span class="mini-tag">Spring Boot</span>
           <span class="mini-tag">数据分析</span>
-        </div>
-        <div style="padding-top:10px;border-top:1px solid #e6edf7;font-size:11.5px;color:#74859e;">
-          安全边界：名片绝不返回真实姓名、邮箱与证件照；可随时一键私聊或双向拉黑。
         </div>
       </div>
     </div>
@@ -443,12 +426,12 @@ function renderTreehole() {
   viewportEl.innerHTML = `
     <div class="blue-card">
       <div>
-        <p class="blue-card-title">同校匿名树洞 · 「洞主 / 同学A」固定代号串</p>
-        <p class="blue-card-sub">每帖自动生成随机代号，同一帖内回复者按序固定为同学A、同学B，前台接口零真实身份字段</p>
+        <p class="blue-card-title">同校匿名心事树洞</p>
+        <p class="blue-card-sub">使用随机匿名代号分享校园日常、学业压力、失物招领与生活求助，收获同校温暖回应</p>
       </div>
       <div class="blue-card-stat">
-        <strong>0 实名</strong>
-        <span>前台数据包</span>
+        <strong>6 类</strong>
+        <span>精选话题</span>
       </div>
     </div>
     <div class="filter-bar">
@@ -459,7 +442,7 @@ function renderTreehole() {
           )
           .join('')}
       </div>
-      <span style="font-size:11.5px;color:#74859e;">支持最新 / 热门 / 最新回复排序</span>
+      <span style="font-size:11.5px;color:#74859e;">支持按最新 / 热门浏览</span>
     </div>
     <div class="demo-list">
       ${list
@@ -475,8 +458,7 @@ function renderTreehole() {
             </div>
             <div style="font-size:13px;color:#2d3c54;line-height:1.68;margin-bottom:8px;">${escapeHtml(item.content)}</div>
             <div class="item-tags">
-              <span class="mini-tag">匿名保护 · 点击头像不弹名片</span>
-              <button type="button" class="hug-btn ${item.hugged ? 'is-hugged' : ''}" data-hug-id="${item.id}">
+              <button type="button" class="hug-btn ${item.hugged ? 'is-hugged' : ''}" data-hug-id="${item.id}" style="margin-left:0;">
                 <span>温暖抱抱</span>
                 <span>${item.hugs}</span>
               </button>
@@ -584,8 +566,8 @@ viewportEl?.addEventListener('click', (event) => {
         ['活动类型', item.cat],
         ['活动时间', item.time],
         ['集合地点', item.place],
-        ['当前成员', item.members],
-        ['退局规则', item.rule],
+        ['参与人数', item.members],
+        ['活动说明', item.detailNote],
       ]);
     }
     return;
@@ -601,7 +583,7 @@ viewportEl?.addEventListener('click', (event) => {
         ['所属赛道', item.track],
         ['招募岗位', item.gaps],
         ['投入预期', item.effort],
-        ['入队机制', item.flow],
+        ['课题简介', item.detailNote],
       ]);
     }
     return;
@@ -611,19 +593,19 @@ viewportEl?.addEventListener('click', (event) => {
   if (matchCard) {
     const gid = matchCard.getAttribute('data-match-group');
     if (gid === 'g1') {
-      openDetailModal('推荐候选组 #A1 · 期末复习四人组', [
+      openDetailModal('候选小组 · 期末复习三人组', [
         ['匹配项目', '学习自习 · 期末复习'],
-        ['公共时段', '明日 19:15–21:45（3 人时间窗重叠）'],
-        ['候选成员', '叶青、林夏、苏然（均为本校已认证学生）'],
-        ['匹配依据', '关键词「安静复习」「互相答疑」高度重合，无双向拉黑记录'],
-        ['成局规则', '达到最少人数且当前候选成员均点击接受后正式锁定成局，成员可通过名片发起私聊'],
+        ['建议时段', '明日 19:15–21:45'],
+        ['同组成员', '叶青、林夏、苏然（本校在校生）'],
+        ['共同标签', '安静复习、互相答疑'],
+        ['成局方式', '成员确认接受后即可进入私聊沟通自习座位与安排'],
       ]);
     } else {
-      openDetailModal('推荐候选组 #B2 · 周四晚羽毛球运动组', [
+      openDetailModal('候选小组 · 周四晚羽毛球运动组', [
         ['匹配项目', '球类运动 · 羽毛球'],
-        ['公共时段', '周四 20:00–21:30'],
-        ['当前状态', '2 / 3 人已接受，等待最后 1 位同学确认'],
-        ['安全兜底', '若候选组超时或有人拒绝，系统自动释放承诺并恢复原有效意向'],
+        ['建议时段', '周四 20:00–21:30'],
+        ['确认进度', '2 / 3 人已接受候选'],
+        ['共同标签', '晚间运动、新手友好'],
       ]);
     }
   }
