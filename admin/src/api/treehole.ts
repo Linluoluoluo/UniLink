@@ -5,6 +5,11 @@ export interface TreeholeReport {
   id: string; postId: string; reporterId: string; reporterNickname: string
   anonymousNickname: string; reason: string; status: string
   action: string | null; note: string | null; createdAt: string
+  /** 被举报帖子的原文、状态与真实发帖人（仅管理后台可见）。 */
+  postContent: string | null; postTopic: string | null; postHidden: boolean
+  postModerationReason: string | null; postCreatedAt: string | null
+  postAuthorId: string | null; postAuthorNickname: string | null; postAuthorEmail: string | null
+  postReportCount: number
 }
 export interface TreeholeAdminPost {
   id: string; authorId: string; authorNickname: string; authorEmail: string

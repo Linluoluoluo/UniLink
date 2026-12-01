@@ -49,5 +49,15 @@ public final class TreeholeModels {
         private String action;
         private String note;
         private LocalDateTime createdAt;
+        /** 以下为被举报帖子的内容与真实发帖人，仅管理后台使用。 */
+        private String postContent;
+        private String postTopic;
+        private Boolean postHidden;
+        private String postModerationReason;
+        private LocalDateTime postCreatedAt;
+        private Long postAuthorId;
+        private String postAuthorNickname;
+        private String postAuthorEmail;
+        private Long postReportCount;
     }
 }

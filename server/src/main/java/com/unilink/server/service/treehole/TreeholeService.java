@@ -294,7 +294,12 @@ public class TreeholeService {
     private TreeholeReportVO toReportVO(ReportRow row) {
         return new TreeholeReportVO(row.getId().toString(), row.getPostId().toString(),
                 row.getReporterId().toString(), row.getReporterNickname(), row.getAnonymousNickname(),
-                row.getReason(), row.getStatus(), row.getAction(), row.getNote(), row.getCreatedAt());
+                row.getReason(), row.getStatus(), row.getAction(), row.getNote(), row.getCreatedAt(),
+                row.getPostContent(), row.getPostTopic(), Boolean.TRUE.equals(row.getPostHidden()),
+                row.getPostModerationReason(), row.getPostCreatedAt(),
+                row.getPostAuthorId() == null ? null : row.getPostAuthorId().toString(),
+                row.getPostAuthorNickname(), row.getPostAuthorEmail(),
+                row.getPostReportCount() == null ? 0 : row.getPostReportCount());
     }
 
     private TreeholeAdminPostVO toAdminPostVO(AdminPostRow row) {

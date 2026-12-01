@@ -29,8 +29,12 @@ public final class TreeholeDtos {
             boolean host, boolean mine, LocalDateTime createdAt) { }
 
     /** 管理后台专用：举报人可溯源（前台无此接口） */
+    /** 管理后台举报队列：带上被举报帖子的原文、状态与真实发帖人，管理员据此判断是否违规。 */
     public record TreeholeReportVO(String id, String postId, String reporterId, String reporterNickname,
-            String anonymousNickname, String reason, String status, String action, String note, LocalDateTime createdAt) { }
+            String anonymousNickname, String reason, String status, String action, String note, LocalDateTime createdAt,
+            String postContent, String postTopic, boolean postHidden, String postModerationReason,
+            LocalDateTime postCreatedAt, String postAuthorId, String postAuthorNickname, String postAuthorEmail,
+            long postReportCount) { }
 
     public record TreeholeAdminPostVO(String id, String authorId, String authorNickname,
             String authorEmail, String anonymousNickname, String content, int hugCount,

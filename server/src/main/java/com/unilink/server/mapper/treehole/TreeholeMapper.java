@@ -64,9 +64,15 @@ public interface TreeholeMapper extends BaseMapper<Post> {
             @Param("reporterId") Long reporterId, @Param("reason") String reason, @Param("now") LocalDateTime now);
 
     @Select("<script>SELECT r.id,r.post_id,r.reporter_id,u.nickname reporter_nickname,p.anonymous_nickname,"
-            + "r.reason,r.status,r.action,r.note,r.created_at FROM post_report r"
+            + "r.reason,r.status,r.action,r.note,r.created_at,"
+            + "p.content post_content,p.topic post_topic,p.hidden post_hidden,p.moderation_reason post_moderation_reason,"
+            + "p.created_at post_created_at,p.author_id post_author_id,au.nickname post_author_nickname,"
+            + "au.email post_author_email,"
+            + "(SELECT COUNT(*) FROM post_report rr WHERE rr.school_id=r.school_id AND rr.post_id=r.post_id) post_report_count"
+            + " FROM post_report r"
             + " JOIN unilink_user u ON u.id=r.reporter_id AND u.school_id=r.school_id"
             + " LEFT JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id"
+            + " LEFT JOIN unilink_user au ON au.id=p.author_id AND au.school_id=p.school_id"
             + " WHERE r.school_id=#{schoolId}"
             + "<if test=\"status != null and status != ''\"> AND r.status=#{status}</if>"
             + " ORDER BY r.created_at,r.id LIMIT #{limit} OFFSET #{offset}</script>")
