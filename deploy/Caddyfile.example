@@ -1,7 +1,26 @@
-# Replace api.example.com with the domain that resolves to the server's public IP.
+# Replace unilink.example.com with the domain that resolves to the server's public IP.
 # Caddy obtains and renews the public TLS certificate automatically when ports
 # 80 and 443 are reachable from the internet.
-api.example.com {
-	encode zstd gzip
-	reverse_proxy 127.0.0.1:8080
+unilink.example.com {
+	@compressible not path *.apk
+	encode @compressible zstd gzip
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	@home_noslash path /home
+	redir @home_noslash /home/ 308
+
+	handle_path /home/* {
+		root * /var/www/unilink-home
+		try_files {path} {path}/index.html =404
+		file_server
+	}
+
+	handle {
+		root * /var/www/unilink-app
+		try_files {path} /index.html
+		file_server
+	}
 }
