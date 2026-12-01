@@ -9,6 +9,7 @@ import BuddyPostsView from '@/views/admin/BuddyPostsView.vue'
 import ChatView from '@/views/admin/ChatView.vue'
 import WorkflowView from '@/views/admin/WorkflowView.vue'
 import TeamManageView from '@/views/admin/TeamManageView.vue'
+import UsersView from '@/views/admin/UsersView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -21,6 +22,7 @@ const router = createRouter({
       redirect: '/verifications',
       children: [
         { path: 'verifications', name: 'verifications', component: VerificationsView },
+        { path: 'users', name: 'users', component: UsersView },
         { path: 'treehole', name: 'treehole', component: TreeholeView },
         { path: 'buddy', name: 'buddy', component: BuddyPostsView },
         { path: 'chat', name: 'chat', component: ChatView },

@@ -35,6 +35,7 @@ public class TreeholeService {
     private final Random random;
     @Autowired private com.unilink.server.service.activity.ActivityService workflows;
     @Autowired private PostInteractionMapper interactions;
+    @Autowired(required = false) private com.unilink.server.service.UserModerationService moderation;
 
     @Autowired
     public TreeholeService(TreeholeMapper mapper, SchoolMapper schools) {
@@ -78,6 +79,7 @@ public class TreeholeService {
     public TreeholePostVO create(CreateReq req) {
         Long schoolId = school();
         Long authorId = UserContext.requireUserId();
+        if (moderation != null) { moderation.requireCanSpeak(authorId); }
         if(Boolean.TRUE.equals(mapper.banned(schoolId,authorId))) throw new BizException(ErrorCode.FORBIDDEN,"你的树洞发言权限已暂停，其他模块不受影响");
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(authorId); post.setType("treehole");
@@ -155,6 +157,7 @@ public class TreeholeService {
     public TreeholeCommentVO comment(Long postId, CommentReq req) {
         Long schoolId = school();
         Long userId = UserContext.requireUserId();
+        if (moderation != null) { moderation.requireCanSpeak(userId); }
         if (Boolean.TRUE.equals(mapper.banned(schoolId, userId))) {
             throw new BizException(ErrorCode.FORBIDDEN, "你的树洞发言权限已暂停，其他模块不受影响");
         }

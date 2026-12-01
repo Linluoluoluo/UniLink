@@ -307,6 +307,7 @@ public class AuthService {
     }
 
     private LoginVO buildLoginVO(User user) {
+        UserModerationService.rejectIfBanned(user);
         LoginVO vo = new LoginVO();
         vo.setToken(TokenUtil.generate(user.getId(), tokenSecret));
         vo.setUser(userService.toUserVO(user));

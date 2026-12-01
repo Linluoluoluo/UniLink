@@ -28,6 +28,7 @@ public class TeamService {
     private final Clock clock;
     private final TeamMatchingPlanner matchingPlanner;
     @Autowired private com.unilink.server.service.activity.ActivityService workflows;
+    @Autowired(required = false) private com.unilink.server.service.UserModerationService moderation;
 
     @Autowired
     public TeamService(TeamMapper mapper, SchoolMapper schools, TeamMatchingPlanner matchingPlanner) {
@@ -224,6 +225,7 @@ public class TeamService {
     public TeamVO create(CreateTeamReq req) {
         long schoolId = schoolId();
         long userId = studentId(schoolId);
+        if (moderation != null) { moderation.requireCanSpeak(userId); }
         String name = req.name() == null ? "" : req.name().trim();
         if (name.isEmpty() || name.length() > 40) {
             throw new BizException(TeamErrorCode.NAME);

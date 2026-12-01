@@ -24,6 +24,7 @@ public class BuddyService {
     @Autowired(required = false) private ActivityService activities;
     @Autowired(required = false) private ChatService chat;
     @Autowired(required = false) private BuddyMatchingService matching;
+    @Autowired(required = false) private com.unilink.server.service.UserModerationService moderation;
 
     @Autowired
     public BuddyService(BuddyMapper mapper, SchoolMapper schools) {
@@ -109,6 +110,7 @@ public class BuddyService {
     public PostVO create(CreateReq req) {
         Long schoolId = school();
         Profile author = student(schoolId);
+        if (moderation != null) { moderation.requireCanSpeak(author.getId()); }
         LocalDateTime time = now();
         if (!req.activityTime().isAfter(time)) { throw new BizException(ErrorCode.BAD_REQUEST, "活动时间必须晚于当前北京时间"); }
         Post post = new Post();

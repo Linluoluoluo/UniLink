@@ -1,6 +1,7 @@
 package com.unilink.server.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import java.time.LocalDateTime;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -40,4 +41,12 @@ public class User extends BaseEntity {
     private String passwordHash;
 
     private Boolean profileInitialized;
+
+    /** 封号到期时间；为空或已过期表示未封号。只通过 UserModerationMapper 显式更新。 */
+    private LocalDateTime bannedUntil;
+
+    /** 禁言到期时间；为空或已过期表示未禁言。只通过 UserModerationMapper 显式更新。 */
+    private LocalDateTime mutedUntil;
+
+    private String moderationNote;
 }

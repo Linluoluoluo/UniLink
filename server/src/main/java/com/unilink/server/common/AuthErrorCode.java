@@ -15,6 +15,8 @@ public enum AuthErrorCode implements BizError {
     PASSWORD_INVALID(40111, "密码长度需为 6 至 64 位"),
     ADMIN_REQUIRED(40301, "需要管理员权限"),
     NOT_APPROVED(40302, "请先完成身份认证"),
+    ACCOUNT_BANNED(40303, "账号已被封禁"),
+    ACCOUNT_MUTED(40304, "你已被禁言"),
     USER_NOT_FOUND(40401, "用户不存在");
 
     private final int code;

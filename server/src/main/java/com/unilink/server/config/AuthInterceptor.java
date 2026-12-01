@@ -6,6 +6,7 @@ import com.unilink.server.common.TokenUtil;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.entity.User;
 import com.unilink.server.mapper.UserMapper;
+import com.unilink.server.service.UserModerationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -36,6 +37,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        if (UserModerationService.active(user.getBannedUntil(), UserModerationService.now())) {
+            // 用 40100 让前台清掉 token 回到登录页，提示里带上封禁期限与原因。
+            throw new BizException(ErrorCode.UNAUTHORIZED,
+                    UserModerationService.bannedMessage(user.getBannedUntil(), user.getModerationNote()));
         }
         UserContext.set(user.getId(), user.getSchoolId(), user.getRole(), user.getAuthStatus());
         return true;

@@ -28,6 +28,7 @@ import com.unilink.server.entity.chat.ConversationGate;
 import com.unilink.server.mapper.SchoolMapper;
 import com.unilink.server.mapper.chat.ChatFlowMapper;
 import com.unilink.server.mapper.chat.ChatMapper;
+import com.unilink.server.service.UserModerationService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ public class ChatService {
     @Autowired private ChatFlowService flow;
     @Autowired private ChatFlowMapper delivery;
     @Autowired private ChatImageStorage images;
+    @Autowired(required = false) private UserModerationService moderation;
 
     @Autowired
     public ChatService(ChatMapper mapper, SchoolMapper schools, ChatNotifier notifier) {
@@ -73,6 +75,9 @@ public class ChatService {
         Peer user = mapper.userById(userId);
         if (user == null || user.getSchoolId() == null || !"approved".equals(user.getAuthStatus())) {
             throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        if (moderation != null) {
+            moderation.requireNotBanned(userId);
         }
         UserContext.set(user.getId(), user.getSchoolId(), user.getRole(), user.getAuthStatus());
     }
@@ -199,6 +204,9 @@ public class ChatService {
     @Transactional
     public SendResultVO send(Long conversationId, String content, String imageUrl, String clientId) {
         long schoolId = school();
+        if (moderation != null) {
+            moderation.requireCanSpeak(me());
+        }
         ConversationRow conversation = requireMember(schoolId, conversationId, true);
         String imageName = imageName(imageUrl);
         String clean = imageName != null ? IMAGE_PREVIEW : normalize(content);

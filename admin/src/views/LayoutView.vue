@@ -11,6 +11,7 @@
       <div class="menu-label">校园治理</div>
       <el-menu router :default-active="route.path" class="menu">
         <el-menu-item index="/verifications"><el-icon><Postcard /></el-icon><span>认证审核</span></el-menu-item>
+        <el-menu-item index="/users"><el-icon><User /></el-icon><span>成员管理</span></el-menu-item>
         <el-menu-item index="/treehole"><el-icon><Moon /></el-icon><span>树洞管理</span></el-menu-item>
         <el-menu-item index="/buddy"><el-icon><Coffee /></el-icon><span>同伴邀约管理</span></el-menu-item>
         <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><span>私聊管理</span></el-menu-item>
@@ -48,6 +49,7 @@ import {
   Moon,
   Postcard,
   Trophy,
+  User,
 } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
