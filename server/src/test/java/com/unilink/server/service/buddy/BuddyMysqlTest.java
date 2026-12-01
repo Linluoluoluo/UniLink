@@ -82,6 +82,7 @@ class BuddyMysqlTest {
         for (String table : List.of("workflow_notice","workflow_audit","activity_response","activity_change","chat_message","icebreaker_card","conversation","post_member","post")) {
             jdbc.update("DELETE FROM "+table);
         }
+        jdbc.update("INSERT IGNORE INTO school(id,name,email_domain,created_at,updated_at) VALUES(2,'测试高校B','b.test.edu.cn',NOW(),NOW())");
         jdbc.update("DELETE FROM unilink_user WHERE id BETWEEN 201 AND 209");
         LocalDateTime now=LocalDateTime.now(TimeZones.SHANGHAI);
         for (long id=201;id<=209;id++) {
