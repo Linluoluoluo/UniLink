@@ -18,7 +18,7 @@
         <view class="ul-row matching-heading"><view><text class="ul-section-title">智能成局</text></view><view class="matching-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="loadMatching">刷新候选</button><button class="ul-primary recruitment-action" @click="openIntentForm">＋ 发布意向</button></view></view>
         <view class="matching-columns">
           <view class="matching-column"><view class="ul-row"><text class="column-title">我的意向</text><text class="ul-muted">{{ activeIntents.length }} 条有效</text></view><view v-if="activeIntents.length" class="intent-list"><view v-for="intent in activeIntents" :key="intent.id" class="intent-row"><view><text class="intent-project">{{ intent.activityProject }}</text><text class="ul-help">{{ beijingTime(intent.timeWindows[0].start) }} · {{ intent.minimumPeople }}–{{ intent.maximumPeople }} 人</text><view class="mini-tags"><text v-for="keyword in intent.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text></view></view><button class="text-danger" @click="removeIntent(intent.id)">撤销</button></view></view><text v-else class="matching-empty">发布你想做的事，系统会同时匹配其他意向和帖子。</text></view>
-          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><UserAvatar class="mini-avatar" :user-id="member.userId" :nickname="member.nickname" :size="27" /><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><text v-else class="matching-empty">暂时没有合适的候选。</text></view>
+          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><UserAvatar class="mini-avatar" :user-id="member.userId" :nickname="member.nickname" :size="27" /><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><view v-else class="matching-empty"><text v-if="!activeIntents.length">发布意向后，系统会把同项目、时间重叠的同学和智能招募帖组成候选组。</text><template v-else><text class="matching-empty-title">暂时还没有同项目、时间重叠的同学</text><text>系统每分钟自动重新匹配，有人发布相近意向或智能招募帖时，候选组会出现在这里。</text><view v-if="relatedPosts.length" class="related-posts"><text class="related-title">同项目正在招募，可直接加入</text><view v-for="item in relatedPosts" :key="item.id" class="related-post" @click="open(item.id)"><view><text class="related-post-title">{{ item.title }}</text><text class="ul-help">{{ beijingTime(item.activityTime) }} · {{ item.locationText }}</text></view><text class="related-post-seat">{{ remainingLabel(item) }} ›</text></view></view></template></view></view>
         </view>
       </view>
       <template v-if="!matchingOpen">
@@ -116,6 +116,7 @@ const meId = ref('')
 const posts = ref<BuddyPost[]>([])
 const intents = ref<BuddyIntent[]>([])
 const candidateGroups = ref<CandidateGroup[]>([])
+const relatedPosts = ref<BuddyPost[]>([])
 const matchingLoading = ref(false)
 const matchingOpen = ref(false)
 const activeIntents = computed(() => intents.value.filter(intent => intent.status === 'active'))
@@ -163,9 +164,26 @@ function openIntentForm() { uni.navigateTo({ url: '/pages/buddy/intent' }) }
 async function loadMatching() {
   if (!student.value || matchingLoading.value) return
   matchingLoading.value = true
-  try { [intents.value, candidateGroups.value] = await Promise.all([listIntents(), listCandidateGroups()]) }
+  try {
+    [intents.value, candidateGroups.value] = await Promise.all([listIntents(), listCandidateGroups()])
+    await loadRelatedPosts()
+  }
   catch (error) { console.error(error) }
   finally { matchingLoading.value = false }
+}
+/** 没有候选组时，按意向的活动项目找正在招募、还能加入的普通邀约，给用户一个可直接行动的出口。 */
+async function loadRelatedPosts() {
+  relatedPosts.value = []
+  if (candidateGroups.value.length || !activeIntents.value.length) return
+  const projects = new Set(activeIntents.value.map(intent => intent.activityProject))
+  const categoryValues = [...new Set(activeIntents.value.map(intent => intent.activityCategory))]
+  const pages = await Promise.all(categoryValues.map(category => listBuddies('active', category, 1)))
+  const now = Date.now()
+  relatedPosts.value = pages.flatMap(result => result.items)
+    .filter(item => item.activityProject !== null && projects.has(item.activityProject) && !item.organizer && !item.joined
+      && item.joinedCount < item.capacity && new Date(`${item.activityTime}+08:00`).getTime() > now)
+    .sort((a, b) => a.activityTime.localeCompare(b.activityTime))
+    .slice(0, 3)
 }
 function removeIntent(id: string) {
   uni.showModal({ title: '撤销意向', content: '撤销后会同步从相关候选组中移除。', success: async result => {
@@ -270,6 +288,14 @@ onUnload(hide)
 .buddy-seat.is-filled { background: var(--recruit-accent); }
 .matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: var(--recruit-inactive); }.column-title { color: var(--recruit-muted); font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid var(--recruit-line); border-radius: 12px; background: var(--recruit-surface); }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: var(--recruit-ink); font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: var(--recruit-muted); font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: var(--recruit-on-open); font-size: 10px; }
 .matching-panel { border-top: 3px solid var(--recruit-accent); }
+.matching-empty > text { display: block; }
+.matching-empty-title { margin-bottom: 4px; color: var(--recruit-ink); font-size: 12px; font-weight: 700; }
+.related-posts { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.related-title { color: var(--recruit-muted); font-size: 11px; font-weight: 700; }
+.related-post { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border: 1px solid var(--recruit-line); border-radius: 12px; background: var(--recruit-surface); cursor: pointer; }
+.related-post-title { display: block; color: var(--recruit-ink); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.related-post .ul-help { display: block; margin-top: 2px; }
+.related-post-seat { flex-shrink: 0; color: var(--recruit-on-open); font-size: 11px; font-weight: 700; }
 @media (max-width: 620px) {
   .matching-panel { padding: 16px; }
   .matching-columns { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
