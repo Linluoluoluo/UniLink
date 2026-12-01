@@ -16,7 +16,7 @@
       <template v-if="tab === 'direct'">
         <view v-if="!conversations.length && !loading && !loadError" class="ul-panel ul-state">
           <text class="ul-state-title">还没有私聊</text>
-          <text class="ul-muted">在搭子局、队伍里点同学头像，就能查看名片并发起私聊。</text>
+          <text class="ul-muted">在同伴邀约、队伍里点同学头像，就能查看名片并发起私聊。</text>
         </view>
         <button v-for="item in conversations" :key="item.id" class="message-card" @click="open('/pages/chat/room?conversationId=' + item.id)">
           <view class="avatar-wrap">

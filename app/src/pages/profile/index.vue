@@ -45,7 +45,7 @@
         <button class="account-row" @click="open('/pages/profile/edit')"><text class="account-icon">✎</text><view><text>个人资料与登录密码</text><text>修改头像、院系年级、设置或更新密码</text></view><text class="account-arrow">→</text></button>
         <view class="account-row static-row"><text class="account-icon">✓</text><view><text>校园身份认证</text><text>{{ me.schoolName }} · 已认证</text></view><text class="account-status">有效</text></view>
         <button class="account-row" @click="open('/pages/chat/blocks')"><text class="account-icon">⊘</text><view><text>黑名单</text><text>管理无法联系你的用户</text></view><text class="account-arrow">→</text></button>
-        <button class="account-row" @click="open('/pages/license/index')"><text class="account-icon">§</text><view><text>社区公约与隐私政策</text><text>查阅《社区公约》《隐私政策》《搭子公约》</text></view><text class="account-arrow">→</text></button>
+        <button class="account-row" @click="open('/pages/license/index')"><text class="account-icon">§</text><view><text>社区公约与隐私政策</text><text>查阅《社区公约》《隐私政策》《同伴公约》</text></view><text class="account-arrow">→</text></button>
         <view class="account-row static-row"><text class="account-icon">@</text><view><text>登录邮箱</text><text>{{ me.email }}</text></view><text class="account-status">仅自己可见</text></view>
       </view>
       <button class="logout-button" @click="logout">退出登录</button>

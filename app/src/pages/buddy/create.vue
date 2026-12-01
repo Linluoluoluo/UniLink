@@ -1,9 +1,9 @@
 <template>
   <PublishComposer
     palette="strawberry"
-    page-title="发起搭子局"
-    action="发布搭子局"
-    :headline="title.trim() || '发起一个搭子局'"
+    page-title="发起邀约"
+    action="发布邀约"
+    :headline="title.trim() || '发起同伴邀约'"
     :kind="activitySummary"
     :mark="selectedCategory.icon"
     :steps="steps"
@@ -165,7 +165,7 @@ function safeDecode(value: unknown) {
   try { return decodeURIComponent(text) } catch { return text }
 }
 
-/** 从校园资讯「约个搭子一起去」跳转时，预填活动类型、标题、地点与时间 */
+/** 支持从路由参数预填活动类型、标题、地点与时间 */
 onLoad(options => {
   if (!options) return
   const categoryAt = categories.findIndex(item => item.value === options.category)
@@ -224,7 +224,7 @@ onShow(async () => {
     const user = await ensureCampus()
     allowed.value = user?.identity === 'student'
     if (user && !allowed.value) {
-      uni.showToast({ title: '仅在校生可发布搭子局', icon: 'none' })
+      uni.showToast({ title: '仅在校生可发布同伴邀约', icon: 'none' })
       uni.navigateBack()
     }
   } catch (error) { console.error(error) }

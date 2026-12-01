@@ -2,7 +2,7 @@
 
 ## 前置环境
 
-- 部署目标：**Linux**（开发机 Windows / macOS 均可，但代码必须兼容 Linux，具体要求见根目录 AGENTS.md 第 5 节）
+- 部署目标：**Linux**（开发机 Windows / macOS 均可，但代码必须兼容 Linux，具体要求见根目录 AGENTS.md 第 3 节）
 - JDK 17（Maven 已指向 JDK 17）
 - Maven 3.9.x
 - MySQL 8（本地开发库）
@@ -63,18 +63,18 @@ mvn spring-boot:run  # 启动
 
 ```
 src/main/java/com/unilink/server/
-├── common/      # 公共底座：R 统一响应、ErrorCode、BizException、全局异常处理（公共代码，改动需知会队长）
-├── config/      # MyBatis-Plus 分页、字段自动填充、WebSocket（公共代码）
+├── common/      # 公共底座：R 统一响应、ErrorCode、BizException、全局异常处理
+├── config/      # MyBatis-Plus 分页、字段自动填充、WebSocket
 ├── controller/  # 接口层：只做参数校验与调度
 ├── service/     # 业务逻辑（全部业务写在这里）
 ├── mapper/      # MyBatis-Plus Mapper
 ├── entity/      # 数据库实体（继承 BaseEntity：id / createdAt / updatedAt 自动填充）
 └── dto/         # 出入参 Req / VO（禁止直接返回 Entity）
-src/main/resources/db/migration/   # Flyway 迁移：V<yyyyMMddNN>__描述.sql，合入 main 后不再修改
+src/main/resources/db/migration/   # Flyway 迁移：V<yyyyMMddNN>__描述.sql，已执行迁移不再修改
 ```
 
 ## 接口约定
 
 - 所有接口返回统一响应 `R<T>`：`{ code, msg, data }`；`code=0` 成功，非 0 业务失败。
 - 与 app 端对齐的错误码：`0` 成功、`40100` 未登录（见 `common/ErrorCode.java`）。
-- 模块专属错误码：用 `R.fail(code, msg)` / `BizException(code, msg)` 在本模块内自定义，不要改公共 ErrorCode。
+- 业务错误返回：使用 `R.fail(code, msg)` 或抛出 `BizException(code, msg)`，通用错误码集中在 `common/ErrorCode.java` 维护。

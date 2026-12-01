@@ -49,7 +49,7 @@ public class BuddyService {
     private Profile student(Long schoolId) {
         Profile profile = mapper.profile(schoolId, UserContext.requireUserId());
         if (profile == null || !"approved".equals(profile.getAuthStatus()) || !"student".equals(profile.getIdentity())) {
-            throw new BizException(ErrorCode.FORBIDDEN, "仅本校已认证在校生可发布或加入搭子局");
+            throw new BizException(ErrorCode.FORBIDDEN, "仅本校已认证在校生可发布或加入同伴邀约");
         }
         return profile;
     }
@@ -61,7 +61,7 @@ public class BuddyService {
 
     private Post requirePost(Post post, boolean admin) {
         if (post == null || (!admin && Boolean.TRUE.equals(post.getHidden()))) {
-            throw new BizException(ErrorCode.NOT_FOUND, "搭子局不存在或已下架");
+            throw new BizException(ErrorCode.NOT_FOUND, "同伴邀约不存在或已下架");
         }
         return post;
     }
@@ -169,7 +169,7 @@ public class BuddyService {
         Post post = requirePost(mapper.lockPost(schoolId,id),false);
         LocalDateTime time = now();
         open(post, time);
-        if (post.getAuthorId().equals(userId)) { throw new BizException(30303, "发起人不能退出自己发起的搭子局"); }
+        if (post.getAuthorId().equals(userId)) { throw new BizException(30303, "发起人不能退出自己发起的邀约"); }
         List<Member> members = mapper.members(schoolId, id);
         if (members.stream().noneMatch(m -> m.getUserId().equals(userId))) {
             return toVO(post, true);
@@ -196,11 +196,11 @@ public class BuddyService {
         LocalDateTime time = now();
         open(post, time);
         if (post.getAuthorId().equals(user.getId())) {
-            throw new BizException(30303, "发起人不能退出自己发起的搭子局");
+            throw new BizException(30303, "发起人不能退出自己发起的邀约");
         }
         List<Member> members = mapper.members(schoolId, id);
         if (members.stream().noneMatch(m -> m.getUserId().equals(user.getId()))) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "你不在该搭子局中");
+            throw new BizException(ErrorCode.BAD_REQUEST, "你不在该同伴邀约中");
         }
         String cleanReason = req == null || req.reason() == null ? "" : req.reason().trim();
         if (cleanReason.isEmpty()) {

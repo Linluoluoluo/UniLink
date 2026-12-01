@@ -1,6 +1,6 @@
 # 需求分析流程实现与验收
 
-本轮以队长确认的最终需求分析 PPT 和逐页讲稿为基准。数据库通过新增 Flyway 迁移更新；不修改已合入的迁移。
+数据库结构变更通过新增 Flyway 迁移更新，不修改已执行的迁移。
 
 ## 业务流程
 
@@ -13,7 +13,7 @@
 
 ## 接口兼容说明
 
-- 搭子与回校局详情增加 `endTime`。`status` 增加 `ongoing` 与 `cancelled`，人数已满由 `joinedCount >= capacity` 判断。
+- 同伴邀约与回校局详情增加 `endTime`。`status` 增加 `ongoing` 与 `cancelled`，人数已满由 `joinedCount >= capacity` 判断。
 - 组队申请增加必填 `gapId`、`availability` 和选填作品链接；通过申请返回 `invited`，不再返回立即入队的 `accepted`。
 - 岗位邀请确认接口 `/team/invitations/{id}/response`；关闭原因保存在 `closeReason`。
 - 原赴约标记接口仍可调用，但改为提交核实报告，不直接改变计数。
@@ -21,7 +21,7 @@
 
 ## 邮件配置
 
-复用 main 已合入的 SMTP 和测试收件箱，配置参见 `docs/05-email-mailpit.md`。实际外部邮件需要有效 SMTP 凭据；密钥只放环境变量或不入库的本地配置。
+复用项目的 SMTP 和测试收件箱，配置参见 `docs/05-email-mailpit.md`。实际外部邮件需要有效 SMTP 凭据；密钥只放环境变量或不入库的本地配置。
 
 地图模块已于 V2026113004 下线，手机端不再内置地图脚本与离线瓦片。
 

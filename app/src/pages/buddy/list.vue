@@ -5,12 +5,12 @@
         <view v-if="student" class="recruitment-context">
           <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text>
         </view>
-        <text class="ul-title">找搭子</text>
+        <text class="ul-title">找同伴</text>
       </view>
-      <button v-if="student" class="ul-primary recruitment-action" @click="publish"><RecruitmentIcon name="plus" />发起搭子局</button>
+      <button v-if="student" class="ul-primary recruitment-action" @click="publish"><RecruitmentIcon name="plus" />发起邀约</button>
     </view>
     <template v-if="student">
-      <view class="recruitment-switch" aria-label="找搭子方式">
+      <view class="recruitment-switch" aria-label="找同伴方式">
         <button :aria-pressed="!matchingOpen" @click="selectMatching(false)">招募中</button>
         <button :aria-pressed="matchingOpen" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />智能成局</button>
       </view>
@@ -36,7 +36,7 @@
           </view>
         </view>
         <view v-if="loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">暂时无法加载搭子局</text>
+          <text class="ul-state-title">暂时无法加载同伴邀约</text>
           <button class="ul-secondary" @click="load(false)">重试</button>
         </view>
         <view v-else class="recruitment-groups">
@@ -69,16 +69,16 @@
           </view>
         </view>
         <view v-if="!postGroups.length && !loading && !loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">{{ posts.length < total ? '已加载的活动中暂无符合条件的搭子局' : '当前筛选下暂无搭子局' }}</text>
+          <text class="ul-state-title">{{ posts.length < total ? '已加载的活动中暂无符合条件的同伴邀约' : '当前筛选下暂无同伴邀约' }}</text>
           <button v-if="dateScope !== 'all' || categoryIndex" class="ul-secondary" @click="resetFilters">查看全部</button>
         </view>
-        <button v-if="posts.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多搭子局</button>
-        <text v-if="loading" class="recruitment-note" role="status">正在加载搭子局…</text>
+        <button v-if="posts.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多邀约</button>
+        <text v-if="loading" class="recruitment-note" role="status">正在加载同伴邀约…</text>
       </template>
       <CoreProductNav active="buddy" :student="true" recruitment />
     </template>
     <view v-else-if="entryError" class="ul-panel ul-state">
-      <text class="ul-state-title">暂时无法进入找搭子</text>
+      <text class="ul-state-title">暂时无法进入找同伴</text>
       <button class="ul-secondary" @click="show">重试</button>
     </view>
   </view>

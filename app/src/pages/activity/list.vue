@@ -39,7 +39,7 @@
               <view class="timeline-date"><strong>{{ activity.startTime.slice(11, 16) }}</strong></view>
               <view class="timeline-content">
                 <view class="timeline-top">
-                  <text class="timeline-kicker">搭子局 · {{ activity.organizer ? '我发起' : '我参加' }}</text>
+                  <text class="timeline-kicker">同伴邀约 · {{ activity.organizer ? '我发起' : '我参加' }}</text>
                   <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
                 </view>
                 <text class="timeline-title">{{ activity.title }}</text>

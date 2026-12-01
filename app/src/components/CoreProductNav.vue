@@ -46,7 +46,7 @@ const loadedCount = ref(0)
 const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
 const items: NavItem[] = [
-  { key: 'buddy', label: '找搭子', url: '/pages/buddy/list' },
+  { key: 'buddy', label: '找同伴', url: '/pages/buddy/list' },
   { key: 'team', label: '组队', url: '/pages/team/list' },
   { key: 'activity', label: '我的安排', url: '/pages/activity/list' },
   { key: 'messages', label: '消息', url: '/pages/chat/list' },

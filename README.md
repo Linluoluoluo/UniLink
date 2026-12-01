@@ -1,18 +1,19 @@
 # UniLink 校园社交交友平台
 
-手机 App（安卓 / iOS / 鸿蒙）+ 服务端的校园社交平台：找搭子（两小时退局保护 + 智能成局）、竞赛与科研组队、私聊（陌生人确认 + 图片 + 未读提醒 + 名片）、树洞（匿名评论）。
+手机 App（安卓 / iOS / 鸿蒙）+ 服务端的校园社交平台：找同伴（两小时退局保护 + 智能成局）、竞赛与科研组队、私聊（陌生人确认 + 图片 + 未读提醒 + 名片）、树洞（匿名评论）。
 
-> 课堂验收演示：见 [`docs/demo-script.md`](docs/demo-script.md)（演示账号、灌数据脚本、逐模块演示顺序与改进清单）。
+> 演示数据与功能走查：见 [`docs/demo-script.md`](docs/demo-script.md)（演示账号、灌数据脚本与核心功能走查指南）。
 
 ## 目录
 
 ```
 UniLink/
-├── app/          # 移动端：uni-app + Vue 3 + TypeScript + Pinia
+├── app/          # 移动端与网页端：uni-app + Vue 3 + TypeScript + Pinia
 ├── server/       # 服务端：Java 17 + Spring Boot 3.5 + MyBatis-Plus + MySQL 8
 ├── admin/        # 后台管理前端：Vue 3 + Vite + Element Plus（端口 5174）
-├── functions.md  # 功能清单与验收标准（唯一需求来源）
-├── AGENTS.md     # 项目守则
+├── website/      # 官方网站：产品介绍、交互预览、网页端入口与 Android APK 下载
+├── functions.md  # 功能需求清单
+├── AGENTS.md     # 项目说明与开发约定
 └── README.md     # 本文件
 ```
 
@@ -92,7 +93,7 @@ $env:MP_UI_AUTH = 'admin:change-this-password'
 ### 2. 终端二：启动后端（包含智能成局模型）
 
 ```powershell
-cd C:\Documents\2026_second_half\UniLink\server
+cd server
 $env:SERVER_ADDRESS = '127.0.0.1'
 $env:AUTH_DEV_RETURN_CODE = 'false'
 $env:DEMO_MAILPIT_ENABLED = 'false'
@@ -111,12 +112,12 @@ curl.exe http://127.0.0.1:8080/api/health
 
 应返回 `code: 0` 和 `status: UP`。
 
-模型已打包在后端 JAR 中，由 Java 原生 ONNX Runtime 直接加载，不需要另开 Python 或 8091 端口。若模型文件损坏或不兼容，后端不会中断找搭子业务，而会明确降级到 `heuristic-v1`。管理员后台的“候选组策略审计”会显示当前是模型在线还是规则降级。
+模型已打包在后端 JAR 中，由 Java 原生 ONNX Runtime 直接加载，不需要另开 Python 或 8091 端口。若模型文件损坏或不兼容，后端不会中断找同伴业务，而会明确降级到 `heuristic-v1`。管理员后台的“候选组策略审计”会显示当前是模型在线还是规则降级。
 
 ### 3. 终端三：启动 app H5
 
 ```powershell
-cd C:\Documents\2026_second_half\UniLink\app
+cd app
 npm.cmd install
 $tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
 npm.cmd run dev:h5 -- --host $tailscaleIp
@@ -131,7 +132,7 @@ http://100.78.4.119:5173
 ### 4. 终端四：启动 admin
 
 ```powershell
-cd C:\Documents\2026_second_half\UniLink\admin
+cd admin
 npm.cmd install
 $tailscaleIp = (tailscale ip -4 | Select-Object -First 1)
 npm.cmd run dev -- --host $tailscaleIp
@@ -184,16 +185,9 @@ npm run type-check
 npm run build
 ```
 
-## 协作流程（详见 AGENTS.md）
-
-1. 从最新 `main` 拉取功能分支。
-2. 同一功能同时完成 app、server 和 admin 对应部分。
-3. 对照 `functions.md` 验收并执行三端检查。
-4. 使用 Conventional Commits 提交，通过 PR 合入；禁止直接 push `main`。
-
 ## 关键红线
 
 - 所有内容查询强制 `schoolId` 隔离。
 - 树洞前台接口不得返回真实身份。
 - 密钥与隐私数据不入库。
-- 数据库结构变更只走 Flyway，已合入迁移不再修改。
+- 数据库结构变更只走 Flyway，已执行迁移不再修改。

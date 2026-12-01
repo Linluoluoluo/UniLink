@@ -63,9 +63,9 @@
     </view>
     <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="post && !post.organizer" class="rf-dock">
-      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '仅在校生可加入' : '加入搭子局 →' }}</button>
+      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '仅在校生可加入' : '加入邀约 →' }}</button>
       <button v-else-if="myLeaveRequest" class="ul-secondary" disabled>等待发起人确认退局</button>
-      <button v-else class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '活动已开始，不可退出' : withinTwoHours ? '申请退出（需私聊说明理由）' : '退出搭子局' }}</button>
+      <button v-else class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '活动已开始，不可退出' : withinTwoHours ? '申请退出（需私聊说明理由）' : '退出邀约' }}</button>
     </view>
     <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在加载这场小计划' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '活动可能已下架，也可以重新加载试试。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
     <UserCardPopup />
@@ -101,7 +101,7 @@ const myLeaveRequest = computed(() => post.value?.leaveRequests.find(item => ite
 const joinTip = computed(() => {
   const activity = post.value
   if (!activity) return ''
-  if (activity.status === 'cancelled') return '这场搭子局已取消'
+  if (activity.status === 'cancelled') return '这场邀约已取消'
   if (ended.value) return '这场小计划已经结束'
   if (activity.joined && !activity.organizer) {
     return withinTwoHours.value ? '距离开场不足 2 小时，如需退出须私聊说明理由并经发起人同意' : '开场前 2 小时以上可自由退出'
@@ -149,7 +149,7 @@ async function leave() {
   busy.value = true
   try {
     post.value = await leaveBuddy(id)
-    uni.showToast({ title: '已退出搭子局', icon: 'none' })
+    uni.showToast({ title: '已退出邀约', icon: 'none' })
   } catch (error) {
     console.error(error)
     await load()

@@ -1,11 +1,11 @@
 <template>
   <div class="manage-page review-page">
-    <div class="manage-header"><div><h1 class="manage-title">搭子局管理</h1></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
-    <div class="metric-grid"><div class="metric-card"><span class="metric-icon">▦</span><div><p class="metric-label">所选学校 · 搭子局总数</p><p class="metric-value">{{ total }}</p></div></div><div class="metric-card"><span class="metric-icon green">↗</span><div><p class="metric-label">当前页 · 正在招募</p><p class="metric-value">{{ posts.filter(post => !post.hidden && post.status === 'recruiting').length }}</p></div></div><div class="metric-card"><span class="metric-icon amber">◇</span><div><p class="metric-label">智能候选组总数</p><p class="metric-value">{{ candidateTotal }}</p></div></div></div>
+    <div class="manage-header"><div><h1 class="manage-title">同伴邀约管理</h1></div><div class="manage-toolbar"><SchoolScope v-model="schoolId" @change="reset" /><el-button :loading="loading" @click="load">刷新数据</el-button></div></div>
+    <div class="metric-grid"><div class="metric-card"><span class="metric-icon">▦</span><div><p class="metric-label">所选学校 · 同伴邀约总数</p><p class="metric-value">{{ total }}</p></div></div><div class="metric-card"><span class="metric-icon green">↗</span><div><p class="metric-label">当前页 · 正在招募</p><p class="metric-value">{{ posts.filter(post => !post.hidden && post.status === 'recruiting').length }}</p></div></div><div class="metric-card"><span class="metric-icon amber">◇</span><div><p class="metric-label">智能候选组总数</p><p class="metric-value">{{ candidateTotal }}</p></div></div></div>
     <div class="table-panel">
       <div class="table-heading"><h2>活动列表</h2><span>仅展示所选学校 · 每页 20 条</span></div>
       <el-table v-loading="loading" :data="posts">
-        <template #empty><el-empty :description="schoolId === null ? '选择学校后查看搭子局' : '这个学校还没有搭子局'" :image-size="85" /></template>
+        <template #empty><el-empty :description="schoolId === null ? '选择学校后查看同伴邀约' : '这个学校还没有同伴邀约'" :image-size="85" /></template>
         <el-table-column label="活动" min-width="240"><template #default="{ row }"><span class="row-title">{{ row.title }}</span><span class="row-note">{{ categoryLabels[row.category] || row.category }}<template v-if="row.activityProject"> · {{ row.activityProject }}</template> · {{ row.locationText }}</span><el-tag v-if="row.smartRecruitment" size="small" type="primary" effect="plain">智能招募</el-tag></template></el-table-column>
         <el-table-column label="参与门槛" min-width="160"><template #default="{ row }">{{ thresholdLabel(row.threshold) }}</template></el-table-column>
         <el-table-column label="发起人" min-width="140"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.authorNickname)[0] }}</span><span>{{ row.authorNickname }}</span></div></template></el-table-column>
@@ -34,7 +34,7 @@
       </el-table>
       <div class="table-footer"><p>同一用户可出现在多个候选组；首次正式选择后从其他候选组移除。</p><el-pagination v-model:current-page="candidatePage" :page-size="20" :total="candidateTotal" layout="prev, pager, next" @current-change="loadCandidates" /></div>
     </div>
-    <el-drawer v-model="visible" title="搭子局详情" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
+    <el-drawer v-model="visible" title="同伴邀约详情" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
       <template v-if="current">
         <div class="dialog-heading"><h3>{{ current.title }}</h3><p>{{ categoryLabels[current.category] || current.category }}<template v-if="current.activityProject"> · {{ current.activityProject }}</template> · {{ current.locationText }} · {{ current.activityTime.replace('T', ' ').slice(0, 16) }}</p><p>参与门槛：{{ thresholdLabel(current.threshold) }} · 成局人数 {{ current.minimumPeople }}–{{ current.capacity }} 人</p><p v-if="current.smartRecruitment">智能招募截止：{{ current.matchingDeadline?.replace('T', ' ').slice(0, 16) }} · 关键词：{{ current.keywords.join('、') }}</p></div><p class="dialog-description">{{ current.content || '暂无活动说明' }}</p>
         <el-alert v-if="current.moderationReason" :title="`管理原因：${current.moderationReason}`" type="info" :closable="false" />

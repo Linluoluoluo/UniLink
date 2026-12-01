@@ -29,7 +29,7 @@ CREATE TEMPORARY TABLE recruitment_demo_posts (
 INSERT INTO recruitment_demo_posts VALUES
     (1, 1, 'sport', '羽毛球双打', '傍晚打场羽毛球', '欢迎新手，提前十分钟在球场入口集合。', @board_evening, '东区羽毛球场', 3, 4),
     (2, 2, 'meal', '食堂约饭', '晚饭一起尝尝新窗口', '约在二楼楼梯口碰面，吃完可以散步。', DATE_ADD(@board_evening, INTERVAL 30 MINUTE), '一食堂二楼', 2, 4),
-    (3, 3, 'study', '期末自习', '找个搭子一起复习', '各自复习，最后留半小时交流疑难题。', TIMESTAMP(@board_tomorrow, '09:00:00'), '图书馆三楼', 3, 3),
+    (3, 3, 'study', '期末自习', '找位同伴一起复习', '各自复习，最后留半小时交流疑难题。', TIMESTAMP(@board_tomorrow, '09:00:00'), '图书馆三楼', 3, 3),
     (4, 4, 'leisure', '桌游', '下课后的轻松桌游局', '准备了卡坦岛和一些短局，现场投票。', TIMESTAMP(@board_tomorrow, '17:30:00'), '学生活动中心 201', 3, 6),
     (5, 5, 'carpool', '高铁站接驳', '结伴去高铁站', '有两件小行李，在校门口集合后一起出发。', TIMESTAMP(@board_tomorrow, '16:10:00'), '南门公交站', 2, 3),
     (6, 6, 'campus', '听讲座', '结伴听一场科研分享', '提前十分钟到，结束后可以交流做笔记。', TIMESTAMP(@board_tomorrow, '19:00:00'), '大学生活动中心', 2, 5),

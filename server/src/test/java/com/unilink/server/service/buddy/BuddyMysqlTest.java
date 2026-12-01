@@ -93,7 +93,7 @@ class BuddyMysqlTest {
     @AfterEach void clear() { UserContext.clear(); }
     private void as(long id) { UserContext.set(id,id==209 ? 2L : 1L,"user","approved"); }
     private PostVO create(int capacity) {
-        as(201); return service.create(new CreateReq("验证搭子局","测试说明","study",LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3),"图书馆",capacity,"beginner"));
+        as(201); return service.create(new CreateReq("验证同伴邀约","测试说明","study",LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3),"图书馆",capacity,"beginner"));
     }
     private void join(String postId,long id) { as(id); service.join(Long.valueOf(postId)); }
     private int count(String sql,Object... args) { return Objects.requireNonNull(jdbc.queryForObject(sql,Integer.class,args)); }
@@ -154,7 +154,7 @@ class BuddyMysqlTest {
         String id=create(3).id(); jdbc.update("UPDATE unilink_user SET identity='alumni' WHERE id=202");
         ResponseEntity<String> joined=http.exchange("/buddy/posts/"+id+"/join",HttpMethod.POST,new HttpEntity<>(null,headers(202)),String.class);
         assertEquals(403,joined.getStatusCode().value()); assertEquals(40300,json.readTree(joined.getBody()).path("code").asInt());
-        CreateReq request=new CreateReq("校友搭子","","study",LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3),"图书馆",3,"beginner");
+        CreateReq request=new CreateReq("校友同伴邀约","","study",LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3),"图书馆",3,"beginner");
         ResponseEntity<String> created=http.exchange("/buddy/posts",HttpMethod.POST,new HttpEntity<>(request,headers(202)),String.class);
         assertEquals(403,created.getStatusCode().value());
     }

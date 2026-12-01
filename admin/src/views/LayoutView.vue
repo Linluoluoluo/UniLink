@@ -12,7 +12,7 @@
       <el-menu router :default-active="route.path" class="menu">
         <el-menu-item index="/verifications"><el-icon><Postcard /></el-icon><span>认证审核</span></el-menu-item>
         <el-menu-item index="/treehole"><el-icon><Moon /></el-icon><span>树洞管理</span></el-menu-item>
-        <el-menu-item index="/buddy"><el-icon><Coffee /></el-icon><span>搭子局管理</span></el-menu-item>
+        <el-menu-item index="/buddy"><el-icon><Coffee /></el-icon><span>同伴邀约管理</span></el-menu-item>
         <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><span>私聊管理</span></el-menu-item>
         <el-menu-item index="/workflow"><el-icon><List /></el-icon><span>活动与处理历史</span></el-menu-item>
         <el-menu-item index="/teams"><el-icon><Trophy /></el-icon><span>竞赛与科研组队</span></el-menu-item>
@@ -58,7 +58,7 @@ const authStore = useAuthStore()
 const pageTitles: Record<string, string> = {
   '/verifications': '认证审核',
   '/treehole': '树洞管理',
-  '/buddy': '搭子局管理',
+  '/buddy': '同伴邀约管理',
   '/chat': '私聊管理',
   '/workflow': '活动与处理历史',
   '/teams': '竞赛与科研组队',

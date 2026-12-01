@@ -113,7 +113,7 @@ public class ChatFlowService {
         notices.finish(s, "consultation", id, ActivityService.now());
     }
 
-    /** 搭子局成员之间（如临期退局说明）直接开放会话，不走陌生人确认。 */
+    /** 同伴邀约成员之间（如临期退局说明）直接开放会话，不走陌生人确认。 */
     public void openForMember(long s, long id, long senderId, Long postId, String title, String summary) {
         ConversationGate g = mapper.gate(s, id);
         if (g == null) {
