@@ -62,12 +62,13 @@
           </template>
         </el-table-column>
         <el-table-column label="注册时间" width="150"><template #default="{ row }">{{ clock(row.createdAt) }}</template></el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="275" fixed="right">
           <template #default="{ row }">
             <el-button size="small" @click="openDetail(row)">详情</el-button>
             <template v-if="row.role !== 'admin'">
               <el-button size="small" :type="row.muted ? 'primary' : 'warning'" plain @click="row.muted ? lift('mute', row) : openModerate('mute', row)">{{ row.muted ? '解除禁言' : '禁言' }}</el-button>
               <el-button size="small" :type="row.banned ? 'primary' : 'danger'" plain @click="row.banned ? lift('ban', row) : openModerate('ban', row)">{{ row.banned ? '解封' : '封号' }}</el-button>
+              <el-button size="small" type="danger" @click="removeUser(row)">删除</el-button>
             </template>
           </template>
         </el-table-column>
@@ -98,6 +99,7 @@
         <div v-if="detail.user.role !== 'admin'" class="detail-actions">
           <el-button :type="detail.user.muted ? 'primary' : 'warning'" plain @click="detail.user.muted ? lift('mute', detail.user) : openModerate('mute', detail.user)">{{ detail.user.muted ? '解除禁言' : '禁言' }}</el-button>
           <el-button :type="detail.user.banned ? 'primary' : 'danger'" plain @click="detail.user.banned ? lift('ban', detail.user) : openModerate('ban', detail.user)">{{ detail.user.banned ? '解封' : '封号' }}</el-button>
+          <el-button type="danger" @click="removeUser(detail.user)">删除成员</el-button>
         </div>
 
         <el-tabs v-model="detailTab">
@@ -154,8 +156,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { listSchools, type SchoolItem } from '@/api/school'
 import { chatImageUrl, clock, listChatMessages, type AdminMessage } from '@/api/chat'
 import {
-  UNASSIGNED_SCOPE, authLabel, getUserDetail, getUserStats, identityLabel, listUsers, moderateUser, postTypeLabel,
-  untilLabel, type AdminUser, type AdminUserDetail, type AdminUserStats, type ModerationKind, type UserStatusFilter,
+  UNASSIGNED_SCOPE, authLabel, deleteUser, getUserDetail, getUserStats, identityLabel, listUsers, moderateUser,
+  postTypeLabel, untilLabel, type AdminUser, type AdminUserDetail, type AdminUserStats, type ModerationKind,
+  type UserStatusFilter,
 } from '@/api/users'
 
 const durations = [
@@ -281,6 +284,23 @@ function applyUpdate(updated: AdminUser) {
   users.value = users.value.map(user => user.id === updated.id ? updated : user)
   if (detail.value && detail.value.user.id === updated.id) detail.value = { ...detail.value, user: updated }
   void loadStats()
+}
+async function removeUser(user: AdminUser) {
+  if (scope.value === null) return
+  try {
+    await ElMessageBox.confirm(
+      `确定永久删除成员「${user.nickname}」（${user.email}）吗？删除后该账号及其认证记录、会话消息与发布内容将被清空，原邮箱可立即重新注册。`,
+      '删除成员',
+      { confirmButtonText: '确认删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger', type: 'warning' },
+    )
+  } catch { return }
+  try {
+    await deleteUser(user.id, scope.value)
+    ElMessage.success('成员已删除，原邮箱可重新注册')
+    if (detail.value?.user.id === user.id) closeDetail()
+    if (users.value.length <= 1 && page.value > 1) page.value -= 1
+    await load()
+  } catch (error) { console.error(error) }
 }
 </script>
 

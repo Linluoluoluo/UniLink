@@ -4,6 +4,7 @@ import com.unilink.server.entity.chat.ChatModels.AdminConversationRow;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Data;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -97,6 +98,197 @@ public interface UserModerationMapper {
             + " WHERE " + SCOPE + " AND u.id=#{id}</script>")
     int ban(@Param("schoolId") long schoolId, @Param("id") long id, @Param("until") LocalDateTime until,
             @Param("note") String note, @Param("now") LocalDateTime now);
+
+    @Delete("""
+            DELETE vc FROM verification_code vc
+            JOIN unilink_user u
+              ON (vc.email = u.email OR (u.verified_email IS NOT NULL AND vc.email = u.verified_email))
+            WHERE u.id = #{userId}
+            """)
+    int deleteVerificationCodesByUser(@Param("userId") long userId);
+
+    @Delete("DELETE FROM verification_record WHERE user_id = #{userId}")
+    int deleteVerificationRecords(@Param("userId") long userId);
+
+    @Update("""
+            UPDATE buddy_candidate_group g
+            JOIN buddy_candidate_choice c ON c.group_id = g.id
+            SET g.status = 'invalidated', g.active_signature = NULL, g.updated_at = #{now}
+            WHERE c.user_id = #{userId} AND g.status = 'active'
+            """)
+    int invalidateCandidateGroupsOfUser(@Param("userId") long userId, @Param("now") LocalDateTime now);
+
+    @Delete("DELETE FROM buddy_match_commitment WHERE user_id = #{userId}")
+    int deleteBuddyMatchCommitments(@Param("userId") long userId);
+
+    @Delete("DELETE FROM buddy_candidate_choice WHERE user_id = #{userId}")
+    int deleteBuddyCandidateChoices(@Param("userId") long userId);
+
+    @Delete("DELETE FROM buddy_candidate_entity WHERE owner_id = #{userId}")
+    int deleteBuddyCandidateEntitiesByOwner(@Param("userId") long userId);
+
+    @Delete("DELETE FROM buddy_intent WHERE owner_id = #{userId}")
+    int deleteBuddyIntents(@Param("userId") long userId);
+
+    @Select("SELECT DISTINCT pm.post_id FROM post_member pm JOIN post p ON p.id = pm.post_id WHERE pm.user_id = #{userId} AND p.author_id <> #{userId}")
+    List<Long> joinedOtherPostIds(@Param("userId") long userId);
+
+    @Select("SELECT DISTINCT th.post_id FROM treehole_hug th JOIN post p ON p.id = th.post_id WHERE th.user_id = #{userId} AND p.author_id <> #{userId}")
+    List<Long> huggedOtherPostIds(@Param("userId") long userId);
+
+    @Select("SELECT DISTINCT pc.post_id FROM post_comment pc JOIN post p ON p.id = pc.post_id WHERE pc.author_id = #{userId} AND p.author_id <> #{userId}")
+    List<Long> commentedOtherPostIds(@Param("userId") long userId);
+
+    @Delete("DELETE FROM activity_response WHERE user_id = #{userId}")
+    int deleteUserActivityResponses(@Param("userId") long userId);
+
+    @Delete("DELETE FROM activity_change WHERE created_by = #{userId} OR target_user_id = #{userId}")
+    int deleteUserActivityChanges(@Param("userId") long userId);
+
+    @Delete("DELETE FROM post_member WHERE user_id = #{userId}")
+    int deleteUserPostMemberships(@Param("userId") long userId);
+
+    @Delete("DELETE FROM treehole_hug WHERE user_id = #{userId}")
+    int deleteUserTreeholeHugs(@Param("userId") long userId);
+
+    @Delete("DELETE FROM post_like WHERE user_id = #{userId}")
+    int deleteUserPostLikes(@Param("userId") long userId);
+
+    @Delete("DELETE FROM post_comment WHERE author_id = #{userId}")
+    int deleteUserPostComments(@Param("userId") long userId);
+
+    @Delete("DELETE FROM post_report WHERE reporter_id = #{userId}")
+    int deleteUserPostReports(@Param("userId") long userId);
+
+    @Update("""
+            UPDATE post
+            SET joined_count = (SELECT COUNT(*) FROM post_member WHERE post_id = #{postId} AND state = 'joined'),
+                updated_at = #{now}
+            WHERE id = #{postId}
+            """)
+    int recountPostJoined(@Param("postId") long postId, @Param("now") LocalDateTime now);
+
+    @Update("UPDATE post SET hug_count = (SELECT COUNT(*) FROM treehole_hug WHERE post_id = #{postId}) WHERE id = #{postId}")
+    int recountPostHugs(@Param("postId") long postId);
+
+    @Update("UPDATE post SET comment_count = (SELECT COUNT(*) FROM post_comment WHERE post_id = #{postId} AND hidden = FALSE) WHERE id = #{postId}")
+    int recountPostComments(@Param("postId") long postId);
+
+    @Select("SELECT id FROM post WHERE author_id = #{userId}")
+    List<Long> authoredPostIds(@Param("userId") long userId);
+
+    @Delete("DELETE FROM activity_response WHERE post_id = #{postId}")
+    int deletePostActivityResponses(@Param("postId") long postId);
+
+    @Delete("DELETE FROM activity_change WHERE post_id = #{postId}")
+    int deletePostActivityChanges(@Param("postId") long postId);
+
+    @Delete("DELETE FROM post_member WHERE post_id = #{postId}")
+    int deletePostMembers(@Param("postId") long postId);
+
+    @Delete("DELETE FROM treehole_hug WHERE post_id = #{postId}")
+    int deletePostTreeholeHugs(@Param("postId") long postId);
+
+    @Delete("DELETE FROM post_like WHERE post_id = #{postId}")
+    int deletePostLikes(@Param("postId") long postId);
+
+    @Delete("DELETE FROM post_comment WHERE post_id = #{postId}")
+    int deletePostComments(@Param("postId") long postId);
+
+    @Delete("DELETE FROM post_report WHERE post_id = #{postId}")
+    int deletePostReports(@Param("postId") long postId);
+
+    @Delete("DELETE FROM buddy_candidate_entity WHERE entity_type = 'post' AND entity_id = #{postId}")
+    int deletePostCandidateEntities(@Param("postId") long postId);
+
+    @Delete("DELETE FROM post WHERE author_id = #{userId}")
+    int deleteAuthoredPosts(@Param("userId") long userId);
+
+    @Delete("DELETE FROM team_profile WHERE user_id = #{userId}")
+    int deleteTeamProfile(@Param("userId") long userId);
+
+    @Select("""
+            SELECT DISTINCT g.id
+            FROM team_gap g
+            JOIN team t ON t.id = g.team_id
+            WHERE t.owner_id <> #{userId}
+              AND (EXISTS (SELECT 1 FROM team_member tm WHERE tm.gap_id = g.id AND tm.user_id = #{userId})
+                OR EXISTS (SELECT 1 FROM team_application ta WHERE ta.gap_id = g.id AND ta.user_id = #{userId}))
+            """)
+    List<Long> affectedOtherTeamGapIds(@Param("userId") long userId);
+
+    @Delete("DELETE FROM team_member WHERE user_id = #{userId}")
+    int deleteUserTeamMemberships(@Param("userId") long userId);
+
+    @Delete("DELETE FROM team_application WHERE user_id = #{userId}")
+    int deleteUserTeamApplications(@Param("userId") long userId);
+
+    @Update("""
+            UPDATE team_gap
+            SET filled = (SELECT COUNT(*) FROM team_member WHERE gap_id = #{gapId} AND owner = FALSE),
+                reserved = (SELECT COUNT(*) FROM team_application WHERE gap_id = #{gapId} AND status = 'invited'
+                            AND (confirm_deadline IS NULL OR confirm_deadline > #{now})),
+                updated_at = #{now}
+            WHERE id = #{gapId}
+            """)
+    int recountTeamGap(@Param("gapId") long gapId, @Param("now") LocalDateTime now);
+
+    @Select("SELECT id FROM team WHERE owner_id = #{userId}")
+    List<Long> ownedTeamIds(@Param("userId") long userId);
+
+    @Delete("DELETE FROM team_member WHERE team_id = #{teamId}")
+    int deleteTeamMembersByTeam(@Param("teamId") long teamId);
+
+    @Delete("DELETE FROM team_application WHERE team_id = #{teamId}")
+    int deleteTeamApplicationsByTeam(@Param("teamId") long teamId);
+
+    @Delete("DELETE FROM team_gap WHERE team_id = #{teamId}")
+    int deleteTeamGapsByTeam(@Param("teamId") long teamId);
+
+    @Delete("DELETE FROM team WHERE owner_id = #{userId}")
+    int deleteOwnedTeams(@Param("userId") long userId);
+
+    @Select("SELECT id FROM conversation WHERE user_low = #{userId} OR user_high = #{userId}")
+    List<Long> userConversationIds(@Param("userId") long userId);
+
+    @Delete("DELETE FROM chat_message WHERE conversation_id = #{conversationId}")
+    int deleteMessagesByConversation(@Param("conversationId") long conversationId);
+
+    @Delete("DELETE FROM icebreaker_card WHERE conversation_id = #{conversationId}")
+    int deleteIcebreakersByConversation(@Param("conversationId") long conversationId);
+
+    @Delete("DELETE FROM chat_message WHERE sender_id = #{userId}")
+    int deleteMessagesBySender(@Param("userId") long userId);
+
+    @Delete("DELETE FROM conversation WHERE user_low = #{userId} OR user_high = #{userId}")
+    int deleteUserConversations(@Param("userId") long userId);
+
+    @Delete("DELETE FROM blocklist WHERE blocker_id = #{userId} OR blocked_id = #{userId}")
+    int deleteUserBlocks(@Param("userId") long userId);
+
+    @Delete("DELETE FROM friend_request WHERE from_user_id = #{userId} OR to_user_id = #{userId}")
+    int deleteUserFriendRequests(@Param("userId") long userId);
+
+    @Delete("DELETE FROM friendship WHERE user_low = #{userId} OR user_high = #{userId}")
+    int deleteUserFriendships(@Param("userId") long userId);
+
+    @Delete("DELETE FROM chat_group_member WHERE user_id = #{userId}")
+    int deleteUserChatGroupMembers(@Param("userId") long userId);
+
+    @Delete("DELETE FROM chat_group WHERE owner_id = #{userId}")
+    int deleteUserChatGroups(@Param("userId") long userId);
+
+    @Delete("DELETE FROM info_favorite WHERE user_id = #{userId}")
+    int deleteUserInfoFavorites(@Param("userId") long userId);
+
+    @Delete("DELETE FROM workflow_notice WHERE user_id = #{userId}")
+    int deleteUserWorkflowNotices(@Param("userId") long userId);
+
+    @Delete("DELETE FROM workflow_audit WHERE actor_id = #{userId}")
+    int deleteUserWorkflowAudits(@Param("userId") long userId);
+
+    @Delete("<script>DELETE u FROM unilink_user u WHERE " + SCOPE + " AND u.id=#{id}</script>")
+    int deleteUser(@Param("schoolId") long schoolId, @Param("id") long id);
 
     @Data
     class ModerationStatus {

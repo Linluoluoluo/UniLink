@@ -8,6 +8,7 @@ import com.unilink.server.dto.admin.AdminUserDtos.ModerationReq;
 import com.unilink.server.dto.chat.ChatDtos.PageVO;
 import com.unilink.server.service.AdminUserService;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -52,5 +53,11 @@ public class AdminUserController {
     @PutMapping("/{id}/ban")
     public R<AdminUserVO> ban(@PathVariable Long id, @Valid @RequestBody ModerationReq req) {
         return R.ok(service.ban(id, req));
+    }
+
+    @DeleteMapping("/{id}")
+    public R<Void> delete(@RequestParam Long schoolId, @PathVariable Long id) {
+        service.delete(schoolId, id);
+        return R.ok(null);
     }
 }

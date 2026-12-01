@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 管理后台「成员管理」。schoolId 为 0 表示尚未绑定学校的成员（未完成身份认证），
@@ -89,6 +90,96 @@ public class AdminUserService {
 
     public AdminUserVO ban(Long userId, ModerationReq req) {
         return moderate(userId, req, true);
+    }
+
+    @Transactional
+    public void delete(Long schoolId, Long userId) {
+        long scope = scope(schoolId);
+        AdminUserRow target = requireUser(scope, userId);
+        if ("admin".equals(target.getRole()) || userId.equals(UserContext.getUserId())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "不能删除管理员账号");
+        }
+        LocalDateTime now = UserModerationService.now();
+        long uid = target.getId();
+
+        mapper.deleteVerificationCodesByUser(uid);
+        mapper.deleteVerificationRecords(uid);
+
+        mapper.invalidateCandidateGroupsOfUser(uid, now);
+        mapper.deleteBuddyMatchCommitments(uid);
+        mapper.deleteBuddyCandidateChoices(uid);
+        mapper.deleteBuddyCandidateEntitiesByOwner(uid);
+        mapper.deleteBuddyIntents(uid);
+
+        List<Long> joinedPosts = safeList(mapper.joinedOtherPostIds(uid));
+        List<Long> huggedPosts = safeList(mapper.huggedOtherPostIds(uid));
+        List<Long> commentedPosts = safeList(mapper.commentedOtherPostIds(uid));
+        mapper.deleteUserActivityResponses(uid);
+        mapper.deleteUserActivityChanges(uid);
+        mapper.deleteUserPostMemberships(uid);
+        mapper.deleteUserTreeholeHugs(uid);
+        mapper.deleteUserPostLikes(uid);
+        mapper.deleteUserPostComments(uid);
+        mapper.deleteUserPostReports(uid);
+        for (Long postId : joinedPosts) {
+            mapper.recountPostJoined(postId, now);
+        }
+        for (Long postId : huggedPosts) {
+            mapper.recountPostHugs(postId);
+        }
+        for (Long postId : commentedPosts) {
+            mapper.recountPostComments(postId);
+        }
+
+        for (Long postId : safeList(mapper.authoredPostIds(uid))) {
+            mapper.deletePostActivityResponses(postId);
+            mapper.deletePostActivityChanges(postId);
+            mapper.deletePostMembers(postId);
+            mapper.deletePostTreeholeHugs(postId);
+            mapper.deletePostLikes(postId);
+            mapper.deletePostComments(postId);
+            mapper.deletePostReports(postId);
+            mapper.deletePostCandidateEntities(postId);
+        }
+        mapper.deleteAuthoredPosts(uid);
+
+        mapper.deleteTeamProfile(uid);
+        List<Long> affectedGaps = safeList(mapper.affectedOtherTeamGapIds(uid));
+        mapper.deleteUserTeamMemberships(uid);
+        mapper.deleteUserTeamApplications(uid);
+        for (Long gapId : affectedGaps) {
+            mapper.recountTeamGap(gapId, now);
+        }
+
+        for (Long teamId : safeList(mapper.ownedTeamIds(uid))) {
+            mapper.deleteTeamMembersByTeam(teamId);
+            mapper.deleteTeamApplicationsByTeam(teamId);
+            mapper.deleteTeamGapsByTeam(teamId);
+        }
+        mapper.deleteOwnedTeams(uid);
+
+        for (Long conversationId : safeList(mapper.userConversationIds(uid))) {
+            mapper.deleteMessagesByConversation(conversationId);
+            mapper.deleteIcebreakersByConversation(conversationId);
+        }
+        mapper.deleteMessagesBySender(uid);
+        mapper.deleteUserConversations(uid);
+        mapper.deleteUserBlocks(uid);
+        mapper.deleteUserFriendRequests(uid);
+        mapper.deleteUserFriendships(uid);
+        mapper.deleteUserChatGroupMembers(uid);
+        mapper.deleteUserChatGroups(uid);
+        mapper.deleteUserInfoFavorites(uid);
+        mapper.deleteUserWorkflowNotices(uid);
+        mapper.deleteUserWorkflowAudits(uid);
+
+        if (mapper.deleteUser(scope, uid) != 1) {
+            throw new BizException(ErrorCode.NOT_FOUND, "成员不存在");
+        }
+    }
+
+    private static List<Long> safeList(List<Long> items) {
+        return items == null ? List.of() : items;
     }
 
     private AdminUserVO moderate(Long userId, ModerationReq req, boolean ban) {

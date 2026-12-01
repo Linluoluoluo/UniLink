@@ -38,6 +38,9 @@ export function getUserDetail(schoolId: number, id: string) {
 export function moderateUser(kind: ModerationKind, id: string, schoolId: number, days: number, reason: string) {
   return request<AdminUser>({ url: `/admin/users/${id}/${kind}`, method: 'PUT', data: { schoolId, days, reason } })
 }
+export function deleteUser(id: string, schoolId: number) {
+  return request<void>({ url: `/admin/users/${id}?schoolId=${schoolId}`, method: 'DELETE' })
+}
 
 const AUTH_LABELS: Record<string, string> = { approved: '已认证', pending: '待审核', rejected: '已驳回', none: '未认证' }
 const IDENTITY_LABELS: Record<string, string> = { student: '在校生', alumni: '校友', teacher: '教师' }

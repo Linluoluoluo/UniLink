@@ -47,6 +47,23 @@ class UserModerationMapperSqlTest {
         assertTrue(sql.contains("(u.muted_until IS NULL OR u.muted_until <= ?)"), sql);
     }
 
+    @Test
+    void deleteUserRespectsSchoolAndUnassignedScope() {
+        Map<String, Object> schoolParams = new HashMap<>();
+        schoolParams.put("schoolId", 1L);
+        schoolParams.put("id", 7L);
+        String schoolSql = configuration.getMappedStatement(UserModerationMapper.class.getName() + ".deleteUser")
+                .getBoundSql(schoolParams).getSql().replaceAll("\\s+", " ");
+        assertTrue(schoolSql.contains("u.school_id=?"), schoolSql);
+
+        Map<String, Object> unassignedParams = new HashMap<>();
+        unassignedParams.put("schoolId", 0L);
+        unassignedParams.put("id", 7L);
+        String unassignedSql = configuration.getMappedStatement(UserModerationMapper.class.getName() + ".deleteUser")
+                .getBoundSql(unassignedParams).getSql().replaceAll("\\s+", " ");
+        assertTrue(unassignedSql.contains("u.school_id IS NULL"), unassignedSql);
+    }
+
     private static String users(long schoolId, String keyword, String status) {
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("schoolId", schoolId);

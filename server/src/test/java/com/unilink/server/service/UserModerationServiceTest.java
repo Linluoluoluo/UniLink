@@ -98,6 +98,21 @@ class UserModerationServiceTest {
         assertEquals(ErrorCode.FORBIDDEN.getCode(), error.getCode());
     }
 
+    @Test
+    void deleteRemovesMemberAndRejectsAdminAccount() {
+        when(mapper.user(1L, 9L)).thenReturn(row(9L, "admin"));
+        BizException forbidden = assertThrows(BizException.class, () -> admin.delete(1L, 9L));
+        assertEquals(ErrorCode.FORBIDDEN.getCode(), forbidden.getCode());
+        verify(mapper, never()).deleteUser(anyLong(), anyLong());
+
+        when(mapper.user(1L, 7L)).thenReturn(row(7L, "user"));
+        when(mapper.deleteUser(1L, 7L)).thenReturn(1);
+        admin.delete(1L, 7L);
+        verify(mapper).deleteVerificationCodesByUser(7L);
+        verify(mapper).deleteVerificationRecords(7L);
+        verify(mapper).deleteUser(1L, 7L);
+    }
+
     private static ModerationStatus status(LocalDateTime bannedUntil, LocalDateTime mutedUntil, String note) {
         ModerationStatus status = new ModerationStatus();
         status.setBannedUntil(bannedUntil);
