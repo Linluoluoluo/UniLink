@@ -17,7 +17,7 @@
     <view v-else class="treehole-feed">
       <view v-for="post in posts" :key="post.id" class="ul-panel treehole-card" @click="open(post.id)">
         <view class="treehole-head">
-          <text class="treehole-avatar">🎭</text>
+          <AnonAvatar class="treehole-avatar" :seed="post.anonymousNickname" />
           <view class="treehole-who"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }}</text></view>
           <text v-if="post.topic" class="hole-topic-tag">#{{ post.topic }}</text>
         </view>
@@ -36,6 +36,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import AnonAvatar from '@/components/AnonAvatar.vue'
 import { hugTreehole, listTreeholePosts, timeAgo, treeholeSorts, treeholeTopics, unhugTreehole, type TreeholePost, type TreeholeSort } from '@/api/treehole'
 
 const posts = ref<TreeholePost[]>([])

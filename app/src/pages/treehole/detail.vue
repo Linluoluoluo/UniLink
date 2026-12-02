@@ -2,7 +2,7 @@
   <view class="page refined-page rf-plum ul-page hole-detail">
     <view v-if="post" class="ul-panel detail-card">
       <view class="treehole-head">
-        <text class="treehole-avatar">🎭</text>
+        <AnonAvatar class="treehole-avatar" :seed="post.anonymousNickname" :size="42" />
         <view style="flex: 1; min-width: 0"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }} · 匿名发布</text></view>
         <text class="ul-tag ul-tag--gray">{{ post.topic ? '#' + post.topic : '树洞' }}</text>
       </view>
@@ -49,6 +49,7 @@ import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { commentTreehole, getTreeholePost, hugTreehole, listTreeholeComments, reportReasons, reportTreehole, timeAgo, unhugTreehole, type TreeholeComment, type TreeholePost } from '@/api/treehole'
 import { ensureCampus } from '@/pages/buddy/guard'
+import AnonAvatar from '@/components/AnonAvatar.vue'
 const post = ref<TreeholePost | null>(null)
 const comments = ref<TreeholeComment[]>([])
 const loading = ref(true)
