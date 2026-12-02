@@ -9,8 +9,8 @@
       <text class="treehole-content">{{ post.content }}</text>
       <view class="treehole-footer">
         <view class="detail-actions">
-          <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click="toggleHug">🤗 抱抱 {{ post.hugCount }}</button>
-          <button class="rf-link" @click="chooseReason">举报</button>
+          <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click="toggleHug"><RecruitmentIcon name="heart" />抱抱 {{ post.hugCount }}</button>
+          <button class="rf-link" @click="chooseReason()">举报</button>
         </view>
       </view>
     </view>
@@ -25,6 +25,7 @@
             <text class="thread-name" :class="{ 'is-host': comment.host }">{{ comment.anonymousName }}</text>
             <text v-if="comment.mine" class="thread-mine">我</text>
             <text class="thread-time">{{ timeAgo(comment.createdAt) }}</text>
+            <button v-if="!comment.mine" class="thread-report" @click.stop="chooseReason(comment)">举报</button>
           </view>
           <text class="thread-text"><text v-if="comment.replyToName" class="thread-reply-to">回复 {{ comment.replyToName }}：</text>{{ comment.content }}</text>
         </view>
@@ -45,9 +46,10 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { commentTreehole, getTreeholePost, hugTreehole, listTreeholeComments, reportReasons, reportTreehole, timeAgo, unhugTreehole, type TreeholeComment, type TreeholePost } from '@/api/treehole'
+import { commentTreehole, getTreeholePost, hugTreehole, listTreeholeComments, reportReasons, reportTreehole, reportTreeholeComment, timeAgo, unhugTreehole, type TreeholeComment, type TreeholePost } from '@/api/treehole'
 import { ensureCampus } from '@/pages/buddy/guard'
 import AnonAvatar from '@/components/AnonAvatar.vue'
 const post = ref<TreeholePost | null>(null)
@@ -99,22 +101,25 @@ async function toggleHug() {
   try { post.value = post.value.huggedByMe ? await unhugTreehole(id) : await hugTreehole(id) }
   catch (error) { console.error(error) }
 }
-function chooseReason() {
+/** 不传 comment 举报帖子本身；传入则举报这条回复。 */
+function chooseReason(comment?: TreeholeComment) {
   uni.showActionSheet({
     itemList: reportReasons,
-    success: ({ tapIndex }) => confirmReport(reportReasons[tapIndex]),
+    success: ({ tapIndex }) => confirmReport(reportReasons[tapIndex], comment),
   })
 }
-function confirmReport(reason: string) {
+function confirmReport(reason: string, comment?: TreeholeComment) {
+  const target = comment ? `「${comment.anonymousName}」的这条回复` : '这条匿名帖子'
   uni.showModal({
-    title: '举报这条树洞',
-    content: `将以「${reason}」举报这条匿名帖子，管理后台可溯源处理。确认举报？`,
+    title: comment ? '举报这条回复' : '举报这条树洞',
+    content: `将以「${reason}」举报${target}，管理后台可溯源处理。确认举报？`,
     confirmText: '确认举报',
     confirmColor: '#bc6670',
     success: async ({ confirm }) => {
       if (!confirm) return
       try {
-        await reportTreehole(id, reason)
+        if (comment) await reportTreeholeComment(comment.id, reason)
+        else await reportTreehole(id, reason)
         uni.showToast({ title: '已提交举报，等待处理', icon: 'none' })
       } catch (error) { console.error(error) }
     },
@@ -135,8 +140,10 @@ function confirmReport(reason: string) {
 .thread-avatar.is-host { color: #fff; background: #6b4a7b; }
 .thread-body { display: grid; gap: 4px; min-width: 0; }
 .thread-meta { display: flex; align-items: center; gap: 6px; }
-.thread-name { color: #4f3f57; font-size: 13px; font-weight: 700; }
-.thread-name.is-host { color: #6b4a7b; }
+.thread-name { color: var(--rf-ink); font-size: 13px; font-weight: 700; }
+.thread-name.is-host { color: var(--rf-accent); }
+.thread-report { margin: 0 0 0 8px; padding: 0 2px; min-height: 28px; border: 0; background: transparent; color: var(--rf-muted); font-size: 12px; line-height: 28px; }
+.thread-report::after { border: none; }
 .thread-mine { padding: 0 6px; border-radius: 5px; color: #2f6b52; background: #dcefe4; font-size: 10px; }
 .thread-time { margin-left: auto; color: #9a8ca0; font-size: 11px; }
 .thread-text { color: #40394a; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }

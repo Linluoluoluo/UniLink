@@ -204,6 +204,23 @@ public class TreeholeService {
         mapper.insertReport(IdWorker.getId(), schoolId, postId, userId, req.reason().trim(), now());
     }
 
+    /** 举报帖下某条回复：回复与所在帖子都须可见，同一人对同一回复只能有一条待处理举报。 */
+    public void reportComment(Long commentId, ReportReq req) {
+        Long schoolId = school();
+        Long userId = UserContext.requireUserId();
+        CommentRef comment = interactions.comment(schoolId, commentId);
+        if (comment == null || Boolean.TRUE.equals(comment.getHidden())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "回复不存在或已下架");
+        }
+        requireVisible(schoolId, comment.getPostId());
+        if (userId.equals(comment.getAuthorId())) { throw new BizException(ErrorCode.BAD_REQUEST, "不能举报自己的回复"); }
+        if (mapper.pendingCommentReport(commentId, userId) > 0) {
+            throw new BizException(TreeholeErrorCode.REPORT_DUPLICATE, "你已举报过这条回复，请等待处理");
+        }
+        mapper.insertCommentReport(IdWorker.getId(), schoolId, comment.getPostId(), commentId, userId,
+                req.reason().trim(), now());
+    }
+
     public PageVO<TreeholeReportVO> adminReports(Long schoolId, String status, int page, int size) {
         adminSchool(schoolId); page(page, size);
         String clean = status == null ? null : status.trim();
@@ -226,7 +243,16 @@ public class TreeholeService {
         Post post = mapper.post(schoolId, report.getPostId());
         if (post == null) { throw new BizException(TreeholeErrorCode.POST_NOT_FOUND); }
         String reason = "举报处理：" + report.getReason();
-        if ("hide".equals(req.action())) {
+        if (report.getCommentId() != null) {
+            // 举报的是回复：下架 / 封禁只作用于这条回复及其作者，不动帖子本身。
+            CommentRef comment = interactions.comment(schoolId, report.getCommentId());
+            if (comment == null) { throw new BizException(ErrorCode.NOT_FOUND, "回复不存在"); }
+            if ("ban".equals(req.action())) { mapper.updateBan(schoolId, comment.getAuthorId(), now()); }
+            if (("hide".equals(req.action()) || "ban".equals(req.action()))
+                    && interactions.hideComment(schoolId, comment.getId()) == 1) {
+                interactions.decComment(schoolId, comment.getPostId(), now());
+            }
+        } else if ("hide".equals(req.action())) {
             mapper.hidePost(schoolId, post.getId(), reason, now());
         } else if ("ban".equals(req.action())) {
             mapper.updateBan(schoolId, post.getAuthorId(), now());
@@ -299,7 +325,11 @@ public class TreeholeService {
                 row.getPostModerationReason(), row.getPostCreatedAt(),
                 row.getPostAuthorId() == null ? null : row.getPostAuthorId().toString(),
                 row.getPostAuthorNickname(), row.getPostAuthorEmail(),
-                row.getPostReportCount() == null ? 0 : row.getPostReportCount());
+                row.getReportCount() == null ? 0 : row.getReportCount(),
+                row.getCommentId() == null ? "post" : "comment",
+                row.getCommentId() == null ? null : row.getCommentId().toString(),
+                row.getCommentContent(), row.getCommentAnonymousName(), Boolean.TRUE.equals(row.getCommentHidden()),
+                row.getCommentCreatedAt(), row.getCommentAuthorNickname(), row.getCommentAuthorEmail());
     }
 
     private TreeholeAdminPostVO toAdminPostVO(AdminPostRow row) {

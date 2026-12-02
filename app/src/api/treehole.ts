@@ -30,6 +30,7 @@ export function hugTreehole(id: string) { return request<TreeholePost>({ url: `/
 export function unhugTreehole(id: string) { return request<TreeholePost>({ url: `/treehole/posts/${id}/hug`, method: 'DELETE' }) }
 export function reportTreehole(id: string, reason: string) { return request<void>({ url: `/treehole/posts/${id}/report`, method: 'POST', data: { reason } }) }
 
+export function reportTreeholeComment(id: string, reason: string) { return request<void>({ url: `/treehole/comments/${id}/report`, method: 'POST', data: { reason } }) }
 export const reportReasons = ['色情低俗', '人身攻击', '广告骚扰', '违法违规', '其他']
 export function timeAgo(value: string) {
   const diff = Date.now() - new Date(`${value}+08:00`).getTime()

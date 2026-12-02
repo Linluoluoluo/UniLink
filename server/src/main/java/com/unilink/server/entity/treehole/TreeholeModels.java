@@ -58,6 +58,16 @@ public final class TreeholeModels {
         private Long postAuthorId;
         private String postAuthorNickname;
         private String postAuthorEmail;
-        private Long postReportCount;
+        /** 同一举报对象（帖子或某条回复）累计被举报次数。 */
+        private Long reportCount;
+        /** 举报的是回复时有值，以下为该回复的内容与真实作者。 */
+        private Long commentId;
+        private String commentContent;
+        private String commentAnonymousName;
+        private Boolean commentHidden;
+        private LocalDateTime commentCreatedAt;
+        private Long commentAuthorId;
+        private String commentAuthorNickname;
+        private String commentAuthorEmail;
     }
 }

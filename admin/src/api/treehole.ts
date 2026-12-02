@@ -9,7 +9,12 @@ export interface TreeholeReport {
   postContent: string | null; postTopic: string | null; postHidden: boolean
   postModerationReason: string | null; postCreatedAt: string | null
   postAuthorId: string | null; postAuthorNickname: string | null; postAuthorEmail: string | null
-  postReportCount: number
+  /** 同一对象（帖子或该回复）累计被举报次数。 */
+  reportCount: number
+  /** post：举报帖子；comment：举报帖下某条回复，comment* 为该回复内容与真实作者。 */
+  targetType: 'post' | 'comment'; commentId: string | null; commentContent: string | null
+  commentAnonymousName: string | null; commentHidden: boolean; commentCreatedAt: string | null
+  commentAuthorNickname: string | null; commentAuthorEmail: string | null
 }
 export interface TreeholeAdminPost {
   id: string; authorId: string; authorNickname: string; authorEmail: string

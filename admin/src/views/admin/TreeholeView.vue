@@ -8,7 +8,7 @@
           <div class="table-heading"><div class="report-filter"><h2>举报队列</h2><el-radio-group v-model="statusFilter" size="small" @change="reset"><el-radio-button value="">全部</el-radio-button><el-radio-button value="pending">待处理</el-radio-button><el-radio-button value="handled">已处理</el-radio-button></el-radio-group></div><span>仅展示所选学校 · 每页 20 条</span></div>
           <el-table v-loading="loading" :data="reports">
             <template #empty><el-empty :description="schoolId === null ? '选择学校后查看举报' : '暂无举报'" :image-size="85" /></template>
-            <el-table-column label="被举报内容" min-width="260"><template #default="{ row }"><div class="report-content"><div class="report-content-head"><span class="row-title">🎭 {{ row.anonymousNickname }}</span><el-tag v-if="row.postHidden" type="info" size="small">已下架</el-tag><el-tag v-if="row.postReportCount > 1" type="danger" size="small" effect="plain">被举报 {{ row.postReportCount }} 次</el-tag></div><div class="post-preview">{{ row.postContent ?? '帖子已删除' }}</div></div></template></el-table-column>
+            <el-table-column label="被举报内容" min-width="280"><template #default="{ row }"><div class="report-content"><div class="report-content-head"><el-tag size="small" :type="row.targetType === 'comment' ? 'warning' : 'primary'" effect="plain">{{ row.targetType === 'comment' ? '回复' : '帖子' }}</el-tag><span class="row-title">{{ row.targetType === 'comment' ? row.commentAnonymousName : row.anonymousNickname }}</span><el-tag v-if="row.targetType === 'comment' ? row.commentHidden : row.postHidden" type="info" size="small">已下架</el-tag><el-tag v-if="row.reportCount > 1" type="danger" size="small" effect="plain">被举报 {{ row.reportCount }} 次</el-tag></div><div class="post-preview">{{ row.targetType === 'comment' ? (row.commentContent ?? '回复已删除') : (row.postContent ?? '帖子已删除') }}</div><div v-if="row.targetType === 'comment'" class="row-note">所在帖子：{{ row.postContent ?? '帖子已删除' }}</div></div></template></el-table-column>
             <el-table-column label="举报原因" min-width="110"><template #default="{ row }"><el-tag type="danger">{{ row.reason }}</el-tag></template></el-table-column>
             <el-table-column label="举报人" min-width="140"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.reporterNickname)[0] }}</span><span>{{ row.reporterNickname }}</span></div></template></el-table-column>
             <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="row.status === 'pending' ? 'warning' : 'success'">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
@@ -54,16 +54,24 @@
       </div>
     </el-drawer>
     <el-drawer v-model="resolveVisible" title="处理举报" class="review-drawer" size="min(610px, 100%)" destroy-on-close>
-      <div class="dialog-heading"><h3>举报原因：{{ resolveTarget?.reason ?? '' }}</h3><p>举报人：{{ resolveTarget?.reporterNickname ?? '' }} · {{ formatTime(resolveTarget?.createdAt ?? '') }}<template v-if="(resolveTarget?.postReportCount ?? 0) > 1"> · 这条帖子共被举报 {{ resolveTarget?.postReportCount }} 次</template></p></div>
-      <div class="dialog-section">被举报的帖子原文</div>
+      <div class="dialog-heading"><h3>举报原因：{{ resolveTarget?.reason ?? '' }}</h3><p>举报人：{{ resolveTarget?.reporterNickname ?? '' }} · {{ formatTime(resolveTarget?.createdAt ?? '') }}<template v-if="(resolveTarget?.reportCount ?? 0) > 1"> · {{ resolveTarget?.targetType === 'comment' ? '这条回复' : '这条帖子' }}共被举报 {{ resolveTarget?.reportCount }} 次</template></p></div>
+      <template v-if="resolveTarget?.targetType === 'comment'">
+        <div class="dialog-section">被举报的回复</div>
+        <div class="reported-post reported-comment">
+          <div class="reported-post-head"><strong>{{ resolveTarget.commentAnonymousName }}</strong><el-tag :type="resolveTarget.commentHidden ? 'info' : 'success'" size="small">{{ resolveTarget.commentHidden ? '已下架' : '前台可见' }}</el-tag></div>
+          <p class="reported-post-body">{{ resolveTarget.commentContent ?? '回复已删除，无法查看原文' }}</p>
+          <dl class="review-detail-list"><div><dt>真实回复人</dt><dd>{{ resolveTarget.commentAuthorNickname ?? '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ resolveTarget.commentAuthorEmail ?? '—' }}</dd></div><div><dt>回复时间</dt><dd>{{ formatTime(resolveTarget.commentCreatedAt ?? '') }}</dd></div></dl>
+        </div>
+      </template>
+      <div class="dialog-section">{{ resolveTarget?.targetType === 'comment' ? '所在帖子原文' : '被举报的帖子原文' }}</div>
       <div v-if="resolveTarget" class="reported-post">
-        <div class="reported-post-head"><strong>🎭 {{ resolveTarget.anonymousNickname }}</strong><span v-if="resolveTarget.postTopic" class="row-note">#{{ resolveTarget.postTopic }}</span><el-tag :type="resolveTarget.postHidden ? 'info' : 'success'" size="small">{{ resolveTarget.postHidden ? '已下架' : '前台可见' }}</el-tag></div>
+        <div class="reported-post-head"><strong>{{ resolveTarget.anonymousNickname }}</strong><span v-if="resolveTarget.postTopic" class="row-note">#{{ resolveTarget.postTopic }}</span><el-tag :type="resolveTarget.postHidden ? 'info' : 'success'" size="small">{{ resolveTarget.postHidden ? '已下架' : '前台可见' }}</el-tag></div>
         <p class="reported-post-body">{{ resolveTarget.postContent ?? '帖子已删除，无法查看原文' }}</p>
         <dl class="review-detail-list"><div><dt>真实发帖人</dt><dd>{{ resolveTarget.postAuthorNickname ?? '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ resolveTarget.postAuthorEmail ?? '—' }}</dd></div><div><dt>发布时间</dt><dd>{{ formatTime(resolveTarget.postCreatedAt ?? '') }}</dd></div></dl>
         <p v-if="resolveTarget.postModerationReason" class="row-note">下架原因：{{ resolveTarget.postModerationReason }}</p>
         <h3 class="trace-title">评论 · {{ resolveComments.length }}</h3>
         <p v-if="!resolveComments.length" class="row-note">暂无评论</p>
-        <div v-for="comment in resolveComments" :key="comment.id" class="trace-comment" :class="{ 'is-hidden': comment.hidden }">
+        <div v-for="comment in resolveComments" :key="comment.id" class="trace-comment" :class="{ 'is-hidden': comment.hidden, 'is-reported': comment.id === resolveTarget.commentId }">
           <div class="trace-comment-head"><strong>{{ comment.anonymousName }}</strong><span class="row-note">真实身份：{{ comment.authorNickname }}</span></div>
           <p>{{ comment.content }}</p>
         </div>
@@ -71,9 +79,9 @@
       <template v-if="resolveTarget?.status === 'pending'">
         <div class="dialog-section">处理方式</div>
         <el-radio-group v-model="resolveAction" class="action-list">
-          <el-radio value="hide">下架帖子（前台立即不可见）</el-radio>
+          <el-radio value="hide">{{ resolveTarget?.targetType === 'comment' ? '下架这条回复（帖子保留）' : '下架帖子（前台立即不可见）' }}</el-radio>
           <el-radio value="warn">警告（仅记录，不下架）</el-radio>
-          <el-radio value="ban">封禁发帖人树洞权限并下架</el-radio>
+          <el-radio value="ban">{{ resolveTarget?.targetType === 'comment' ? '封禁回复人树洞权限并下架这条回复' : '封禁发帖人树洞权限并下架' }}</el-radio>
           <el-radio value="dismiss">驳回举报（内容不违规）</el-radio>
         </el-radio-group>
         <div class="dialog-section">处理备注（可选，200 字内）</div>
@@ -175,6 +183,8 @@ function formatTime(s: string): string { return s ? s.replace('T', ' ').slice(0,
 .report-content-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .reported-post { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; padding: 14px 16px; border: 1px solid #e6ebf2; border-radius: 12px; background: #fbfcfe; }
 .reported-post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reported-comment { border-color: #f0d9b5; background: #fffaf1; }
+.trace-comment.is-reported { border-color: #e6a23c; background: #fffaf1; }
 .reported-post-body { margin: 0; color: #2f3b52; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trace-comment { padding: 12px; border: 1px solid #e6ebf2; border-radius: 10px; background: #fbfcfe; }
 .trace-comment.is-hidden { opacity: .6; }

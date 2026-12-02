@@ -55,24 +55,39 @@ public interface TreeholeMapper extends BaseMapper<Post> {
     @Update("UPDATE post SET hug_count=GREATEST(hug_count-1,0),updated_at=#{now} WHERE school_id=#{schoolId} AND id=#{id} AND type='treehole'")
     int decHug(@Param("schoolId") Long schoolId, @Param("id") Long id, @Param("now") LocalDateTime now);
 
-    @Select("SELECT COUNT(*) FROM post_report WHERE post_id=#{postId} AND reporter_id=#{reporterId} AND status='pending'")
+    @Select("SELECT COUNT(*) FROM post_report WHERE post_id=#{postId} AND comment_id IS NULL AND reporter_id=#{reporterId} AND status='pending'")
     int pendingReport(@Param("postId") Long postId, @Param("reporterId") Long reporterId);
+
+    @Select("SELECT COUNT(*) FROM post_report WHERE comment_id=#{commentId} AND reporter_id=#{reporterId} AND status='pending'")
+    int pendingCommentReport(@Param("commentId") Long commentId, @Param("reporterId") Long reporterId);
+
+    @Insert("INSERT INTO post_report(id,school_id,post_id,comment_id,reporter_id,reason,status,created_at,updated_at)"
+            + " VALUES(#{id},#{schoolId},#{postId},#{commentId},#{reporterId},#{reason},'pending',#{now},#{now})")
+    int insertCommentReport(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
+            @Param("commentId") Long commentId, @Param("reporterId") Long reporterId, @Param("reason") String reason,
+            @Param("now") LocalDateTime now);
 
     @Insert("INSERT INTO post_report(id,school_id,post_id,reporter_id,reason,status,created_at,updated_at)"
             + " VALUES(#{id},#{schoolId},#{postId},#{reporterId},#{reason},'pending',#{now},#{now})")
     int insertReport(@Param("id") Long id, @Param("schoolId") Long schoolId, @Param("postId") Long postId,
             @Param("reporterId") Long reporterId, @Param("reason") String reason, @Param("now") LocalDateTime now);
 
-    @Select("<script>SELECT r.id,r.post_id,r.reporter_id,u.nickname reporter_nickname,p.anonymous_nickname,"
+    @Select("<script>SELECT r.id,r.post_id,r.comment_id,r.reporter_id,u.nickname reporter_nickname,p.anonymous_nickname,"
             + "r.reason,r.status,r.action,r.note,r.created_at,"
+            + "c.content comment_content,c.anonymous_name comment_anonymous_name,c.hidden comment_hidden,"
+            + "c.created_at comment_created_at,c.author_id comment_author_id,cu.nickname comment_author_nickname,"
+            + "cu.email comment_author_email,"
             + "p.content post_content,p.topic post_topic,p.hidden post_hidden,p.moderation_reason post_moderation_reason,"
             + "p.created_at post_created_at,p.author_id post_author_id,au.nickname post_author_nickname,"
             + "au.email post_author_email,"
-            + "(SELECT COUNT(*) FROM post_report rr WHERE rr.school_id=r.school_id AND rr.post_id=r.post_id) post_report_count"
+            + "(SELECT COUNT(*) FROM post_report rr WHERE rr.school_id=r.school_id AND rr.post_id=r.post_id"
+            + " AND rr.comment_id &lt;=&gt; r.comment_id) report_count"
             + " FROM post_report r"
             + " JOIN unilink_user u ON u.id=r.reporter_id AND u.school_id=r.school_id"
             + " LEFT JOIN post p ON p.id=r.post_id AND p.school_id=r.school_id"
             + " LEFT JOIN unilink_user au ON au.id=p.author_id AND au.school_id=p.school_id"
+            + " LEFT JOIN post_comment c ON c.id=r.comment_id AND c.school_id=r.school_id"
+            + " LEFT JOIN unilink_user cu ON cu.id=c.author_id AND cu.school_id=c.school_id"
             + " WHERE r.school_id=#{schoolId}"
             + "<if test=\"status != null and status != ''\"> AND r.status=#{status}</if>"
             + " ORDER BY r.created_at,r.id LIMIT #{limit} OFFSET #{offset}</script>")

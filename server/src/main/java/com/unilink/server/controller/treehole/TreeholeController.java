@@ -33,4 +33,6 @@ public class TreeholeController {
     public R<TreeholeCommentVO> comment(@PathVariable Long id, @Valid @RequestBody CommentReq req) { return R.ok(service.comment(id, req)); }
     @PostMapping("/posts/{id}/report")
     public R<Void> report(@PathVariable Long id, @Valid @RequestBody ReportReq req) { service.report(id, req); return R.ok(); }
+    @PostMapping("/comments/{id}/report")
+    public R<Void> reportComment(@PathVariable Long id, @Valid @RequestBody ReportReq req) { service.reportComment(id, req); return R.ok(); }
 }

@@ -209,6 +209,46 @@ class TreeholeServiceTest {
         verify(mapper).resolveReport(1L, 5L, "warn", "请注意言行", now);
     }
 
+    private PostInteractionMapper commentFixture(long authorId) {
+        PostInteractionMapper interactions = mock(PostInteractionMapper.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "interactions", interactions);
+        com.unilink.server.entity.interaction.InteractionModels.CommentRef ref =
+                new com.unilink.server.entity.interaction.InteractionModels.CommentRef();
+        ref.setId(50L); ref.setPostId(10L); ref.setAuthorId(authorId); ref.setAnonymousName("同学A"); ref.setHidden(false);
+        when(interactions.comment(1L, 50L)).thenReturn(ref);
+        return interactions;
+    }
+
+    @Test void reportCommentStoresCommentTarget() {
+        commentFixture(3L);
+        service.reportComment(50L, new ReportReq(" 人身攻击 "));
+        verify(mapper).insertCommentReport(anyLong(), eq(1L), eq(10L), eq(50L), eq(2L), eq("人身攻击"), any());
+        verify(mapper, never()).insertReport(anyLong(), anyLong(), anyLong(), anyLong(), any(), any());
+    }
+
+    @Test void reportOwnOrDuplicateCommentRejected() {
+        commentFixture(2L);
+        assertEquals(40000, assertThrows(BizException.class,
+                () -> service.reportComment(50L, new ReportReq("其他"))).getCode());
+        commentFixture(3L);
+        when(mapper.pendingCommentReport(50L, 2L)).thenReturn(1);
+        assertEquals(30904, assertThrows(BizException.class,
+                () -> service.reportComment(50L, new ReportReq("其他"))).getCode());
+    }
+
+    @Test void resolvingCommentReportHidesOnlyThatComment() {
+        asAdmin();
+        PostInteractionMapper interactions = commentFixture(3L);
+        ReportRow report = pendingReport(); report.setCommentId(50L);
+        when(mapper.lockReport(1L, 5L)).thenReturn(report);
+        when(interactions.hideComment(1L, 50L)).thenReturn(1);
+        when(mapper.resolveReport(eq(1L), eq(5L), eq("ban"), isNull(), any())).thenReturn(1);
+        service.adminResolve(5L, new ResolveReq(1L, "ban", null));
+        verify(mapper).updateBan(eq(1L), eq(3L), any());
+        verify(interactions).decComment(eq(1L), eq(10L), any());
+        verify(mapper, never()).hidePost(anyLong(), anyLong(), any(), any());
+    }
+
     @Test void adminResolveUnknownActionRejected() {
         asAdmin();
         assertEquals(30905, assertThrows(BizException.class,
