@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onLaunch, onShow, onHide } from "@dcloudio/uni-app";
+import { applyTheme } from "@/utils/theme";
 onLaunch(() => {
+  applyTheme();
   console.log("App Launch");
 });
 onShow(() => {

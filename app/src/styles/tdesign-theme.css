@@ -84,3 +84,17 @@ button::after { border: none; }
 .auth-form { display: flex; flex-direction: column; overflow: hidden; margin-top: 8px; border: 1px solid var(--td-component-stroke); border-radius: var(--td-radius-large); }
 .auth-meta { display: flex; align-items: center; justify-content: space-between; }
 .auth-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px)); color: var(--td-text-color-placeholder); font: var(--td-font-body-small); }
+
+/* 深色模式：H5 原生导航栏（背景色写在行内样式里）跟随主题 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .uni-page-head { background-color: var(--td-bg-color-container) !important; color: var(--td-text-color-primary) !important; }
+}
+:root[data-theme="dark"] .uni-page-head { background-color: var(--td-bg-color-container) !important; color: var(--td-text-color-primary) !important; }
+
+/* —— 宽屏适配 ——
+ * uni-app 默认给 button 加左右 auto 外边距，TDesign 按钮放进弹性布局会被挤到中间；
+ * 底栏、悬浮按钮跟随 720px 内容列居中，而不是铺满整个浏览器宽度。 */
+:root .t-button { margin-left: 0 !important; margin-right: 0 !important; }
+:root .t-button--block { width: 100%; }
+:root .t-tab-bar { left: 0 !important; right: 0 !important; max-width: 720px; margin: 0 auto; }
+:root .t-fab { right: max(16px, calc(50% - 344px)) !important; }

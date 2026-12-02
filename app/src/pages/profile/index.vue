@@ -32,6 +32,7 @@
       <t-cell-group theme="card" title="账号与安全" class="group">
         <t-cell title="个人资料与登录密码" description="修改头像、院系年级、设置或更新密码" left-icon="edit" arrow hover @click="open('/pages/profile/edit')" />
         <t-cell title="校园身份认证" :description="`${me.schoolName} · 已认证`" left-icon="verified" note="有效" />
+        <t-cell title="主题颜色" left-icon="palette" :note="themeLabels[themeMode]" arrow hover @click="chooseTheme" />
         <t-cell title="黑名单" description="管理无法联系你的用户" left-icon="user-blocked" arrow hover @click="open('/pages/chat/blocks')" />
         <t-cell title="社区公约与隐私政策" description="《社区公约》《隐私政策》《同伴公约》" left-icon="file" arrow hover @click="open('/pages/license/index')" />
         <t-cell title="登录邮箱" :description="me.email" left-icon="mail" note="仅自己可见" />
@@ -65,6 +66,7 @@ import { nameInitial } from '@/api/buddy'
 import { getMyTeamProfile, listTeams, type TeamProfile } from '@/api/team'
 import type { AuthUser } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import { getThemeMode, setThemeMode, themeLabels, themeModes } from '@/utils/theme'
 import { ensureCampus } from '../buddy/guard'
 
 const store = useUserStore()
@@ -74,6 +76,19 @@ const teamCount = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const previewVisible = ref(false)
+const themeMode = ref(getThemeMode())
+
+function chooseTheme() {
+  uni.showActionSheet({
+    itemList: themeModes.map(mode => themeLabels[mode]),
+    success: ({ tapIndex }) => {
+      const mode = themeModes[tapIndex]
+      if (!mode) return
+      themeMode.value = mode
+      setThemeMode(mode)
+    },
+  })
+}
 
 const student = computed(() => me.value?.identity !== 'alumni')
 const educationText = computed(() =>

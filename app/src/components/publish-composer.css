@@ -290,3 +290,6 @@
 .pub-stepper { border-radius: var(--td-radius-default); background: transparent; }
 .pub-smart { border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); }
 .pub-smart-icon { border-radius: 50%; }
+/* 摘要区与表单同为白色卡片、同宽同圆角，表单与摘要视觉一致 */
+.pub-body { gap: 12px; padding: 12px 16px 24px; }
+.pub-summary { padding: 16px; border-radius: var(--td-radius-large); background: var(--pub-paper); }
