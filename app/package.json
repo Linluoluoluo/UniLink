@@ -59,6 +59,7 @@
     "@dcloudio/uni-quickapp-webview": "3.0.0-5020420260813003",
     "@dicebear/core": "9.4.3",
     "@dicebear/glass": "9.4.2",
+    "@tdesign/uniapp": "1.0.0",
     "compressorjs": "^1.2.1",
     "pinia": "^2.1.7",
     "vue": "^3.4.21",

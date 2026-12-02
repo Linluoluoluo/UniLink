@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page edit-profile-page">
+  <view class="page refined-page ul-page edit-profile-page">
     <view class="ul-page-header">
       <view>
         <text class="ul-title">完善资料与密码</text>
@@ -298,3 +298,5 @@ onShow(async () => {
   font-weight: 600;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

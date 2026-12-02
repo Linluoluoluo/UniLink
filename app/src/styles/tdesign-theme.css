@@ -1,0 +1,86 @@
+/*
+ * UniLink 主题：整体采用腾讯 TDesign 设计体系（@tdesign/uniapp，MIT）。
+ * 只改品牌色：用 TDesign 自带的绿色色板（success 色阶）作为品牌色，其余颜色、字号、圆角、间距全部沿用 TDesign。
+ * 图标字体由 vite.config.ts 在构建时改指向 src/static/fonts 下的本地文件，安装包离线时也能显示组件内置图标。
+ */
+:root,
+page,
+.page {
+  --td-brand-color-1: #e3f9e9;
+  --td-brand-color-2: #c6f3d7;
+  --td-brand-color-3: #92dab2;
+  --td-brand-color-4: #56c08d;
+  --td-brand-color-5: #2ba471;
+  --td-brand-color-6: #008858;
+  --td-brand-color-7: #006c45;
+  --td-brand-color-8: #005334;
+  --td-brand-color-9: #003b23;
+  --td-brand-color-10: #002515;
+
+  /* 旧页面变量统一指向 TDesign 令牌，尚未改写的样式也会跟着 TDesign 走 */
+  --ul-bg: var(--td-bg-color-page);
+  --ul-surface: var(--td-bg-color-container);
+  --ul-surface-soft: var(--td-bg-color-secondarycontainer);
+  --ul-text: var(--td-text-color-primary);
+  --ul-text-soft: var(--td-text-color-secondary);
+  --ul-border: var(--td-component-stroke);
+  --ul-primary: var(--td-brand-color);
+  --ul-primary-strong: var(--td-brand-color-active);
+  --ul-primary-soft: var(--td-brand-color-light);
+  --ul-coral: var(--td-error-color-6);
+  --ul-coral-soft: var(--td-error-color-1);
+  --ul-blue: var(--td-brand-color);
+  --ul-blue-soft: var(--td-brand-color-light);
+  --ul-sun: var(--td-warning-color-5);
+  --ul-sun-soft: var(--td-warning-color-1);
+}
+
+page {
+  background-color: var(--td-bg-color-page);
+  color: var(--td-text-color-primary);
+  font-family: var(--td-font-family);
+}
+
+/* 页面里所有原生 uni 按钮去掉默认描边，避免和 TDesign 按钮混出两种边框 */
+button::after { border: none; }
+
+/* —— TDesign 页面骨架：灰色页面底 + 白色单元格分组，桌面端 H5 居中限宽 —— */
+.td-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  min-height: calc(100vh - var(--window-top, 0px));
+  margin: 0 auto;
+  padding-bottom: 16px;
+  background: var(--td-bg-color-page);
+  color: var(--td-text-color-primary);
+  font: var(--td-font-body-medium);
+}
+.td-block { margin: 12px 16px; }
+.td-card { box-sizing: border-box; margin: 12px 16px; padding: 16px; border-radius: var(--td-radius-large); background: var(--td-bg-color-container); }
+.td-section-title { display: block; padding: 20px 16px 8px; color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.td-muted { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.td-title { display: block; color: var(--td-text-color-primary); font: var(--td-font-title-large); }
+.td-subtitle { display: block; color: var(--td-text-color-primary); font: var(--td-font-title-medium); }
+.td-actions { display: flex; gap: 12px; margin: 16px; }
+.td-actions > * { flex: 1; }
+.td-loading { display: flex; justify-content: center; padding: 24px 0; }
+.td-row { display: flex; align-items: center; gap: 8px; }
+.td-spacer { flex: 1; }
+.td-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: calc(var(--status-bar-height, 0px) + 16px) 16px 12px; background: var(--td-bg-color-container); }
+.page-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.page-head-context { display: flex; align-items: center; gap: 4px; color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.page-head-title { color: var(--td-text-color-primary); font: var(--td-font-headline-small); }
+/* 单元格右侧说明（如「编辑」「有效」）不换行，避免被描述文字挤成竖排 */
+:root .t-cell .t-cell__note { flex-shrink: 0; white-space: nowrap; }
+
+/* —— 登录注册页骨架（TDesign 表单）—— */
+.auth-page { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; background: var(--td-bg-color-container); }
+.auth-head { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--status-bar-height, 0px) + 16px) 24px 8px; }
+.auth-brand { color: var(--td-brand-color); font: var(--td-font-title-large); letter-spacing: .5px; }
+.auth-body { display: flex; flex: 1; flex-direction: column; gap: 16px; box-sizing: border-box; width: 100%; max-width: 420px; margin: 0 auto; padding: 32px 24px 24px; }
+.auth-title { color: var(--td-text-color-primary); font: var(--td-font-headline-medium); }
+.auth-form { display: flex; flex-direction: column; overflow: hidden; margin-top: 8px; border: 1px solid var(--td-component-stroke); border-radius: var(--td-radius-large); }
+.auth-meta { display: flex; align-items: center; justify-content: space-between; }
+.auth-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px)); color: var(--td-text-color-placeholder); font: var(--td-font-body-small); }

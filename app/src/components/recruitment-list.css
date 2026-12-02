@@ -1,16 +1,16 @@
 .page.ul-page.recruitment-page {
-  --recruit-bg: #f3f4ee;
-  --recruit-surface: #fcfdf7;
-  --recruit-ink: #232c26;
-  --recruit-muted: #566257;
-  --recruit-inactive: #e7ebe1;
-  --recruit-line: #dde4d8;
-  --recruit-accent: #435500;
-  --recruit-action: #d2e68b;
-  --recruit-on-action: #26330a;
-  --recruit-soft: #e7f0c8;
-  --recruit-open: #e7ede5;
-  --recruit-on-open: #42583f;
+  --recruit-bg: var(--td-bg-color-page);
+  --recruit-surface: var(--td-bg-color-container);
+  --recruit-ink: var(--td-text-color-primary);
+  --recruit-muted: var(--td-text-color-secondary);
+  --recruit-inactive: var(--td-bg-color-secondarycontainer);
+  --recruit-line: var(--td-component-stroke);
+  --recruit-accent: var(--td-brand-color);
+  --recruit-action: var(--td-brand-color);
+  --recruit-on-action: var(--td-text-color-anti);
+  --recruit-soft: var(--td-brand-color-light);
+  --recruit-open: var(--td-brand-color-light);
+  --recruit-on-open: var(--td-brand-color);
   /* 不用投影：卡片和按钮只靠描边与底色区分层级。 */
   --recruit-shadow: transparent;
   max-width: none;
@@ -98,3 +98,22 @@
   .recruitment-feed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recruitment-card { align-self: stretch; }
 }
+
+/* —— TDesign 视觉桥接（找同伴 / 组队列表）—— 尺寸、圆角、字号取 TDesign 移动端规范。 */
+.recruitment-heading .ul-title { font: var(--td-font-headline-small); letter-spacing: 0; }
+.recruitment-page .recruitment-action { height: 36px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--td-radius-default); background: var(--td-brand-color); color: var(--td-text-color-anti); font: var(--td-font-title-small); box-shadow: none; }
+.recruitment-switch { padding: 2px; border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); }
+.recruitment-switch button { min-height: 32px; border-radius: var(--td-radius-small); font: var(--td-font-body-medium); }
+.recruitment-switch button[aria-pressed="true"] { color: var(--td-text-color-primary); background: var(--td-bg-color-container); box-shadow: none; font-weight: 600; }
+.recruitment-filter { min-height: 28px; padding: 0 12px; border-color: var(--td-component-border); border-radius: var(--td-radius-default); color: var(--td-text-color-primary); background: var(--td-bg-color-container); font: var(--td-font-body-small); }
+.recruitment-filter-row.is-types .recruitment-filter { background: var(--td-bg-color-container); }
+.recruitment-filter-row .recruitment-filter[aria-pressed="true"], .recruitment-filter[aria-pressed="true"] { border-color: var(--td-brand-color); color: var(--td-brand-color); background: var(--td-brand-color-light); font-weight: 600; }
+.recruitment-group-label { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.recruitment-card { padding: 16px; border: 0; border-radius: var(--td-radius-large); box-shadow: none; }
+.recruitment-card:hover { border-color: transparent; }
+.recruitment-mark { border-radius: 50%; background: var(--td-brand-color-light); color: var(--td-brand-color); }
+.recruitment-card-title { font: var(--td-font-title-medium); }
+.recruitment-card-meta { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.recruitment-cue { padding: 2px 6px; border-radius: var(--td-radius-small); font: var(--td-font-body-small); }
+.recruitment-page .ul-panel { border: 0; border-radius: var(--td-radius-large); box-shadow: none; }
+.recruitment-page .ul-secondary { height: 36px; min-height: 36px; border: 1px solid var(--td-component-border); border-radius: var(--td-radius-default); color: var(--td-text-color-primary); background: var(--td-bg-color-container); font: var(--td-font-body-medium); }

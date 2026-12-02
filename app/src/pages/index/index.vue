@@ -36,3 +36,5 @@ onShow(load)
 <style scoped>
 .launch-page { justify-content: center; min-height: 60vh; }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>

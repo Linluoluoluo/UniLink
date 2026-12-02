@@ -242,17 +242,27 @@
  * 发布页原先每页一套水果配色（草莓 / 柑橘 / 蓝莓），按钮与头图用渐变，角标旋转加阴影和虚线环。
  * 现在所有发布页共用应用主色：纯色按钮、纯色头图、不加发光阴影，角标为普通图标。 */
 .publish-page[class] {
-  --pub-canvas: light-dark(#f4f5ee, #1f241f);
-  --pub-accent: light-dark(#304c33, #b9d8b0);
+  --pub-canvas: var(--td-bg-color-page);
+  --pub-paper: var(--td-bg-color-container);
+  --pub-line: var(--td-component-stroke);
+  --pub-ink: var(--td-text-color-primary);
+  --pub-soft: var(--td-text-color-secondary);
+  --pub-error: var(--td-error-color-6);
+  --pub-accent: var(--td-brand-color);
   --pub-accent-end: var(--pub-accent);
-  --pub-on-accent: light-dark(#fff, #10200f);
-  --pub-active: light-dark(#36592d, #c9e3b5);
-  --pub-active-wash: light-dark(#e5efce, #2f3a2a);
-  --pub-lilac: light-dark(#536457, #b8c7b5);
-  --pub-lilac-wash: light-dark(#eef1ea, #2c332b);
-  --pub-hero-start: light-dark(#e5efce, #263024);
+  --pub-on-accent: var(--td-text-color-anti);
+  --pub-active: var(--td-brand-color);
+  --pub-active-wash: var(--td-brand-color-light);
+  --pub-lilac: var(--td-brand-color);
+  --pub-lilac-wash: var(--td-brand-color-light);
+  --pub-gold: var(--td-brand-color);
+  --pub-gold-wash: var(--td-brand-color-light);
+  --pub-green: var(--td-brand-color);
+  --pub-wash: var(--td-brand-color-light);
+  --pub-hero-start: var(--td-bg-color-container);
   --pub-hero-mid: var(--pub-hero-start);
   --pub-hero-end: var(--pub-hero-start);
+  font-family: var(--td-font-family);
 }
 .publish-page .pub-submit { border-radius: 10px; box-shadow: none; }
 .publish-page .pub-back { --recruit-icon-size: 22px; }
@@ -261,3 +271,22 @@
 .pub-node { --recruit-icon-size: 14px; }
 .publish-page .pub-submit { background: var(--pub-accent); }
 .pub-hero { background: var(--pub-hero-start); }
+
+/* —— TDesign 视觉桥接（发布页）—— 表单区块、输入框、选项、步进器按 TDesign 移动端规范统一。 */
+.publish-shell { max-width: 720px; }
+.publish-bar { border-bottom: 1px solid var(--td-component-stroke); }
+.pub-headline { font: var(--td-font-headline-small); letter-spacing: 0; }
+.pub-form { padding: 0 16px; border: 0; border-radius: var(--td-radius-large); }
+.pub-node { border-radius: 50%; }
+.pub-section-title { font: var(--td-font-title-small); }
+.pub-section-value { font: var(--td-font-body-small); }
+.pub-section-value.is-missing { border-radius: var(--td-radius-small); color: var(--td-warning-color-6); background: var(--td-warning-color-1); }
+.pub-control, .pub-place { border: 0; border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); font: var(--td-font-body-large); }
+.pub-place .pub-control { background: transparent; }
+.pub-place-icon { border-radius: 50%; }
+.publish-page .pub-choice, .publish-page .pub-chip, .publish-page .pub-action { min-height: 36px; padding: 0 12px; border-color: var(--td-component-border); border-radius: var(--td-radius-default); font: var(--td-font-body-medium); }
+.publish-page .pub-choice[aria-pressed=true], .publish-page .pub-chip[aria-pressed=true] { border-color: var(--td-brand-color); color: var(--td-brand-color); background: var(--td-brand-color-light); }
+.publish-page .pub-stepper :is(button, uni-button), .publish-page .pub-stepper :is(button, uni-button):last-child { border: 0; border-radius: var(--td-radius-small); color: var(--td-text-color-primary); background: var(--td-bg-color-secondarycontainer); }
+.pub-stepper { border-radius: var(--td-radius-default); background: transparent; }
+.pub-smart { border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); }
+.pub-smart-icon { border-radius: 50%; }

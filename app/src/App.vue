@@ -11,25 +11,6 @@ onHide(() => {
 });
 </script>
 <style>
-page {
-  --ul-bg: #f7f8f3;
-  --ul-surface: #ffffff;
-  --ul-surface-soft: #f0f4f0;
-  --ul-text: #17251e;
-  --ul-text-soft: #627168;
-  --ul-border: #e1e7e2;
-  --ul-primary: #247258;
-  --ul-primary-strong: #1b624a;
-  --ul-primary-soft: #dcefe4;
-  --ul-coral: #eb745f;
-  --ul-coral-soft: #ffe5de;
-  --ul-blue: #4d83d1;
-  --ul-blue-soft: #e2ebfb;
-  --ul-sun: #e8ad3f;
-  --ul-sun-soft: #fff0c9;
-  background-color: var(--ul-bg);
-  color: var(--ul-text);
-}
 
 /* 图标 + 文字同行（替代原来的字符图标前缀）。 */
 .icon-line { display: inline-flex; align-items: center; gap: 4px; }

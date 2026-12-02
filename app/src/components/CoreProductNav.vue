@@ -1,22 +1,16 @@
 <template>
   <view class="core-nav-space">
-    <view class="core-nav" :class="{ 'core-nav--recruitment': recruitment }" :style="{ gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))` }" aria-label="核心功能导航">
-      <button
+    <t-tab-bar :value="active" theme="normal" :split="false" :placeholder="true" :safe-area-inset-bottom="false" aria-label="核心功能导航" @change="change">
+      <t-tab-bar-item
         v-for="item in visibleItems"
         :key="item.key"
-        class="core-nav-item"
-        :class="{ active: item.key === active }"
-        :aria-current="item.key === active ? 'page' : undefined"
-        @click="open(item)"
+        :value="item.key"
+        :icon="item.icon"
+        :badge-props="badgeOf(item.key)"
       >
-        <view class="core-nav-mark">
-          <RecruitmentIcon :name="navIcons[item.key]" />
-          <text v-if="item.key === 'activity' && taskCount" class="task-badge" :aria-label="`${taskCount} 项待处理`">{{ taskCount > 99 ? '99+' : taskCount }}</text>
-          <text v-if="item.key === 'messages' && chat.unread" class="task-badge" :aria-label="`${chat.unread} 条未读私聊`">{{ chat.unread > 99 ? '99+' : chat.unread }}</text>
-        </view>
-        <text>{{ item.label }}</text>
-      </button>
-    </view>
+        {{ item.label }}
+      </t-tab-bar-item>
+    </t-tab-bar>
     <MessageBanner />
     <UserCardPopup />
   </view>
@@ -24,7 +18,6 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import MessageBanner from '@/components/MessageBanner.vue'
 import UserCardPopup from '@/components/UserCardPopup.vue'
 import { useChatStore } from '@/stores/chat'
@@ -37,22 +30,28 @@ interface NavItem {
   key: NavKey
   label: string
   url: string
+  icon: string
 }
 
 const props = defineProps<{ active: NavKey; student: boolean; pendingCount?: number; recruitment?: boolean }>()
-const navIcons = { buddy: 'people', team: 'team', activity: 'calendar', messages: 'chat', profile: 'profile' } as const
 const chat = useChatStore()
 const loadedCount = ref(0)
 const taskCount = computed(() => props.pendingCount ?? loadedCount.value)
 
+/** 图标使用 TDesign 图标库（字体已本地托管）。 */
 const items: NavItem[] = [
-  { key: 'buddy', label: '找同伴', url: '/pages/buddy/list' },
-  { key: 'team', label: '组队', url: '/pages/team/list' },
-  { key: 'activity', label: '我的安排', url: '/pages/activity/list' },
-  { key: 'messages', label: '消息', url: '/pages/chat/list' },
-  { key: 'profile', label: '我的', url: '/pages/profile/index' },
+  { key: 'buddy', label: '找同伴', url: '/pages/buddy/list', icon: 'usergroup' },
+  { key: 'team', label: '组队', url: '/pages/team/list', icon: 'app' },
+  { key: 'activity', label: '我的安排', url: '/pages/activity/list', icon: 'calendar' },
+  { key: 'messages', label: '消息', url: '/pages/chat/list', icon: 'chat' },
+  { key: 'profile', label: '我的', url: '/pages/profile/index', icon: 'user' },
 ]
 const visibleItems = computed(() => items.filter(item => props.student || !['buddy', 'team'].includes(item.key)))
+
+function badgeOf(key: NavKey) {
+  const count = key === 'activity' ? taskCount.value : key === 'messages' ? chat.unread : 0
+  return count ? { count, maxCount: 99 } : {}
+}
 
 onMounted(async () => {
   if (props.pendingCount !== undefined) return
@@ -61,59 +60,15 @@ onMounted(async () => {
   } catch (error) { console.error(error) }
 })
 
-function open(item: NavItem) {
-  if (item.key === props.active) return
+function change(context: { value: string | number }) {
+  const item = items.find(entry => entry.key === context.value)
+  if (!item || item.key === props.active) return
   uni.redirectTo({ url: item.url })
 }
 </script>
 
 <style scoped>
-.core-nav-space { flex: 0 0 calc(60px + env(safe-area-inset-bottom, 0px)); }
-.core-nav {
-  --recruit-icon-size: 18px;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  padding: 5px max(4px, calc((100% - 720px) / 2)) calc(5px + env(safe-area-inset-bottom, 0px));
-  box-sizing: border-box;
-  border-top: 1px solid var(--rf-line, var(--ul-border, #d8e2db));
-  border-radius: 0 0 12px 12px;
-  background: var(--rf-surface, #fffefa);
-}
-
-.core-nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  min-height: 48px;
-  margin: 0;
-  padding: 2px;
-  border-radius: 12px;
-  color: var(--rf-muted, #516459);
-  background: transparent;
-  font-size: 11px;
-  line-height: 1.2;
-}
-
-.core-nav-item::after { border: 0; }
-.core-nav-item.active { color: var(--ul-primary, #247258); background: var(--ul-primary-soft, #dcefe4); font-weight: 600; }
-.core-nav-mark { position: relative; display: flex; }
-.task-badge { position: absolute; left: calc(100% - 2px); top: -5px; min-width: 13px; padding: 1px 3px; text-align: center; color: #fff; background: #a62d48; border-radius: 10px; font-size: 9px; font-variant-numeric: tabular-nums; }
-
-.core-nav--recruitment {
-  background: var(--recruit-surface);
-  border-color: var(--recruit-line);
-}
-.core-nav--recruitment .core-nav-item { color: var(--recruit-muted); }
-.core-nav--recruitment .core-nav-item.active { color: var(--recruit-accent); background: var(--recruit-soft); }
-
+.core-nav-space { flex: 0 0 auto; }
+/* TDesign 自带的安全区计算依赖「屏幕高度 - 窗口高度」，在 WebView 壳里会算出几百像素的空白，改用标准 env()。 */
+.core-nav-space :deep(.t-tab-bar) { padding-bottom: env(safe-area-inset-bottom, 0px); }
 </style>

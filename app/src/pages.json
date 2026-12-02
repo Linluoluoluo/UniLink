@@ -1,4 +1,10 @@
 {
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^t-(.*)": "@tdesign/uniapp/$1/$1.vue"
+		}
+	},
 	"pages": [
 		{
 			"path": "pages/index/index",
@@ -80,7 +86,7 @@
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "UniLink",
-		"navigationBarBackgroundColor": "#F7F8F3",
-		"backgroundColor": "#F7F8F3"
+		"navigationBarBackgroundColor": "#FFFFFF",
+		"backgroundColor": "#F3F3F3"
 	}
 }

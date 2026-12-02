@@ -1,15 +1,15 @@
 .page.refined-page {
-  --rf-paper: #f4f5ee;
-  --rf-surface: #fffef8;
-  --rf-ink: #263126;
-  --rf-muted: #536457;
-  --rf-line: #dce5d9;
-  --rf-soft: #e5efce;
-  --rf-accent: #36592d;
-  --rf-action: #304c33;
-  --rf-warm: #fcf0d7;
-  --rf-warm-ink: #77511f;
-  --rf-shadow: #334b3014;
+  --rf-paper: var(--td-bg-color-page);
+  --rf-surface: var(--td-bg-color-container);
+  --rf-ink: var(--td-text-color-primary);
+  --rf-muted: var(--td-text-color-secondary);
+  --rf-line: var(--td-component-stroke);
+  --rf-soft: var(--td-brand-color-light);
+  --rf-accent: var(--td-brand-color);
+  --rf-action: var(--td-brand-color);
+  --rf-warm: var(--td-warning-color-1);
+  --rf-warm-ink: var(--td-warning-color-7);
+  --rf-shadow: transparent;
   --ul-text: var(--rf-ink);
   --ul-text-soft: var(--rf-muted);
   --ul-primary: var(--rf-action);
@@ -34,7 +34,7 @@
   gap: 12px;
   background: var(--rf-paper);
   color: var(--rf-ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--td-font-family);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -195,20 +195,38 @@
 .refined-page .ul-chip.is-active { border-color: var(--rf-accent); color: var(--rf-accent); background: var(--rf-soft); }
 .refined-page button:focus-visible { outline: 2px solid var(--rf-accent); outline-offset: 2px; }
 
-/* —— 统一视觉（去「AI 味」）——
- * 依据：常见 AI 生成界面的特征是每页换一套色相、紫蓝渐变、发光阴影、emoji 图标与十几种圆角。
- * 这里全站只保留一套鼠尾草绿配色；卡片只用 1px 描边、不加阴影；圆角收敛为 6 / 10 / 14 三档。 */
-.page.refined-page { --rf-radius-sm: 6px; --rf-radius: 10px; --rf-radius-lg: 14px; }
-.refined-page .ul-panel, .refined-page .rf-surface { border-radius: var(--rf-radius-lg); box-shadow: none; }
-.refined-page .ul-primary, .refined-page .ul-secondary { border-radius: var(--rf-radius); box-shadow: none; }
-.refined-page .ul-tag { border-radius: var(--rf-radius-sm); }
-.refined-page .ul-chip, .refined-page .ul-input { border-radius: var(--rf-radius); }
-.refined-page .ul-progress-fill { background: var(--rf-action); }
-.refined-page .tabs .selected { box-shadow: none; }
+/* —— TDesign 视觉桥接 ——
+ * 尚未改用 TDesign 组件的页面，旧的按钮 / 卡片 / 标签 / 输入框 / 筛选项按 TDesign 移动端规范统一：
+ * 尺寸、圆角、字号、颜色全部取 TDesign 令牌（--td-*），与已改用 t-* 组件的页面保持一致。 */
+.page.refined-page { --rf-radius-sm: var(--td-radius-small); --rf-radius: var(--td-radius-default); --rf-radius-lg: var(--td-radius-large); background: var(--td-bg-color-page); font: var(--td-font-body-medium); }
+.refined-page .ul-panel, .refined-page .rf-surface { border: 0; border-radius: var(--td-radius-large); padding: 16px; background: var(--td-bg-color-container); box-shadow: none; }
+.refined-page .ul-primary, .refined-page .ul-secondary { height: 40px; min-height: 40px; padding: 0 16px; border-radius: var(--td-radius-default); box-shadow: none; font: var(--td-font-title-small); }
+.refined-page .ul-primary { border: 0; background: var(--td-brand-color); color: var(--td-text-color-anti); }
+.refined-page .ul-primary[disabled] { background: var(--td-brand-color-disabled); color: var(--td-text-color-anti); }
+.refined-page .ul-secondary { border: 1px solid var(--td-component-border); background: var(--td-bg-color-container); color: var(--td-text-color-primary); }
+.refined-page .ul-secondary[disabled] { border-color: var(--td-component-stroke); color: var(--td-text-color-disabled); }
+.refined-page .ul-tag { height: 24px; padding: 0 8px; border-radius: var(--td-radius-small); background: var(--td-brand-color-light); color: var(--td-brand-color); font: var(--td-font-body-small); line-height: 24px; }
+.refined-page .ul-tag--green { background: var(--td-brand-color-light); color: var(--td-brand-color); }
+.refined-page .ul-tag--gray { background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-secondary); }
+.refined-page .ul-tag--amber { background: var(--td-warning-color-1); color: var(--td-warning-color-6); }
+.refined-page .ul-title, .rf-title { color: var(--td-text-color-primary); font: var(--td-font-headline-small); letter-spacing: 0; }
+.refined-page .ul-section-title, .rf-section-title { color: var(--td-text-color-primary); font: var(--td-font-title-medium); }
+.refined-page .ul-muted, .refined-page .ul-subtitle, .refined-page .ul-help, .rf-muted { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.refined-page .ul-input { min-height: 48px; border: 0; border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-primary); font: var(--td-font-body-large); }
+.refined-page .ul-chip { min-height: 32px; border: 1px solid var(--td-component-border); border-radius: var(--td-radius-default); background: var(--td-bg-color-container); color: var(--td-text-color-primary); font: var(--td-font-body-medium); }
+.refined-page .ul-chip.is-active { border-color: var(--td-brand-color); background: var(--td-brand-color-light); color: var(--td-brand-color); }
+.refined-page .ul-progress { height: 4px; background: var(--td-bg-color-component); }
+.refined-page .ul-progress-fill { background: var(--td-brand-color); }
+.refined-page .ul-state { gap: 8px; padding: 32px 16px; }
+.refined-page .ul-state-title { color: var(--td-text-color-secondary); font: var(--td-font-body-large); }
+.refined-page .ul-state-symbol { width: 48px; height: 48px; border-radius: 50%; background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-placeholder); --recruit-icon-size: 22px; }
+.refined-page .ul-avatar { border-radius: 50%; background: var(--td-brand-color-light); color: var(--td-brand-color); }
+.refined-page .rf-dock { padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--td-component-stroke); background: var(--td-bg-color-container); }
+.refined-page .tabs { background: var(--td-bg-color-secondarycontainer); }
+.refined-page .tabs .selected { box-shadow: none; color: var(--td-brand-color); }
 .refined-page .post-card::before, .refined-page .treehole-card::before { display: none; }
-.refined-page .ul-state-symbol { --recruit-icon-size: 18px; }
+.refined-page .identity-card { border: 0; background: var(--td-bg-color-container); }
 @media (hover: hover) {
-  .refined-page .ul-primary:not([disabled]):hover { box-shadow: none; }
+  .refined-page .ul-primary:not([disabled]):hover { background: var(--td-brand-color-active); box-shadow: none; }
   .refined-page .ul-panel:hover, .refined-page .post-card:hover, .refined-page .treehole-card:hover { box-shadow: none; }
 }
-.refined-page .identity-card { background: var(--rf-soft); }

@@ -4,9 +4,7 @@
       <view class="publish-bar">
         <button class="pub-back" aria-label="返回" @click="goBack"><RecruitmentIcon name="back" /></button>
         <text class="pub-page-title">{{ pageTitle }}</text>
-        <button class="pub-submit" :disabled="disabled || busy" @click="$emit('publish')">
-          {{ busy ? busyLabel || '发布中…' : action }}
-        </button>
+        <t-button theme="primary" size="small" :disabled="disabled || busy" :loading="busy" @click="$emit('publish')">{{ busy ? busyLabel || '发布中…' : action }}</t-button>
       </view>
       <view class="pub-hero">
         <view class="pub-hero-copy">

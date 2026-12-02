@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page license-page">
+  <view class="page refined-page ul-page license-page">
     <view class="ul-appbar">
       <view class="appbar-left">
         <button type="button" class="back-btn" aria-label="返回上一页" @click="goBack">‹</button>
@@ -564,3 +564,5 @@ onLoad((options) => {
   color: #9aa59f;
 }
 </style>
+
+<style scoped src="../../components/refined-mobile.css"></style>
