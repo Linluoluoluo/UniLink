@@ -74,7 +74,18 @@
           <view class="td-actions"><t-button variant="outline" @click="load(false)">重试</t-button></view>
         </view>
         <t-cell-group v-for="group in postGroups" v-else :key="group.date" theme="card" :title="`${dayLabel(group.date)} · ${eventMonthDay(group.date)}`" class="group">
-          <t-cell v-for="post in group.posts" :key="post.id" :title="post.title" :description="`${eventTime(post.activityTime)} · ${post.locationText} · ${post.joinedCount}/${post.capacity} 人`" arrow hover @click="open(post.id)">
+          <t-cell v-for="post in group.posts" :key="post.id" :title="post.title" arrow hover @click="open(post.id)">
+            <template #description>
+              <view class="post-desc">
+                <text>{{ eventTime(post.activityTime) }} · {{ post.locationText }}</text>
+                <view class="seats">
+                  <view v-if="post.capacity <= 6" class="seat-dots" aria-hidden="true">
+                    <view v-for="seat in post.capacity" :key="seat" class="seat" :class="{ 'is-filled': seat <= post.joinedCount }" />
+                  </view>
+                  <text>{{ post.joinedCount }}/{{ post.capacity }} 人</text>
+                </view>
+              </view>
+            </template>
             <template #left-icon>
               <view class="post-icon"><RecruitmentIcon :name="activityIcon(post.category)" /></view>
             </template>
@@ -300,6 +311,12 @@ onUnload(hide)
 .group { display: block; margin-top: 12px; }
 .filters { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
 .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 人数小圆点：每个名额一个点，已加入的填品牌色（容量 6 人以内显示） */
+.post-desc { display: flex; flex-direction: column; gap: 4px; }
+.seats { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.seat-dots { display: flex; align-items: center; gap: 3px; }
+.seat { width: 6px; height: 6px; border-radius: 50%; background: var(--td-bg-color-component); }
+.seat.is-filled { background: var(--td-brand-color); }
 .post-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--td-brand-color-light); color: var(--td-brand-color); --recruit-icon-size: 20px; }
 .candidate { display: flex; flex-direction: column; gap: 8px; }
 .candidate-members { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
