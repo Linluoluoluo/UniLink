@@ -41,8 +41,8 @@ page {
   font-family: var(--td-font-family);
 }
 
-/* 页面里所有原生 uni 按钮去掉默认描边，避免和 TDesign 按钮混出两种边框 */
-button::after { border: none; }
+/* 原生 uni 按钮去掉默认描边；TDesign 按钮的线框用 ::after 绘制，必须排除，否则「线框按钮」没有边框 */
+button:not(.t-button)::after { border: none; }
 
 /* —— TDesign 页面骨架：灰色页面底 + 白色单元格分组，桌面端 H5 居中限宽 —— */
 .td-page {
