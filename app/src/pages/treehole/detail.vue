@@ -1,5 +1,5 @@
 <template>
-  <view class="page refined-page rf-plum ul-page hole-detail">
+  <view class="page refined-page ul-page hole-detail">
     <view v-if="post" class="ul-panel detail-card">
       <view class="treehole-head">
         <AnonAvatar class="treehole-avatar" :seed="post.anonymousNickname" :size="42" />
@@ -17,7 +17,7 @@
 
     <view v-if="post" class="ul-panel thread">
       <view class="thread-head"><text class="ul-section-title">回复 {{ comments.length }}</text><text class="ul-muted">同一帖内称呼固定：洞主 / 同学A / 同学B…</text></view>
-      <view v-if="!comments.length" class="thread-empty">还没有人回复，给 TA 一点温暖吧。</view>
+      <view v-if="!comments.length" class="thread-empty">还没有回复。</view>
       <view v-for="comment in comments" :key="comment.id" class="thread-item" @click="startReply(comment)">
         <view class="thread-avatar" :class="{ 'is-host': comment.host }">{{ comment.host ? '洞' : comment.anonymousName.slice(-1) }}</view>
         <view class="thread-body">
@@ -32,7 +32,7 @@
       </view>
     </view>
 
-    <view v-if="!post" class="ul-panel ul-state"><text class="ul-state-symbol">{{ loading ? '◷' : '↻' }}</text><text class="ul-state-title">{{ loading ? '正在倾听这条心事' : '帖子不存在或已下架' }}</text><text class="ul-muted">{{ loading ? '马上就好，稍等一下。' : '它可能已被举报处理，或从树洞里消失了。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
+    <view v-if="!post" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon :name="loading ? 'clock' : 'refresh'" /></view><text class="ul-state-title">{{ loading ? '正在加载' : '帖子不存在或已下架' }}</text><text class="ul-muted">{{ loading ? '' : '可能已被删除或下架。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
 
     <view v-if="post" class="composer-space" />
     <view v-if="post" class="composer">
@@ -134,10 +134,10 @@ function confirmReport(reason: string, comment?: TreeholeComment) {
 <style scoped>
 .thread { display: grid; gap: 12px; }
 .thread-head { display: grid; gap: 3px; }
-.thread-empty { padding: 14px 0; color: #8a7a90; font-size: 13px; text-align: center; }
-.thread-item { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding-top: 12px; border-top: 1px solid #f0ebf1; }
-.thread-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: #5b4b63; background: #efe8f2; font-size: 13px; font-weight: 750; }
-.thread-avatar.is-host { color: #fff; background: #6b4a7b; }
+.thread-empty { padding: 14px 0; color: var(--rf-muted); font-size: 13px; text-align: center; }
+.thread-item { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding-top: 12px; border-top: 1px solid var(--rf-line); }
+.thread-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--rf-muted); background: var(--rf-soft); font-size: 13px; font-weight: 750; }
+.thread-avatar.is-host { color: #fff; background: var(--rf-accent); }
 .thread-body { display: grid; gap: 4px; min-width: 0; }
 .thread-meta { display: flex; align-items: center; gap: 6px; }
 .thread-name { color: var(--rf-ink); font-size: 13px; font-weight: 700; }
@@ -145,16 +145,16 @@ function confirmReport(reason: string, comment?: TreeholeComment) {
 .thread-report { margin: 0 0 0 8px; padding: 0 2px; min-height: 28px; border: 0; background: transparent; color: var(--rf-muted); font-size: 12px; line-height: 28px; }
 .thread-report::after { border: none; }
 .thread-mine { padding: 0 6px; border-radius: 5px; color: #2f6b52; background: #dcefe4; font-size: 10px; }
-.thread-time { margin-left: auto; color: #9a8ca0; font-size: 11px; }
+.thread-time { margin-left: auto; color: var(--rf-muted); font-size: 11px; }
 .thread-text { color: #40394a; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
-.thread-reply-to { color: #6b4a7b; font-weight: 650; }
+.thread-reply-to { color: var(--rf-accent); font-weight: 650; }
 .composer-space { height: 76px; }
-.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; gap: 6px; padding: 9px max(14px, calc((100% - 760px) / 2)) calc(9px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #ebe3ee; background: #fffdfb; box-shadow: 0 -4px 14px #4c2f5c12; }
-.composer-reply { display: flex; align-items: center; justify-content: space-between; color: #6b4a7b; font-size: 12px; }
-.composer-cancel { margin: 0; padding: 0 6px; color: #8a7a90; background: transparent; font-size: 12px; line-height: 24px; }
+.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; gap: 6px; padding: 9px max(14px, calc((100% - 760px) / 2)) calc(9px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #ebe3ee; background: var(--rf-surface); box-shadow: 0 -4px 14px var(--rf-ink)12; }
+.composer-reply { display: flex; align-items: center; justify-content: space-between; color: var(--rf-accent); font-size: 12px; }
+.composer-cancel { margin: 0; padding: 0 6px; color: var(--rf-muted); background: transparent; font-size: 12px; line-height: 24px; }
 .composer-cancel::after, .composer-send::after { border: 0; }
 .composer-row { display: flex; gap: 8px; }
-.composer-input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #e3d9e6; border-radius: 12px; background: #fff; font-size: 14px; }
-.composer-send { flex-shrink: 0; min-width: 64px; height: 40px; margin: 0; border-radius: 12px; color: #fff; background: #6b4a7b; font-size: 14px; font-weight: 700; line-height: 40px; }
+.composer-input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--rf-line); border-radius: 12px; background: #fff; font-size: 14px; }
+.composer-send { flex-shrink: 0; min-width: 64px; height: 40px; margin: 0; border-radius: 12px; color: #fff; background: var(--rf-accent); font-size: 14px; font-weight: 700; line-height: 40px; }
 .composer-send[disabled] { opacity: .5; }
 </style>

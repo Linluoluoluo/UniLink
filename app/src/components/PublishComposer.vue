@@ -2,10 +2,10 @@
   <view class="publish-page" :class="'publish-page--' + palette">
     <view class="publish-shell">
       <view class="publish-bar">
-        <button class="pub-back" aria-label="返回" @click="goBack">‹</button>
+        <button class="pub-back" aria-label="返回" @click="goBack"><RecruitmentIcon name="back" /></button>
         <text class="pub-page-title">{{ pageTitle }}</text>
         <button class="pub-submit" :disabled="disabled || busy" @click="$emit('publish')">
-          {{ busy ? busyLabel || '发布中…' : action }}<text v-if="!busy" aria-hidden="true">↗</text>
+          {{ busy ? busyLabel || '发布中…' : action }}
         </button>
       </view>
       <view class="pub-hero">
@@ -13,7 +13,7 @@
           <text v-if="kind !== pageTitle && kind !== headline" class="pub-kind">{{ kind }}</text>
           <text class="pub-headline">{{ headline }}</text>
         </view>
-        <text class="pub-mark" aria-hidden="true">{{ mark }}</text>
+        <view class="pub-mark" aria-hidden="true"><RecruitmentIcon :name="mark" /></view>
         <view class="pub-progress" aria-live="polite">
           <text>{{ completed }} / {{ steps.length }} 项已就绪</text>
           <view class="pub-progress-track" aria-hidden="true">
@@ -30,6 +30,8 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
+import type { IconName } from '@/components/icons'
 import { computed } from 'vue'
 import './publish-composer.css'
 
@@ -39,7 +41,7 @@ const props = defineProps<{
   action: string
   headline: string
   kind: string
-  mark: string
+  mark: IconName
   steps: readonly boolean[]
   fallback: string
   disabled: boolean

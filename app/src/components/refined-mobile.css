@@ -38,14 +38,6 @@
   font-size: 14px;
   line-height: 1.55;
 }
-.page.refined-page.rf-plum {
-  --rf-paper: #f8f2ed; --rf-surface: #fffcf8; --rf-ink: #382b38; --rf-muted: #6b5665; --rf-line: #e8ddd9;
-  --rf-soft: #f1e2ed; --rf-accent: #693e5d; --rf-action: #714565; --rf-shadow: #60425215;
-}
-.page.refined-page.rf-chat {
-  --rf-paper: #f1f4fa; --rf-surface: #fdfdff; --rf-ink: #253247; --rf-muted: #50617c; --rf-line: #dce5f1;
-  --rf-soft: #e1eaff; --rf-accent: #3a518b; --rf-action: #3f548a; --rf-shadow: #40547512;
-}
 .page.refined-page.rf-campus {
   --rf-paper: #f4f2e8; --rf-surface: #fffdf4; --rf-ink: #283728; --rf-muted: #536451; --rf-line: #dfdfcf;
   --rf-soft: #e6ecd8; --rf-accent: #3d5d43; --rf-action: #345140; --rf-shadow: #34423412;
@@ -202,3 +194,21 @@
 .refined-page .ul-chip { border-color: var(--rf-line); color: var(--rf-muted); background: var(--rf-surface); }
 .refined-page .ul-chip.is-active { border-color: var(--rf-accent); color: var(--rf-accent); background: var(--rf-soft); }
 .refined-page button:focus-visible { outline: 2px solid var(--rf-accent); outline-offset: 2px; }
+
+/* —— 统一视觉（去「AI 味」）——
+ * 依据：常见 AI 生成界面的特征是每页换一套色相、紫蓝渐变、发光阴影、emoji 图标与十几种圆角。
+ * 这里全站只保留一套鼠尾草绿配色；卡片只用 1px 描边、不加阴影；圆角收敛为 6 / 10 / 14 三档。 */
+.page.refined-page { --rf-radius-sm: 6px; --rf-radius: 10px; --rf-radius-lg: 14px; }
+.refined-page .ul-panel, .refined-page .rf-surface { border-radius: var(--rf-radius-lg); box-shadow: none; }
+.refined-page .ul-primary, .refined-page .ul-secondary { border-radius: var(--rf-radius); box-shadow: none; }
+.refined-page .ul-tag { border-radius: var(--rf-radius-sm); }
+.refined-page .ul-chip, .refined-page .ul-input { border-radius: var(--rf-radius); }
+.refined-page .ul-progress-fill { background: var(--rf-action); }
+.refined-page .tabs .selected { box-shadow: none; }
+.refined-page .post-card::before, .refined-page .treehole-card::before { display: none; }
+.refined-page .ul-state-symbol { --recruit-icon-size: 18px; }
+@media (hover: hover) {
+  .refined-page .ul-primary:not([disabled]):hover { box-shadow: none; }
+  .refined-page .ul-panel:hover, .refined-page .post-card:hover, .refined-page .treehole-card:hover { box-shadow: none; }
+}
+.refined-page .identity-card { background: var(--rf-soft); }

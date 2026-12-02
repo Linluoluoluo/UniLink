@@ -12,12 +12,12 @@
     :busy="saving"
     @publish="submit"
   >
-    <PublishSection title="活动内容" icon="◇" tone="activity" :summary="project" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
+    <PublishSection title="活动内容" icon="tag" tone="activity" :summary="project" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
       <view class="pub-field">
         <text>活动类型</text>
         <view class="pub-options">
           <button v-for="(item, index) in categories" :key="item.value" class="pub-choice" :aria-pressed="categoryIndex === index" @click="chooseCategory(index)">
-            <text aria-hidden="true">{{ item.icon }}</text>{{ item.label }}
+            <RecruitmentIcon :name="item.icon" />{{ item.label }}
           </button>
         </view>
       </view>
@@ -28,28 +28,28 @@
         </picker>
       </view>
     </PublishSection>
-    <PublishSection title="时间安排" icon="▦" tone="schedule" :summary="steps[1] ? startClock + ' · ' + endClock : '请核对时间'" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
+    <PublishSection title="时间安排" icon="calendar" tone="schedule" :summary="steps[1] ? startClock + ' · ' + endClock : '请核对时间'" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
       <PublishDateTime v-model:date="startDate" v-model:time="startClock" label="可开始时间" />
       <PublishDateTime v-model:date="endDate" v-model:time="endClock" label="可结束时间" />
       <PublishDateTime v-model:date="deadlineDate" v-model:time="deadlineClock" label="最晚确定时间" />
       <text v-if="submitted && timeError" class="pub-error" role="alert">{{ timeError }}</text>
     </PublishSection>
-    <PublishSection title="人数" icon="♧" tone="people" :summary="minimum + '–' + maximum + ' 人'" :open="activeStep === 2" :done="steps[2]" @toggle="toggleStep(2)">
+    <PublishSection title="人数" icon="people" tone="people" :summary="minimum + '–' + maximum + ' 人'" :open="activeStep === 2" :done="steps[2]" @toggle="toggleStep(2)">
       <PublishStepper v-model="minimum" label="最少人数" :min="2" :max="maximum" />
       <PublishStepper v-model="maximum" label="最多人数" :min="minimum" :max="100" />
     </PublishSection>
-    <PublishSection title="匹配设置" icon="✦" tone="recruit" :summary="keywords.slice(0, 2).join('、') || '待选关键词'" :open="activeStep === 3" :done="steps[3]" @toggle="toggleStep(3)">
+    <PublishSection title="匹配设置" icon="sparkle" tone="recruit" :summary="keywords.slice(0, 2).join('、') || '待选关键词'" :open="activeStep === 3" :done="steps[3]" @toggle="toggleStep(3)">
       <view class="pub-field">
         <view class="pub-field-head"><text>关键词</text><text class="pub-muted">{{ keywords.length }}/5</text></view>
         <view class="pub-options">
           <button v-for="keyword in category.keywords" :key="keyword" class="pub-chip" :aria-pressed="keywords.includes(keyword)" @click="toggleKeyword(keyword)">
-            <text aria-hidden="true">{{ keywords.includes(keyword) ? '✓' : '+' }}</text>{{ keyword }}
+            <RecruitmentIcon :name="keywords.includes(keyword) ? 'check' : 'plus'" />{{ keyword }}
           </button>
         </view>
         <text v-if="submitted && !keywords.length" class="pub-error" role="alert">至少选择 1 个关键词</text>
       </view>
       <label class="pub-smart">
-        <text class="pub-smart-icon" aria-hidden="true">✦</text><text>我愿意组织</text>
+        <view class="pub-smart-icon" aria-hidden="true"><RecruitmentIcon name="sparkle" /></view><text>我愿意组织</text>
         <switch :checked="organizer" color="#177556" aria-label="我愿意组织" @change="changeOrganizer" />
       </label>
     </PublishSection>
@@ -57,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import PublishComposer from '@/components/PublishComposer.vue'

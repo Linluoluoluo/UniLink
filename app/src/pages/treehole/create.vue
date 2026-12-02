@@ -5,17 +5,17 @@
     action="匿名发布"
     headline="说给树洞听"
     kind="匿名树洞"
-    mark="💬"
+    mark="chat"
     :steps="[Boolean(content.trim()), true]"
     fallback="/pages/chat/list?tab=treehole"
     :busy="saving"
     :disabled="!allowed"
     @publish="submit"
   >
-    <PublishSection title="心事" icon="◇" tone="activity" :summary="content.length + '/2000'" :open="open" :done="Boolean(content.trim())" @toggle="open = !open">
+    <PublishSection title="心事" icon="tag" tone="activity" :summary="content.length + '/2000'" :open="open" :done="Boolean(content.trim())" @toggle="open = !open">
       <textarea v-model="content" class="pub-control pub-textarea pub-textarea--long" maxlength="2000" aria-label="心事" placeholder="写下想说的话" />
     </PublishSection>
-    <PublishSection title="话题" icon="#" tone="recruit" :summary="topic ? '#' + topic : '不选话题'" :open="topicOpen" :done="true" @toggle="topicOpen = !topicOpen">
+    <PublishSection title="话题" icon="tag" tone="recruit" :summary="topic ? '#' + topic : '不选话题'" :open="topicOpen" :done="true" @toggle="topicOpen = !topicOpen">
       <view class="pub-field">
         <text>选一个话题，方便同学在树洞里按话题找到你（可不选）</text>
         <view class="pub-options">

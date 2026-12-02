@@ -11,28 +11,14 @@
   --recruit-soft: #e7f0c8;
   --recruit-open: #e7ede5;
   --recruit-on-open: #42583f;
-  --recruit-shadow: #31422e19;
+  /* 不用投影：卡片和按钮只靠描边与底色区分层级。 */
+  --recruit-shadow: transparent;
   max-width: none;
   min-height: 100vh;
   padding: calc(19px + var(--status-bar-height, 0px)) max(16px, calc((100% - 780px) / 2)) 12px;
   gap: 12px;
   color: var(--recruit-ink);
   background: var(--recruit-bg);
-}
-.page.ul-page.recruitment-page.recruitment-blackberry {
-  --recruit-bg: #f8f3ed;
-  --recruit-surface: #fffcf7;
-  --recruit-ink: #342333;
-  --recruit-muted: #725963;
-  --recruit-inactive: #efe7e0;
-  --recruit-line: #e8dacf;
-  --recruit-accent: #693858;
-  --recruit-action: #704264;
-  --recruit-on-action: #fff8f6;
-  --recruit-soft: #f1e0ea;
-  --recruit-open: #e9ece1;
-  --recruit-on-open: #3b5748;
-  --recruit-shadow: #56334818;
 }
 .recruitment-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 9px; }
 .recruitment-heading .recruitment-label { display: block; min-width: 0; }

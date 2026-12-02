@@ -2,10 +2,10 @@
   <view class="page refined-page rf-plum ul-page profile-page">
     <view class="profile-heading">
       <text class="ul-title">校园名片</text>
-      <button class="ul-secondary refresh-btn" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '↻ 刷新' }}</button>
+      <button class="ul-secondary refresh-btn" :disabled="loading" @click="load"><RecruitmentIcon name="refresh" />{{ loading ? '刷新中…' : '刷新' }}</button>
     </view>
 
-    <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">个人资料暂时没加载出来</text><button class="ul-secondary" @click="load">重新加载</button></view>
+    <view v-if="loadError" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon name="refresh" /></view><text class="ul-state-title">个人资料暂时没加载出来</text><button class="ul-secondary" @click="load">重新加载</button></view>
 
     <template v-if="me">
       <view class="identity-card">
@@ -13,14 +13,14 @@
           <view class="profile-avatar" @click="open('/pages/profile/edit')">
             <image v-if="me.avatar" :src="me.avatar" class="profile-avatar-img" mode="aspectFill" />
             <text v-else>{{ nameInitial(me.nickname) }}</text>
-            <text class="verified-dot">✓</text>
+            <view class="verified-dot"><RecruitmentIcon name="check" /></view>
           </view>
           <view class="identity-copy">
             <text class="identity-name">{{ me.nickname }}</text>
             <text class="identity-school">{{ me.schoolName || '未绑定学校' }} · 在校生</text>
             <text v-if="educationText" class="identity-major">{{ educationText }}</text>
             <view class="identity-tags">
-              <text class="ul-tag ul-tag--green">✓ 校园身份已认证</text>
+              <view class="ul-tag ul-tag--green"><RecruitmentIcon name="check" />校园身份已认证</view>
               <text :class="['ul-tag', me.hasPassword ? 'ul-tag--gray' : 'ul-tag--amber']">{{ me.hasPassword ? '已设密码' : '未设密码' }}</text>
             </view>
           </view>
@@ -42,10 +42,10 @@
 
       <view class="profile-section-title"><view><text class="ul-section-title">账号与安全</text></view></view>
       <view class="account-list">
-        <button class="account-row" @click="open('/pages/profile/edit')"><text class="account-icon">✎</text><view><text>个人资料与登录密码</text><text>修改头像、院系年级、设置或更新密码</text></view><text class="account-arrow">→</text></button>
-        <view class="account-row static-row"><text class="account-icon">✓</text><view><text>校园身份认证</text><text>{{ me.schoolName }} · 已认证</text></view><text class="account-status">有效</text></view>
-        <button class="account-row" @click="open('/pages/chat/blocks')"><text class="account-icon">⊘</text><view><text>黑名单</text><text>管理无法联系你的用户</text></view><text class="account-arrow">→</text></button>
-        <button class="account-row" @click="open('/pages/license/index')"><text class="account-icon">§</text><view><text>社区公约与隐私政策</text><text>查阅《社区公约》《隐私政策》《同伴公约》</text></view><text class="account-arrow">→</text></button>
+        <button class="account-row" @click="open('/pages/profile/edit')"><view class="account-icon"><RecruitmentIcon name="edit" /></view><view><text>个人资料与登录密码</text><text>修改头像、院系年级、设置或更新密码</text></view><view class="account-arrow"><RecruitmentIcon name="next" /></view></button>
+        <view class="account-row static-row"><view class="account-icon"><RecruitmentIcon name="check" /></view><view><text>校园身份认证</text><text>{{ me.schoolName }} · 已认证</text></view><text class="account-status">有效</text></view>
+        <button class="account-row" @click="open('/pages/chat/blocks')"><text class="account-icon">⊘</text><view><text>黑名单</text><text>管理无法联系你的用户</text></view><view class="account-arrow"><RecruitmentIcon name="next" /></view></button>
+        <button class="account-row" @click="open('/pages/license/index')"><text class="account-icon">§</text><view><text>社区公约与隐私政策</text><text>查阅《社区公约》《隐私政策》《同伴公约》</text></view><view class="account-arrow"><RecruitmentIcon name="next" /></view></button>
         <view class="account-row static-row"><text class="account-icon">@</text><view><text>登录邮箱</text><text>{{ me.email }}</text></view><text class="account-status">仅自己可见</text></view>
       </view>
       <button class="logout-button" @click="logout">退出登录</button>
@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'

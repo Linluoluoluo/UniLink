@@ -11,7 +11,7 @@
       <view class="novo-container">
         <text class="novo-title novo-title--tight">重置密码</text>
         <view class="novo-back-link" @click="goBack">
-          <text>← 返回登录/注册</text>
+          <RecruitmentIcon name="back" /><text>返回登录/注册</text>
         </view>
 
         <view class="novo-stack novo-stack--lg">
@@ -127,6 +127,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { routeAfterAuth, sendCode } from '@/api/auth'

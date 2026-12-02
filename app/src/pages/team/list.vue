@@ -1,5 +1,5 @@
 <template>
-  <view class="page ul-page recruitment-page recruitment-blackberry">
+  <view class="page ul-page recruitment-page">
     <view class="recruitment-heading">
       <view class="recruitment-label">
         <view v-if="student" class="recruitment-context">

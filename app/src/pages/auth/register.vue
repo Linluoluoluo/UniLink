@@ -11,7 +11,7 @@
       <view class="novo-container">
         <text class="novo-title novo-title--tight">创建新账号</text>
         <view class="novo-back-link" @click="goBack">
-          <text>← 返回登录</text>
+          <RecruitmentIcon name="back" /><text>返回登录</text>
         </view>
 
         <button
@@ -116,7 +116,7 @@
 
           <view class="agree-row" @click="agreed = !agreed">
             <view :class="['novo-checkbox', { 'is-checked': agreed }]">
-              <text v-if="agreed" class="novo-check-mark">✓</text>
+              <view v-if="agreed" class="novo-check-mark"><RecruitmentIcon name="check" /></view>
             </view>
             <view class="agree-text">
               <text class="novo-muted-text">我已阅读并同意</text>
@@ -146,6 +146,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { allocateDemoMailbox, sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'

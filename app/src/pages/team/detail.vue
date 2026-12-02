@@ -1,7 +1,7 @@
 <template>
   <view class="page refined-page rf-plum ul-page detail-page">
     <view v-if="loadError" class="ul-panel ul-state">
-      <text class="ul-state-symbol">↻</text>
+      <view class="ul-state-symbol"><RecruitmentIcon name="refresh" /></view>
       <text class="ul-state-title">队伍加载失败</text>
       <button class="ul-secondary" @click="load">重新加载</button>
     </view>
@@ -28,7 +28,7 @@
         <view class="gap-list">
           <view v-for="gap in team.gaps" :key="gap.id" class="gap-block" :class="{ filled: gapRemaining(gap) === 0 }">
             <view class="gap-main">
-              <view class="role-identity"><text class="role-symbol">◇</text><view><text class="gap-tag">{{ gap.tagName }}</text><text class="role-state">{{ gap.filled }} 已加入<template v-if="gap.reserved"> · {{ gap.reserved }} 待确认</template></text></view></view>
+              <view class="role-identity"><view class="role-symbol"><RecruitmentIcon name="tag" /></view><view><text class="gap-tag">{{ gap.tagName }}</text><text class="role-state">{{ gap.filled }} 已加入<template v-if="gap.reserved"> · {{ gap.reserved }} 待确认</template></text></view></view>
               <view class="role-count"><strong>{{ gapRemaining(gap) }}</strong><text>剩余名额</text></view>
             </view>
             <text class="responsibility-label">岗位说明</text>
@@ -80,7 +80,7 @@
 
       <view v-if="team.owner" class="utility-actions"><button v-if="team.owner" class="ul-danger" @click="cancelTeam">取消队伍</button></view>
       <view v-if="team.owner || team.joined || team.status === 'closed'" class="action-panel">
-        <button v-if="team.owner" class="ul-secondary action-btn" :disabled="refreshing" @click="load">{{ refreshing ? '刷新中…' : '↻ 刷新队伍' }}</button>
+        <button v-if="team.owner" class="ul-secondary action-btn" :disabled="refreshing" @click="load"><RecruitmentIcon name="refresh" />{{ refreshing ? '刷新中…' : '刷新队伍' }}</button>
         <text v-else-if="team.joined && !team.owner" class="ul-muted joined-note">你已在队伍中</text>
         <text v-else-if="team.status === 'closed'" class="ul-muted joined-note">队伍已满员，停止招募</text>
         <button v-if="team.joined && !team.owner" class="ul-danger action-btn leave-btn" :disabled="leaving" @click="onLeave">{{ leaving ? '退出中…' : '退出队伍' }}</button>
@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { request } from '@/utils/request'
 import { onLoad, onShow } from '@dcloudio/uni-app'

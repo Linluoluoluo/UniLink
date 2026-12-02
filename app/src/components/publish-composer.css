@@ -237,3 +237,27 @@
   .publish-page .pub-editor { animation: none; }
   .publish-page :is(.pub-submit, .pub-choice, .pub-chip, .pub-stepper > :is(button, uni-button), .pub-chevron) { transition: none; }
 }
+
+/* —— 统一视觉（去「AI 味」）——
+ * 发布页原先每页一套水果配色（草莓 / 柑橘 / 蓝莓），按钮与头图用渐变，角标旋转加阴影和虚线环。
+ * 现在所有发布页共用应用主色：纯色按钮、纯色头图、不加发光阴影，角标为普通图标。 */
+.publish-page[class] {
+  --pub-canvas: light-dark(#f4f5ee, #1f241f);
+  --pub-accent: light-dark(#304c33, #b9d8b0);
+  --pub-accent-end: var(--pub-accent);
+  --pub-on-accent: light-dark(#fff, #10200f);
+  --pub-active: light-dark(#36592d, #c9e3b5);
+  --pub-active-wash: light-dark(#e5efce, #2f3a2a);
+  --pub-lilac: light-dark(#536457, #b8c7b5);
+  --pub-lilac-wash: light-dark(#eef1ea, #2c332b);
+  --pub-hero-start: light-dark(#e5efce, #263024);
+  --pub-hero-mid: var(--pub-hero-start);
+  --pub-hero-end: var(--pub-hero-start);
+}
+.publish-page .pub-submit { border-radius: 10px; box-shadow: none; }
+.publish-page .pub-back { --recruit-icon-size: 22px; }
+.pub-mark { border-radius: 14px; transform: none; box-shadow: none; color: var(--pub-active); --recruit-icon-size: 26px; }
+.pub-mark::before, .pub-mark::after { display: none; }
+.pub-node { --recruit-icon-size: 14px; }
+.publish-page .pub-submit { background: var(--pub-accent); }
+.pub-hero { background: var(--pub-hero-start); }

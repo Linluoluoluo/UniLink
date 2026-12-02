@@ -12,7 +12,7 @@
     :busy="saving"
     @publish="submit"
   >
-    <PublishSection title="活动内容" icon="◇" tone="activity" :summary="activitySummary" :open="activeStep === 0" :done="steps[0]" @toggle="activateStep(0)">
+    <PublishSection title="活动内容" icon="tag" tone="activity" :summary="activitySummary" :open="activeStep === 0" :done="steps[0]" @toggle="activateStep(0)">
       <view class="pub-field">
         <text>活动名称</text>
         <input v-model="title" class="pub-control" :class="{ 'is-invalid': errors.title }" maxlength="80" aria-label="活动名称" :placeholder="selectedCategory.titleExample" @input="clearError('title')">
@@ -22,18 +22,18 @@
         <text>活动类型</text>
         <view class="pub-options">
           <button v-for="(category, index) in categories" :key="category.value" class="pub-choice" :aria-pressed="categoryIndex === index" @click="changeCategory(index)">
-            <text aria-hidden="true">{{ category.icon }}</text>{{ category.label }}
+            <RecruitmentIcon :name="category.icon" />{{ category.label }}
           </button>
         </view>
       </view>
       <view class="pub-field">
         <text>具体项目</text>
         <picker :range="selectedCategory.projects" :value="projectIndex" @change="projectIndex = Number($event.detail.value)">
-          <view class="pub-control pub-date-tile"><text aria-hidden="true">◇</text><text>{{ selectedProject }}</text></view>
+          <view class="pub-control pub-date-tile"><view aria-hidden="true"><RecruitmentIcon name="tag" /></view><text>{{ selectedProject }}</text></view>
         </picker>
       </view>
     </PublishSection>
-    <PublishSection title="时间地点" icon="▦" tone="schedule" :summary="timeLocationSummary" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="activateStep(1)">
+    <PublishSection title="时间地点" icon="calendar" tone="schedule" :summary="timeLocationSummary" :missing="!steps[1]" :open="activeStep === 1" :done="steps[1]" @toggle="activateStep(1)">
       <PublishDateTime v-model:date="date" v-model:time="time" label="开始时间" />
       <text v-if="errors.time" class="pub-error" role="alert">{{ errors.time }}</text>
       <PublishDateTime v-model:date="endDate" v-model:time="endClock" :fallback-date="date" label="结束时间" optional />
@@ -41,21 +41,21 @@
       <view class="pub-field">
         <text>集合地点</text>
         <view class="pub-place" :class="{ 'is-invalid': errors.location }">
-          <text class="pub-place-icon" aria-hidden="true">⌖</text>
+          <view class="pub-place-icon" aria-hidden="true"><RecruitmentIcon name="place" /></view>
           <input v-model="location" class="pub-control" maxlength="120" aria-label="集合地点" placeholder="例如：东区体育馆正门" @input="clearError('location')">
           <button v-if="location" class="pub-clear" aria-label="清空集合地点" @click="location = ''">×</button>
         </view>
         <text v-if="errors.location" class="pub-error" role="alert">{{ errors.location }}</text>
       </view>
     </PublishSection>
-    <PublishSection title="人数" icon="♧" tone="people" :summary="peopleSummary" :open="activeStep === 2" :done="steps[2]" @toggle="activateStep(2)">
+    <PublishSection title="人数" icon="people" tone="people" :summary="peopleSummary" :open="activeStep === 2" :done="steps[2]" @toggle="activateStep(2)">
       <PublishStepper v-model="minimumPeople" label="最少成局人数" :min="2" :max="capacity" />
       <PublishStepper v-model="capacity" label="人数上限" :min="minimumPeople" :max="100" />
       <text class="pub-muted">人数包含发起人</text>
     </PublishSection>
-    <PublishSection title="招募设置" icon="✦" tone="recruit" :summary="recruitmentSummary" :open="activeStep === 3" :done="steps[3]" @toggle="activateStep(3)">
+    <PublishSection title="招募设置" icon="sparkle" tone="recruit" :summary="recruitmentSummary" :open="activeStep === 3" :done="steps[3]" @toggle="activateStep(3)">
       <label class="pub-smart">
-        <text class="pub-smart-icon" aria-hidden="true">✦</text>
+        <view class="pub-smart-icon" aria-hidden="true"><RecruitmentIcon name="sparkle" /></view>
         <text>智能招募</text>
         <switch :checked="smartRecruitment" color="#177556" aria-label="智能招募" @change="changeSmartRecruitment" />
       </label>
@@ -63,12 +63,12 @@
         <view class="pub-field-head"><text>活动关键词</text><text class="pub-muted">{{ keywords.length }}/5</text></view>
         <view class="pub-options">
           <button v-for="keyword in selectedCategory.keywords" :key="keyword" class="pub-chip" :aria-pressed="keywords.includes(keyword)" @click="toggleKeyword(keyword)">
-            <text aria-hidden="true">{{ keywords.includes(keyword) ? '✓' : '+' }}</text>{{ keyword }}
+            <RecruitmentIcon :name="keywords.includes(keyword) ? 'check' : 'plus'" />{{ keyword }}
           </button>
         </view>
         <text v-if="errors.keywords" class="pub-error" role="alert">{{ errors.keywords }}</text>
       </view>
-      <button class="pub-more" :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">补充设置 <text aria-hidden="true">{{ advancedOpen ? '⌃' : '⌄' }}</text></button>
+      <button class="pub-more" :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">补充设置 <RecruitmentIcon :name="advancedOpen ? 'up' : 'down'" /></button>
       <template v-if="advancedOpen">
         <view class="pub-field"><text>参与门槛</text><input v-model="threshold" class="pub-control" aria-label="参与门槛" maxlength="80"></view>
         <view class="pub-field"><text>补充说明</text><textarea v-model="content" class="pub-control pub-textarea" aria-label="补充说明" maxlength="2000" /></view>
@@ -78,10 +78,10 @@
     </PublishSection>
     <template #summary>
       <view class="pub-summary" aria-label="招募摘要">
-        <view class="pub-summary-head"><text class="pub-summary-title">招募摘要</text><text class="pub-audience">♧ 本校同学可见</text></view>
+        <view class="pub-summary-head"><text class="pub-summary-title">招募摘要</text><view class="pub-audience icon-line"><RecruitmentIcon name="people" />本校同学可见</view></view>
         <view class="pub-summary-grid">
-          <view class="pub-summary-detail"><text class="pub-muted">◷ 活动时间</text><text class="pub-summary-value" :class="{ 'is-missing': !time }">{{ displayTime || '待填写' }}</text></view>
-          <view class="pub-summary-detail"><text class="pub-muted">⌖ 集合地点</text><text class="pub-summary-value" :class="{ 'is-missing': !location.trim() }">{{ location.trim() || '待填写' }}</text></view>
+          <view class="pub-summary-detail"><view class="pub-muted icon-line"><RecruitmentIcon name="clock" />活动时间</view><text class="pub-summary-value" :class="{ 'is-missing': !time }">{{ displayTime || '待填写' }}</text></view>
+          <view class="pub-summary-detail"><view class="pub-muted icon-line"><RecruitmentIcon name="place" />集合地点</view><text class="pub-summary-value" :class="{ 'is-missing': !location.trim() }">{{ location.trim() || '待填写' }}</text></view>
         </view>
         <view class="pub-invite">
           <view class="pub-seats" aria-hidden="true"><text class="pub-seat">你</text><text v-for="seat in Math.min(capacity - 1, 3)" :key="seat" class="pub-seat">+</text></view>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import PublishComposer from '@/components/PublishComposer.vue'

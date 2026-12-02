@@ -43,12 +43,12 @@
                   <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
                 </view>
                 <text class="timeline-title">{{ activity.title }}</text>
-                <text class="timeline-copy">⌖ {{ activity.location }}</text>
+                <view class="timeline-copy icon-line"><RecruitmentIcon name="place" />{{ activity.location }}</view>
               </view>
             </button>
           </view>
           <button v-for="team in visibleTeams" :key="team.id" class="timeline-item" @click="openTeam(team.id)">
-            <view class="timeline-marker team-marker" aria-hidden="true">◇</view>
+            <view class="timeline-marker team-marker" aria-hidden="true"><RecruitmentIcon name="team" /></view>
             <view class="timeline-content">
               <view class="timeline-top"><text class="timeline-kicker">{{ team.competitionName }}</text><text class="ul-tag ul-tag--gray">{{ team.status === 'cancelled' ? '已取消' : team.owner ? '队长' : '队员' }}</text></view>
               <text class="timeline-title">{{ team.name }}</text>

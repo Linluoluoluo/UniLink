@@ -14,7 +14,7 @@
       <scroll-view v-if="matches.length" scroll-y class="choice-list" :style="{ height: Math.min(matches.length, 5) * 44 + 'px' }">
         <button v-for="option in matches" :key="option.value" class="choice-row" :aria-pressed="selected.includes(option.value)" @click="choose(option.value)">
           <text>{{ option.label }}</text>
-          <text v-if="selected.includes(option.value)" class="choice-check" aria-hidden="true">✓</text>
+          <view v-if="selected.includes(option.value)" class="choice-check" aria-hidden="true"><RecruitmentIcon name="check" /></view>
         </button>
       </scroll-view>
       <text v-else class="choice-empty" role="status">{{ query.trim() ? '没有匹配的选项' : '暂无可选项' }}</text>

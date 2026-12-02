@@ -13,7 +13,7 @@
         <button v-for="item in treeholeTopics" :key="item" class="hole-topic" :aria-pressed="topic === item" @click="changeTopic(item)">#{{ item }}</button>
       </view>
     </scroll-view>
-    <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-symbol">↻</text><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
+    <view v-if="loadError" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon name="refresh" /></view><text class="ul-state-title">暂时没加载出来</text><text class="ul-muted">请重试，或稍后再来看看。</text><button class="ul-secondary" @click="load(false)">重新加载</button></view>
     <view v-else class="treehole-feed">
       <view v-for="post in posts" :key="post.id" class="ul-panel treehole-card" @click="open(post.id)">
         <view class="treehole-head">
@@ -23,18 +23,19 @@
         </view>
         <text class="treehole-content hole-clamp">{{ post.content }}</text>
         <view class="treehole-footer">
-          <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click.stop="toggleHug(post)">🤗 抱抱 {{ post.hugCount }}</button>
-          <button class="hole-reply" @click.stop="open(post.id)">💬 {{ post.commentCount ? `${post.commentCount} 条回复` : '来回复' }}</button>
+          <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click.stop="toggleHug(post)"><RecruitmentIcon name="heart" />抱抱 {{ post.hugCount }}</button>
+          <button class="hole-reply" @click.stop="open(post.id)"><RecruitmentIcon name="chat" />{{ post.commentCount ? `${post.commentCount} 条回复` : '来回复' }}</button>
         </view>
       </view>
     </view>
-    <view v-if="!posts.length && !loading && !loadError" class="ul-panel ul-state"><text class="ul-state-symbol">🌳</text><text class="ul-state-title">{{ topic ? `#${topic} 下还没有心事` : '树洞里还没有心事' }}</text></view>
+    <view v-if="!posts.length && !loading && !loadError" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon name="leaf" /></view><text class="ul-state-title">{{ topic ? `#${topic} 下还没有心事` : '树洞里还没有心事' }}</text></view>
     <button v-if="posts.length < total && !loadError" class="ul-secondary load-more" :disabled="loading" @click="load(true)">加载更多心事</button>
     <text v-if="loading" class="loading-text">正在倾听树洞…</text>
   </view>
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import AnonAvatar from '@/components/AnonAvatar.vue'
 import { hugTreehole, listTreeholePosts, timeAgo, treeholeSorts, treeholeTopics, unhugTreehole, type TreeholePost, type TreeholeSort } from '@/api/treehole'
@@ -95,15 +96,18 @@ defineExpose({ reload: () => load(false) })
 .treehole-tab { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .hole-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .treehole-who { flex: 1; min-width: 0; }
-.hole-sorts { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #ece6ef; }
-.hole-sort { flex: 1; min-height: 36px; margin: 0; padding: 0; border-radius: 10px; color: #6c5a74; background: transparent; font-size: 13px; line-height: 36px; }
-.hole-sort[aria-pressed="true"] { color: #4c2f5c; background: #fffdfb; font-weight: 750; box-shadow: 0 2px 6px #4c2f5c14; }
+.hole-sorts { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--rf-line); }
+.hole-sort { flex: 1; min-height: 36px; margin: 0; padding: 0; border-radius: 10px; color: var(--rf-muted); background: transparent; font-size: 13px; line-height: 36px; }
+.hole-sort[aria-pressed="true"] { color: var(--rf-ink); background: var(--rf-surface); font-weight: 750;  }
 .hole-sort::after, .hole-topic::after, .hole-reply::after { border: 0; }
 .hole-topics { width: 100%; white-space: nowrap; }
 .hole-topic-row { display: inline-flex; gap: 6px; padding-bottom: 2px; }
-.hole-topic { flex-shrink: 0; min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid #e3d9e6; border-radius: 999px; color: #6c5a74; background: #fffdfb; font-size: 12px; line-height: 30px; }
-.hole-topic[aria-pressed="true"] { border-color: transparent; color: #fff; background: #6b4a7b; font-weight: 700; }
-.hole-topic-tag { flex-shrink: 0; padding: 2px 8px; border-radius: 7px; color: #6b4a7b; background: #f1e7f4; font-size: 11px; font-weight: 700; }
+.hole-topic { flex-shrink: 0; min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--rf-line); border-radius: 999px; color: var(--rf-muted); background: var(--rf-surface); font-size: 12px; line-height: 30px; }
+.hole-topic[aria-pressed="true"] { border-color: transparent; color: #fff; background: var(--rf-accent); font-weight: 700; }
+.hole-topic-tag { flex-shrink: 0; padding: 2px 8px; border-radius: 7px; color: var(--rf-accent); background: var(--rf-soft); font-size: 11px; font-weight: 700; }
 .hole-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.hole-reply { flex-shrink: 0; min-height: 38px; margin: 0; padding: 0 12px; border-radius: 20px; color: #6b4a7b; background: #f5eef7; font-size: 12px; font-weight: 600; line-height: 38px; }
+.hole-reply { flex-shrink: 0; min-height: 38px; margin: 0; padding: 0 12px; border-radius: 20px; color: var(--rf-accent); background: var(--rf-soft); font-size: 12px; font-weight: 600; line-height: 38px; }
+.hole-reply, .hug-pill { display: inline-flex; align-items: center; gap: 5px; line-height: 1.4; }
+.hole-topics { scrollbar-width: none; }
+.hole-topics ::-webkit-scrollbar { display: none; width: 0; height: 0; }
 </style>

@@ -84,7 +84,6 @@ function open(item: NavItem) {
   border-top: 1px solid var(--rf-line, var(--ul-border, #d8e2db));
   border-radius: 0 0 12px 12px;
   background: var(--rf-surface, #fffefa);
-  box-shadow: 0 -5px 18px #22392d12;
 }
 
 .core-nav-item {
@@ -113,7 +112,6 @@ function open(item: NavItem) {
 .core-nav--recruitment {
   background: var(--recruit-surface);
   border-color: var(--recruit-line);
-  box-shadow: 0 -4px 12px var(--recruit-shadow);
 }
 .core-nav--recruitment .core-nav-item { color: var(--recruit-muted); }
 .core-nav--recruitment .core-nav-item.active { color: var(--recruit-accent); background: var(--recruit-soft); }

@@ -1,5 +1,5 @@
 <template>
-  <view class="page refined-page rf-chat ul-page messages-page">
+  <view class="page refined-page ul-page messages-page">
     <view class="ul-page-header messages-heading">
       <text class="ul-title">消息</text>
       <view v-if="ready && tab === 'direct'" class="message-actions">

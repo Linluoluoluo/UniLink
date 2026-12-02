@@ -46,7 +46,7 @@
               </view>
               <text class="method-desc">使用 `.edu.cn` 高校邮箱接收验证码，核验后立即绑定本校</text>
             </view>
-            <text class="method-chevron">→</text>
+            <view class="method-chevron"><RecruitmentIcon name="next" /></view>
           </view>
 
           <view
@@ -60,7 +60,7 @@
               </view>
               <text class="method-desc">上传证件内页照片并填写证件姓名，由后台管理员核验放行</text>
             </view>
-            <text class="method-chevron">→</text>
+            <view class="method-chevron"><RecruitmentIcon name="next" /></view>
           </view>
         </view>
 
@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { computed, ref } from 'vue'
 import { routeAfterAuth, type AuthUser } from '@/api/auth'
 import { useUserStore } from '@/stores/user'

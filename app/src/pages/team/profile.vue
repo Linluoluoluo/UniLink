@@ -5,7 +5,7 @@
     action="保存技能卡"
     headline="技能与组队偏好"
     kind="科研竞赛"
-    mark="🧩"
+    mark="team"
     :steps="steps"
     fallback="/pages/profile/index"
     :busy="saving"
@@ -13,7 +13,7 @@
     :disabled="!steps[0] || !targetEvent.trim()"
     @publish="save"
   >
-    <PublishSection title="技能标签" icon="◇" tone="activity" :summary="'已选 ' + selectedTags.length + '/10'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
+    <PublishSection title="技能标签" icon="tag" tone="activity" :summary="'已选 ' + selectedTags.length + '/10'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
       <CompactChoicePicker label="选择技能" :summary="selectedTags.length + ' / 10'" :options="tagOptions" :selected="selectedTags" multiple @choose="toggleTag" />
       <view v-if="selectedTags.length" class="pub-options" aria-label="已选技能">
         <button v-for="tag in selectedTags" :key="tag" class="pub-chip" aria-pressed="true" :aria-label="'移除技能 ' + tag" @click="toggleTag(tag)">{{ tag }} <text aria-hidden="true">×</text></button>
@@ -23,7 +23,7 @@
         <button class="pub-action" :disabled="creatingTag || !newTag.trim()" @click="addTag">新建</button>
       </view>
     </PublishSection>
-    <PublishSection title="投入与目标" icon="◷" tone="schedule" :summary="targetEvent.trim() || '待填目标赛事或科研方向'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
+    <PublishSection title="投入与目标" icon="clock" tone="schedule" :summary="targetEvent.trim() || '待填目标赛事或科研方向'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
       <PublishStepper v-model="weeklyHours" label="每周可投入（小时）" :min="0" :max="80" />
       <view class="pub-field">
         <text>目标赛事 / 科研方向</text>

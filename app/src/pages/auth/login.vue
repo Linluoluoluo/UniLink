@@ -100,7 +100,7 @@
         <view class="novo-meta-row">
           <view class="novo-check-wrap" @click="rememberEmail = !rememberEmail">
             <view :class="['novo-checkbox', { 'is-checked': rememberEmail }]">
-              <text v-if="rememberEmail" class="novo-check-mark">✓</text>
+              <view v-if="rememberEmail" class="novo-check-mark"><RecruitmentIcon name="check" /></view>
             </view>
             <text class="novo-muted-text">保持登录</text>
           </view>
@@ -144,6 +144,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { ref } from 'vue'
 import { routeAfterAuth, sendCode, type DemoMailbox } from '@/api/auth'
 import { useUserStore } from '@/stores/user'

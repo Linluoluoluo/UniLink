@@ -28,11 +28,11 @@ page {
   --ul-sun: #e8ad3f;
   --ul-sun-soft: #fff0c9;
   background-color: var(--ul-bg);
-  background-image:
-    radial-gradient(circle at 94% 4%, rgba(232, 173, 63, 0.1), transparent 25%),
-    radial-gradient(circle at 6% 38%, rgba(77, 131, 209, 0.06), transparent 22%);
   color: var(--ul-text);
 }
+
+/* 图标 + 文字同行（替代原来的字符图标前缀）。 */
+.icon-line { display: inline-flex; align-items: center; gap: 4px; }
 
 .page {
   display: flex;

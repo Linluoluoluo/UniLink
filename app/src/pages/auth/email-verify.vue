@@ -11,7 +11,7 @@
       <view class="novo-container">
         <text class="novo-title novo-title--tight">校园邮箱认证</text>
         <view class="novo-back-link" @click="goBack">
-          <text>← 返回认证方式选择</text>
+          <RecruitmentIcon name="back" /><text>返回认证方式选择</text>
         </view>
 
         <view class="novo-stack novo-stack--lg">
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { ref } from 'vue'
 import { routeAfterAuth, sendCode, verifyCampusEmail } from '@/api/auth'
 import { useUserStore } from '@/stores/user'

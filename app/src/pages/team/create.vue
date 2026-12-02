@@ -5,14 +5,14 @@
     action="发布队伍"
     :headline="name.trim() || '招募队友'"
     :kind="selectedCompetitionName || categoryLabel"
-    mark="🧩"
+    mark="team"
     :steps="steps"
     fallback="/pages/team/list"
     :disabled="!allowed"
     :busy="saving"
     @publish="submit"
   >
-    <PublishSection title="类型与队伍" icon="◇" tone="activity" :summary="name.trim() || '待填队伍名称'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
+    <PublishSection title="类型与队伍" icon="tag" tone="activity" :summary="name.trim() || '待填队伍名称'" :open="activeStep === 0" :done="steps[0]" @toggle="toggleStep(0)">
       <view class="pub-field">
         <text>组队类型</text>
         <view class="pub-options">
@@ -32,13 +32,13 @@
       <view class="pub-field"><text>队伍名称</text><input v-model="name" class="pub-control" maxlength="40" aria-label="队伍名称" placeholder="例如：数模国赛冲奖队"></view>
       <view class="pub-field"><text>队伍介绍</text><textarea v-model="intro" class="pub-control pub-textarea" maxlength="500" aria-label="队伍介绍" /></view>
     </PublishSection>
-    <PublishSection title="招募岗位" icon="♧" tone="people" :summary="gaps.length + ' 个岗位 · ' + totalGapCount + ' 人'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
+    <PublishSection title="招募岗位" icon="people" tone="people" :summary="gaps.length + ' 个岗位 · ' + totalGapCount + ' 人'" :open="activeStep === 1" :done="steps[1]" @toggle="toggleStep(1)">
       <view v-for="(gap, index) in gaps" :key="index" class="team-gap">
         <view class="pub-field-head"><text class="gap-name">岗位 {{ index + 1 }}</text><button v-if="gaps.length > 1" class="pub-time-clear" :aria-label="'移除岗位 ' + (index + 1)" @click="removeGap(index)">移除</button></view>
         <view class="pub-field">
           <text>技能</text>
           <picker :range="tagNames" :value="gapTagIndex(gap)" :data-index="index" :disabled="saving || !tags.length" @change="chooseGapTag">
-            <view class="pub-control pub-date-tile"><text aria-hidden="true">◇</text><text>{{ gap.tagName || '选择技能' }}</text></view>
+            <view class="pub-control pub-date-tile"><view aria-hidden="true"><RecruitmentIcon name="tag" /></view><text>{{ gap.tagName || '选择技能' }}</text></view>
           </picker>
         </view>
         <PublishStepper v-model="gap.count" label="招募人数" :min="1" :max="9" :disabled="saving" />
@@ -46,7 +46,7 @@
       </view>
       <button class="pub-action" :disabled="!allGapsComplete || gaps.length >= 5" @click="addGap">＋ 添加岗位</button>
     </PublishSection>
-    <PublishSection title="合作安排" icon="◷" tone="schedule" :summary="expectations.recruitDeadline ? '已设招募截止' : '选填'" :open="activeStep === 2" :done="true" @toggle="toggleStep(2)">
+    <PublishSection title="合作安排" icon="clock" tone="schedule" :summary="expectations.recruitDeadline ? '已设招募截止' : '选填'" :open="activeStep === 2" :done="true" @toggle="toggleStep(2)">
       <TeamExpectations v-model="expectations" />
     </PublishSection>
     <template #summary>
@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import PublishComposer from '@/components/PublishComposer.vue'
 import PublishSection from '@/components/PublishSection.vue'
 import PublishStepper from '@/components/PublishStepper.vue'

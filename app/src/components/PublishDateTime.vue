@@ -9,12 +9,12 @@
     <view class="pub-time-grid">
       <picker class="pub-picker" mode="date" :value="date || fallbackDate" @change="pickDate">
         <view class="pub-control pub-date-tile" :class="{ 'is-placeholder': !date }">
-          <text aria-hidden="true">▦</text><text>{{ date ? Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(8, 10)) + ' 日' : '选择日期' }}</text>
+          <view aria-hidden="true"><RecruitmentIcon name="calendar" /></view><text>{{ date ? Number(date.slice(5, 7)) + ' 月 ' + Number(date.slice(8, 10)) + ' 日' : '选择日期' }}</text>
         </view>
       </picker>
       <picker class="pub-picker" mode="time" :value="time || '19:30'" @change="pickTime">
         <view class="pub-control pub-date-tile" :class="{ 'is-placeholder': !time }">
-          <text aria-hidden="true">◷</text><text>{{ time || '选择时间' }}</text>
+          <view aria-hidden="true"><RecruitmentIcon name="clock" /></view><text>{{ time || '选择时间' }}</text>
         </view>
       </picker>
     </view>
@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 const props = defineProps<{
   label: string
   date: string
