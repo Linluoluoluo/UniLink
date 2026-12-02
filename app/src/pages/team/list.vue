@@ -1,113 +1,82 @@
 <template>
-  <view class="page ul-page recruitment-page">
-    <view class="recruitment-heading">
-      <view class="recruitment-label">
-        <view v-if="student" class="recruitment-context">
-          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text>
-        </view>
-        <text class="ul-title">组队</text>
+  <view class="td-page team-page">
+    <view class="page-head">
+      <view class="page-head-text">
+        <view v-if="student" class="page-head-context"><t-icon name="location" size="14px" /><text>{{ schoolName || '校园' }}</text></view>
+        <text class="page-head-title">组队</text>
       </view>
-      <button v-if="student" class="ul-primary recruitment-action" @click="goCreate"><RecruitmentIcon name="plus" />发起组队</button>
+      <t-button v-if="student" theme="primary" size="small" icon="add" @click="goCreate">发起组队</t-button>
     </view>
     <template v-if="student">
-      <view class="recruitment-switch" aria-label="找队伍方式">
-        <button :aria-pressed="!matching" @click="selectMatching(false)">招募中</button>
-        <button :aria-pressed="matching" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />匹配推荐</button>
+      <t-tabs :value="matching ? 'matching' : 'recruiting'" :swipeable="false" :space-evenly="true" @change="onModeChange">
+        <t-tab-panel value="recruiting" label="招募中" />
+        <t-tab-panel value="matching" label="匹配推荐" />
+      </t-tabs>
+      <view class="filters">
+        <view class="filter-row" aria-label="组队类型">
+          <t-tag :variant="!category ? 'light' : 'outline'" :theme="!category ? 'primary' : 'default'" @click="selectCategory('')">全部</t-tag>
+          <t-tag v-for="item in teamCategories" :key="item.value" :variant="category === item.value ? 'light' : 'outline'" :theme="category === item.value ? 'primary' : 'default'" @click="selectCategory(item.value)">{{ item.label }}</t-tag>
+        </view>
       </view>
-      <view class="recruitment-filter-row category-row" aria-label="组队类型">
-        <button class="recruitment-filter" :aria-pressed="!category" @click="selectCategory('')">全部</button>
-        <button v-for="item in teamCategories" :key="item.value" class="recruitment-filter" :aria-pressed="category === item.value" @click="selectCategory(item.value)">{{ item.label }}</button>
-      </view>
+
       <template v-if="matching">
-        <view v-if="needProfile" class="ul-panel ul-state">
-          <text class="ul-state-title">完善技能卡后查看匹配</text>
-          <button class="ul-primary recruitment-action" @click="goProfile">编辑技能卡</button>
+        <view v-if="needProfile" class="td-block">
+          <t-empty icon="user-add" description="完善技能卡后查看匹配" />
+          <view class="td-actions"><t-button theme="primary" @click="goProfile">编辑技能卡</t-button></view>
         </view>
-        <view v-else-if="matchError" class="ul-panel ul-state">
-          <text class="ul-state-title">暂时无法加载匹配推荐</text>
-          <button class="ul-secondary" @click="loadMatching">重试</button>
+        <view v-else-if="matchError" class="td-block">
+          <t-empty icon="error-circle" description="暂时无法加载匹配推荐" />
+          <view class="td-actions"><t-button variant="outline" @click="loadMatching">重试</t-button></view>
         </view>
-        <view v-else-if="!matches.length && !matchLoading" class="ul-panel ul-state">
-          <text class="ul-state-title">{{ category === 'research' ? '暂无与你技能匹配的科研队伍' : category === 'competition' ? '暂无与你技能匹配的竞赛队伍' : '暂无与你技能匹配的岗位' }}</text>
-          <button class="ul-secondary" @click="goProfile">调整技能卡</button>
+        <view v-else-if="!matches.length && !matchLoading" class="td-block">
+          <t-empty icon="search" :description="category === 'research' ? '暂无与你技能匹配的科研队伍' : category === 'competition' ? '暂无与你技能匹配的竞赛队伍' : '暂无与你技能匹配的岗位'" />
+          <view class="td-actions"><t-button variant="outline" @click="goProfile">调整技能卡</t-button></view>
         </view>
-        <view v-else class="recruitment-feed">
-          <button v-for="match in matches" :key="match.teamId" class="recruitment-card" @click="open(match.teamId)">
-            <view class="recruitment-mark"><RecruitmentIcon name="sparkle" /></view>
-            <view class="recruitment-card-body">
-              <view class="recruitment-card-top"><text class="recruitment-card-title">{{ match.teamName }}</text><text class="recruitment-cue">匹配 {{ match.matches }} 岗</text></view>
-              <view class="recruitment-card-meta"><text>{{ match.category === 'research' ? '科研' : '竞赛' }} · {{ match.competitionName }}</text></view>
-            </view>
-            <view class="recruitment-card-foot">
-              <view class="team-roles"><text v-for="tag in match.missingTags" :key="tag" class="team-skill">{{ tag }}</text></view>
-              <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
-            </view>
-          </button>
-        </view>
-        <text v-if="matchLoading" class="recruitment-note" role="status">正在匹配岗位…</text>
+        <t-cell-group v-else theme="card" class="group">
+          <t-cell v-for="match in matches" :key="match.teamId" :title="match.teamName" :description="`${match.category === 'research' ? '科研' : '竞赛'} · ${match.competitionName}${match.missingTags.length ? ' · 缺 ' + match.missingTags.join('、') : ''}`" arrow hover @click="open(match.teamId)">
+            <template #note><t-tag size="small" variant="light" theme="success">匹配 {{ match.matches }} 岗</t-tag></template>
+          </t-cell>
+        </t-cell-group>
+        <view v-if="matchLoading" class="td-loading"><t-loading theme="dots" text="正在匹配岗位" /></view>
       </template>
+
       <template v-else>
-        <view class="recruitment-filters">
-          <view class="recruitment-filter-row is-types" aria-label="赛事筛选">
-            <button class="recruitment-filter" :aria-pressed="!competitionId" @click="selectCompetition('')">{{ category === 'research' ? '全部方向' : category === 'competition' ? '全部赛事' : '全部' }}</button>
-            <button v-for="competition in primaryCompetitions" :key="competition.id" class="recruitment-filter" :aria-pressed="competitionId === competition.id" @click="selectCompetition(competition.id)">{{ shortCompetition(competition.name) }}</button>
+        <view class="filters">
+          <view class="filter-row" aria-label="赛事筛选">
+            <t-tag :variant="!competitionId ? 'light' : 'outline'" :theme="!competitionId ? 'primary' : 'default'" @click="selectCompetition('')">{{ category === 'research' ? '全部方向' : category === 'competition' ? '全部赛事' : '全部' }}</t-tag>
+            <t-tag v-for="competition in primaryCompetitions" :key="competition.id" :variant="competitionId === competition.id ? 'light' : 'outline'" :theme="competitionId === competition.id ? 'primary' : 'default'" @click="selectCompetition(competition.id)">{{ shortCompetition(competition.name) }}</t-tag>
             <picker v-if="competitions.length > primaryCompetitions.length" :range="competitionNames" :value="competitionIndex" @change="selectCompetition(competitions[Number($event.detail.value) - 1]?.id ?? '')">
-              <view class="recruitment-filter team-more" :aria-pressed="!!hiddenCompetition"><RecruitmentIcon name="filters" /> <text>{{ hiddenCompetition ? shortCompetition(hiddenCompetition.name) : '更多' }}</text></view>
+              <t-tag :variant="hiddenCompetition ? 'light' : 'outline'" :theme="hiddenCompetition ? 'primary' : 'default'" icon="filter">{{ hiddenCompetition ? shortCompetition(hiddenCompetition.name) : '更多' }}</t-tag>
             </picker>
           </view>
           <view class="role-filters">
-            <view class="role-search">
-              <RecruitmentIcon name="search" />
-              <input v-model="roleQuery" aria-label="搜索岗位" placeholder="搜索岗位或职责">
-            </view>
-            <picker class="skill-picker" :range="skillNames" :value="skillIndex" @change="skillIndex = Number($event.detail.value)">
-              <view class="recruitment-filter" :aria-pressed="skillIndex > 0"><text>{{ skillNames[skillIndex] }}</text><RecruitmentIcon name="down" /></view>
+            <t-search :value="roleQuery" placeholder="搜索岗位或职责" shape="round" class="role-search" @change="onRoleQuery" />
+            <picker :range="skillNames" :value="skillIndex" @change="skillIndex = Number($event.detail.value)">
+              <t-tag :variant="skillIndex > 0 ? 'light' : 'outline'" :theme="skillIndex > 0 ? 'primary' : 'default'" size="large">{{ skillNames[skillIndex] }}</t-tag>
             </picker>
           </view>
         </view>
-        <view v-if="loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">暂时无法加载队伍</text>
-          <button class="ul-secondary" @click="load(false)">重试</button>
+        <view v-if="loadError" class="td-block">
+          <t-empty icon="error-circle" description="暂时无法加载队伍" />
+          <view class="td-actions"><t-button variant="outline" @click="load(false)">重试</t-button></view>
         </view>
-        <view v-else class="recruitment-groups">
-          <view v-for="group in teamGroups" :key="group.id" class="recruitment-group">
-            <view class="recruitment-group-label"><text>{{ group.name }}</text><view class="recruitment-group-rule" aria-hidden="true" /></view>
-            <view class="recruitment-feed">
-              <button v-for="{ team, gaps } in group.items" :key="team.id" class="recruitment-card" @click="open(team.id)">
-                <view class="recruitment-mark" :class="{ 'is-neutral': team.openSlots > 1 }"><RecruitmentIcon name="team" /></view>
-                <view class="recruitment-card-body">
-                  <view class="recruitment-card-top">
-                    <text class="recruitment-card-title">{{ team.name }}</text>
-                    <text class="recruitment-cue" :class="{ 'is-open': team.openSlots > 1 }">剩 {{ team.openSlots }} 位</text>
-                  </view>
-                  <view class="recruitment-card-meta">
-                    <view class="recruitment-meta-item"><RecruitmentIcon name="clock" /><text>{{ team.weeklyHours == null ? '投入待商议' : '每周 ' + team.weeklyHours + ' 小时' }}<template v-if="team.durationWeeks != null"> · {{ team.durationWeeks }} 周</template></text></view>
-                    <view v-if="team.recruitDeadline" class="recruitment-meta-item"><RecruitmentIcon name="calendar" /><text>{{ team.recruitDeadline.slice(5, 10).replace('-', '/') }} 截止</text></view>
-                  </view>
-                </view>
-                <view class="recruitment-card-foot">
-                  <view class="team-roles">
-                    <text v-for="gap in gaps.slice(0, 3)" :key="gap.id" class="team-skill">{{ gap.tagName }} · {{ gapRemaining(gap) }}</text>
-                    <text v-if="gaps.length > 3" class="team-skill">+{{ gaps.length - 3 }}</text>
-                  </view>
-                  <view class="recruitment-card-link">看岗位 <RecruitmentIcon name="next" /></view>
-                </view>
-              </button>
-            </view>
-          </view>
+        <t-cell-group v-for="group in teamGroups" v-else :key="group.id" theme="card" :title="group.name" class="group">
+          <t-cell v-for="{ team, gaps } in group.items" :key="team.id" :title="team.name" :description="teamDescription(team, gaps)" arrow hover @click="open(team.id)">
+            <template #note><t-tag size="small" variant="light" :theme="team.openSlots > 1 ? 'success' : 'warning'">剩 {{ team.openSlots }} 位</t-tag></template>
+          </t-cell>
+        </t-cell-group>
+        <view v-if="!teamGroups.length && !loading && !loadError" class="td-block">
+          <t-empty icon="usergroup" :description="teams.length < total ? '已加载的队伍中暂无匹配岗位' : '当前筛选下暂无招募'" />
+          <view v-if="competitionId || skillIndex || roleQuery" class="td-actions"><t-button variant="outline" @click="resetFilters">查看全部</t-button></view>
         </view>
-        <view v-if="!teamGroups.length && !loading && !loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">{{ teams.length < total ? '已加载的队伍中暂无匹配岗位' : '当前筛选下暂无招募' }}</text>
-          <button v-if="competitionId || skillIndex || roleQuery" class="ul-secondary" @click="resetFilters">查看全部</button>
-        </view>
-        <button v-if="teams.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多队伍</button>
-        <text v-if="loading" class="recruitment-note" role="status">正在加载队伍…</text>
+        <view v-if="teams.length < total && !loadError" class="td-actions"><t-button variant="outline" :loading="loading" @click="load(true)">加载更多队伍</t-button></view>
+        <view v-if="loading" class="td-loading"><t-loading theme="dots" /></view>
       </template>
-      <CoreProductNav active="team" :student="true" recruitment />
+      <CoreProductNav active="team" :student="true" />
     </template>
-    <view v-else-if="entryError" class="ul-panel ul-state">
-      <text class="ul-state-title">暂时无法进入组队</text>
-      <button class="ul-secondary" @click="show">重试</button>
+    <view v-else-if="entryError" class="td-block">
+      <t-empty icon="error-circle" description="暂时无法进入组队" />
+      <view class="td-actions"><t-button theme="primary" @click="show">重试</t-button></view>
     </view>
   </view>
 </template>
@@ -116,7 +85,6 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import CoreProductNav from '@/components/CoreProductNav.vue'
-import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { getMyTeamProfile, listCompetitions, listMatchingTeams, listSkillTags, listTeams, teamCategories, type Competition, type SkillTag, type Team, type TeamCategory, type TeamGap, type TeamMatching } from '@/api/team'
 import { ensureCampus } from '../buddy/guard'
 
@@ -206,6 +174,15 @@ async function loadMatching() {
   } finally { matchLoading.value = false }
 }
 
+function onModeChange(context: { value: string | number }) { selectMatching(context.value === 'matching') }
+function onRoleQuery(context: { value: string }) { roleQuery.value = context.value }
+function teamDescription(team: Team, gaps: TeamGap[]) {
+  const effort = team.weeklyHours == null ? '投入待商议' : '每周 ' + team.weeklyHours + ' 小时'
+  const duration = team.durationWeeks != null ? ' · ' + team.durationWeeks + ' 周' : ''
+  const deadline = team.recruitDeadline ? ' · ' + team.recruitDeadline.slice(5, 10).replace('-', '/') + ' 截止' : ''
+  const roles = gaps.slice(0, 3).map(gap => gap.tagName + ' ' + gapRemaining(gap)).join('、')
+  return effort + duration + deadline + (roles ? ' · 缺 ' + roles + (gaps.length > 3 ? ' 等' : '') : '')
+}
 function selectMatching(value: boolean) {
   if (matching.value === value) return
   matching.value = value
@@ -257,17 +234,11 @@ onLoad(options => {
 onShow(show)
 </script>
 
-<style scoped src="../buddy/buddy-ui.css"></style>
-<style scoped src="../../components/recruitment-list.css"></style>
 <style scoped>
-.role-filters { display: flex; align-items: center; gap: 7px; }
-.role-search { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; height: 39px; padding: 0 11px; border: 1px solid var(--recruit-line); border-radius: 12px; color: var(--recruit-muted); background: var(--recruit-surface); }
-.role-search:focus-within { border-color: var(--recruit-accent); }
-.role-search input { flex: 1; min-width: 0; height: 100%; color: var(--recruit-ink); font-size: 12px; }
-.skill-picker { flex-shrink: 0; }
-.skill-picker .recruitment-filter { min-height: 39px; }
-.skill-picker text, .team-more text { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
-.is-types button.recruitment-filter { max-width: 94px; overflow: hidden; text-overflow: ellipsis; }
-.team-roles { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.team-skill { padding: 2px 5px; border-radius: 6px; background: var(--recruit-inactive); color: var(--recruit-muted); font-size: 11px; overflow-wrap: anywhere; }
+.team-page { padding-bottom: 0; }
+.group { display: block; margin-top: 12px; }
+.filters { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.role-filters { display: flex; align-items: center; gap: 8px; }
+.role-search { flex: 1; min-width: 0; }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <view class="page refined-page ul-page">
+  <view class="page refined-page ul-page buddy-detail">
     <view v-if="post" class="dt-layout">
       <view class="dt-hero">
         <view class="dt-hero-top">
@@ -8,10 +8,10 @@
         </view>
         <text class="dt-title">{{ post.title }}</text>
         <view class="dt-tags">
-          <text v-if="post.activityProject" class="dt-tag is-strong">{{ post.activityProject }}</text>
-          <text class="dt-tag">{{ thresholdLabel(post.threshold) }}</text>
-          <text v-for="keyword in post.keywords" :key="keyword" class="dt-tag">{{ keyword }}</text>
-          <text v-if="post.smartRecruitment" class="dt-tag is-smart"><RecruitmentIcon name="sparkle" />智能招募</text>
+          <t-tag v-if="post.activityProject" variant="dark" theme="primary">{{ post.activityProject }}</t-tag>
+          <t-tag variant="light">{{ thresholdLabel(post.threshold) }}</t-tag>
+          <t-tag v-for="keyword in post.keywords" :key="keyword" variant="light">{{ keyword }}</t-tag>
+          <t-tag v-if="post.smartRecruitment" variant="light" theme="success" icon="lightbulb">智能招募</t-tag>
         </view>
         <view class="dt-facts">
           <view class="dt-fact"><view class="dt-fact-icon"><RecruitmentIcon name="clock" /></view><view class="dt-fact-text"><text class="dt-fact-label">活动时间 · 北京时间</text><text class="dt-fact-value">{{ timeRange }}</text></view></view>
@@ -30,7 +30,7 @@
           <view class="dt-organizer">
             <UserAvatar :user-id="organizerId" :nickname="post.authorNickname" :size="44" />
             <view class="dt-organizer-text"><text class="dt-organizer-name">{{ post.authorNickname }}</text><text class="dt-organizer-role">{{ post.organizer ? '你是本局发起人' : '本局发起人' }}</text></view>
-            <button v-if="organizerId && organizerId !== meId" class="dt-chat-button" aria-label="私聊发起人" @click="openChat(organizerId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
+            <t-button v-if="organizerId && organizerId !== meId" size="small" variant="outline" icon="chat" @click="openChat(organizerId)">私聊</t-button>
           </view>
           <view v-if="post.members.length" class="dt-avatars" @click="membersOpen = true">
             <view class="dt-avatar-stack"><UserAvatar v-for="member in post.members.slice(0, 5)" :key="member.userId" class="dt-avatar" :user-id="member.userId" :nickname="member.nickname" :size="30" /></view>
@@ -48,12 +48,12 @@
             <view class="dt-person-row">
               <UserAvatar :user-id="req.userId" :nickname="req.nickname" :size="38" />
               <view class="dt-person-text"><text class="dt-person-name">{{ req.nickname }}</text><text class="dt-person-role">申请临期退出</text></view>
-              <button class="dt-chat-button" @click="openChat(req.userId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
+              <t-button size="small" variant="outline" icon="chat" @click="openChat(req.userId)">私聊</t-button>
             </view>
             <text class="dt-leave-reason">理由：{{ req.reason }}</text>
             <view class="dt-leave-actions">
-              <button class="ul-secondary" :disabled="busy" @click="decideLeave(req.id, 'reject')">不同意</button>
-              <button class="ul-primary" :disabled="busy" @click="decideLeave(req.id, 'accept')">同意退出</button>
+              <t-button variant="outline" :disabled="busy" @click="decideLeave(req.id, 'reject')">不同意</t-button>
+              <t-button theme="primary" :disabled="busy" @click="decideLeave(req.id, 'accept')">同意退出</t-button>
             </view>
           </view>
         </view>
@@ -77,32 +77,38 @@
               <view v-for="member in post.members" :key="member.userId" class="dt-person-row dt-member">
                 <UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="38" />
                 <view class="dt-person-text"><text class="dt-person-name">{{ member.nickname }}</text><text class="dt-person-role">{{ member.organizer ? '本局发起人' : '同行伙伴' }}</text></view>
-                <button v-if="member.userId !== meId" class="dt-chat-button" @click="openChat(member.userId)"><RecruitmentIcon name="chat" /><text>私聊</text></button>
+                <t-button v-if="member.userId !== meId" size="small" variant="outline" icon="chat" @click="openChat(member.userId)">私聊</t-button>
               </view>
             </view>
-            <button class="rf-link" :disabled="loading" @click="load">刷新状态</button>
+            <t-button size="small" variant="text" icon="refresh" :disabled="loading" @click="load">刷新状态</t-button>
           </template>
         </view>
       </view>
     </view>
-    <view v-if="leaveModalOpen && post" class="name-mask" @click="leaveModalOpen = false">
-      <view class="ul-panel name-card" @click.stop>
-        <text class="ul-section-title">临期退局说明</text>
-        <text class="ul-help">距离开场已不足 2 小时，退出需填写理由。提交后系统将通过私聊发给发起人，经发起人同意后完成退出。</text>
-        <textarea v-model="leaveReason" class="ul-input leave-textarea" maxlength="300" placeholder="请向发起人说明无法参加的原因（必填）" />
-        <view class="name-actions">
-          <button class="ul-secondary" @click="leaveModalOpen = false">取消</button>
-          <button class="ul-primary" :disabled="busy || !leaveReason.trim()" @click="submitLeaveRequest">{{ busy ? '发送中…' : '私聊发送并申请退出' }}</button>
+    <t-popup :visible="leaveModalOpen && !!post" placement="center" @visible-change="onLeaveVisible">
+      <view class="leave-card">
+        <text class="td-subtitle">临期退局说明</text>
+        <text class="td-muted">距离开场已不足 2 小时，退出需填写理由。提交后系统将通过私聊发给发起人，经发起人同意后完成退出。</text>
+        <t-textarea v-model:value="leaveReason" :maxlength="300" indicator bordered placeholder="请向发起人说明无法参加的原因（必填）" :autosize="{ minHeight: 96 }" />
+        <view class="leave-card-actions">
+          <t-button variant="outline" @click="leaveModalOpen = false">取消</t-button>
+          <t-button theme="primary" :disabled="busy || !leaveReason.trim()" :loading="busy" @click="submitLeaveRequest">私聊发送并申请退出</t-button>
         </view>
       </view>
-    </view>
+    </t-popup>
     <ActivityActions v-if="post" :id="post.id" :organizer="post.organizer" :phase="post.status" :start-time="post.activityTime" :end-time="post.endTime || post.activityTime" :location="post.locationText" :members="post.members" :me-id="meId" @updated="load" />
     <view v-if="post && !post.organizer" class="rf-dock">
-      <button v-if="!post.joined" class="ul-primary" :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '仅在校生可加入' : '加入邀约' }}</button>
-      <button v-else-if="myLeaveRequest" class="ul-secondary" disabled>等待发起人确认退局</button>
-      <button v-else class="ul-secondary" :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '活动已开始，不可退出' : withinTwoHours ? '申请退出（需私聊说明理由）' : '退出邀约' }}</button>
+      <t-button v-if="!post.joined" theme="primary" size="large" block :disabled="busy || !student || unavailable || post.joinedCount >= post.capacity" @click="join">{{ busy ? '正在加入…' : unavailable ? '当前不可加入' : post.joinedCount >= post.capacity ? '人数已满' : !student ? '仅在校生可加入' : '加入邀约' }}</t-button>
+      <t-button v-else-if="myLeaveRequest" variant="outline" size="large" block disabled>等待发起人确认退局</t-button>
+      <t-button v-else variant="outline" size="large" block :disabled="busy || unavailable" @click="leave">{{ busy ? '处理中…' : unavailable ? '活动已开始，不可退出' : withinTwoHours ? '申请退出（需私聊说明理由）' : '退出邀约' }}</t-button>
     </view>
-    <view v-if="!post" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon :name="loading ? 'clock' : 'refresh'" /></view><text class="ul-state-title">{{ loading ? '正在加载邀约' : '暂时没有获取到活动' }}</text><text class="ul-muted">{{ loading ? '' : '可能已被取消或下架。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
+    <view v-if="!post" class="td-block">
+      <view v-if="loading" class="td-loading"><t-loading theme="dots" text="正在加载邀约" /></view>
+      <template v-else>
+        <t-empty icon="error-circle" description="暂时没有获取到活动，可能已被取消或下架" />
+        <view class="td-actions"><t-button variant="outline" @click="load">重新加载</t-button></view>
+      </template>
+    </view>
     <UserCardPopup />
   </view>
 </template>
@@ -242,6 +248,7 @@ async function decideLeave(changeId: string, action: 'accept' | 'reject') {
   } finally { busy.value = false }
 }
 function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peerId=${peerId}${peerId === organizerId.value ? `&activityId=${id}` : ''}` }) }
+function onLeaveVisible(context: { visible: boolean }) { leaveModalOpen.value = context.visible }
 </script>
 
 <style scoped src="./buddy-ui.css"></style>
@@ -313,7 +320,10 @@ function openChat(peerId: string) { uni.navigateTo({ url: `/pages/chat/room?peer
 .dt-leave-reason { display: block; margin-top: 10px; color: var(--rf-ink); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .dt-leave-actions { display: flex; gap: 10px; margin-top: 12px; }
 .dt-leave-actions button { flex: 1; min-height: 44px; font-size: 13px; }
-.leave-textarea { height: 96px; min-height: 96px; padding: 12px 14px; line-height: 1.7; }
+.leave-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(340px, 86vw); padding: 20px; border-radius: 12px; background: var(--td-bg-color-container); }
+.leave-card-actions { display: flex; gap: 8px; }
+.leave-card-actions > * { flex: 1; }
+.dt-tags :deep(.t-tag) { flex: none; }
 .name-mask { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(32, 43, 69, .35); }
 .name-card { width: min(440px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .name-actions { display: flex; justify-content: flex-end; gap: 10px; }

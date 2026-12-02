@@ -1,85 +1,100 @@
 <template>
-  <view class="page ul-page recruitment-page buddy-page">
-    <view class="recruitment-heading">
-      <view class="recruitment-label">
-        <view v-if="student" class="recruitment-context">
-          <RecruitmentIcon name="place" /> <text>{{ schoolName || '校园' }}</text>
-        </view>
-        <text class="ul-title">找同伴</text>
+  <view class="td-page buddy-page">
+    <view class="page-head">
+      <view class="page-head-text">
+        <view v-if="student" class="page-head-context"><t-icon name="location" size="14px" /><text>{{ schoolName || '校园' }}</text></view>
+        <text class="page-head-title">找同伴</text>
       </view>
-      <button v-if="student" class="ul-primary recruitment-action" @click="publish"><RecruitmentIcon name="plus" />发起邀约</button>
+      <t-button v-if="student" theme="primary" size="small" icon="add" @click="publish">发起邀约</t-button>
     </view>
     <template v-if="student">
-      <view class="recruitment-switch" aria-label="找同伴方式">
-        <button :aria-pressed="!matchingOpen" @click="selectMatching(false)">招募中</button>
-        <button :aria-pressed="matchingOpen" @click="selectMatching(true)"><RecruitmentIcon name="sparkle" />智能成局</button>
-      </view>
-      <view v-if="matchingOpen" class="ul-panel matching-panel">
-        <view class="ul-row matching-heading"><view><text class="ul-section-title">智能成局</text></view><view class="matching-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="loadMatching">刷新候选</button><button class="ul-primary recruitment-action" @click="openIntentForm">＋ 发布意向</button></view></view>
-        <view class="matching-columns">
-          <view class="matching-column"><view class="ul-row"><text class="column-title">我的意向</text><text class="ul-muted">{{ activeIntents.length }} 条有效</text></view><view v-if="activeIntents.length" class="intent-list"><view v-for="intent in activeIntents" :key="intent.id" class="intent-row"><view><text class="intent-project">{{ intent.activityProject }}</text><text class="ul-help">{{ beijingTime(intent.timeWindows[0].start) }} · {{ intent.minimumPeople }}–{{ intent.maximumPeople }} 人</text><view class="mini-tags"><text v-for="keyword in intent.keywords" :key="keyword" class="ul-tag ul-tag--gray">{{ keyword }}</text></view></view><button class="text-danger" @click="removeIntent(intent.id)">撤销</button></view></view><text v-else class="matching-empty">发布你想做的事，系统会同时匹配其他意向和帖子。</text></view>
-          <view class="matching-column"><view class="ul-row"><text class="column-title">候选组</text><text class="ul-muted">可同时进入多个候选组</text></view><view v-if="candidateGroups.length" class="candidate-list"><view v-for="group in candidateGroups" :key="group.id" class="candidate-card"><view class="ul-row"><view><text class="intent-project">{{ group.activityProject }}</text><text class="ul-help">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text></view><text class="ul-tag" :class="group.status === 'selected' ? 'ul-tag--green' : 'ul-tag--gray'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</text></view><view class="candidate-members"><view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)"><UserAvatar class="mini-avatar" :user-id="member.userId" :nickname="member.nickname" :size="27" /><text>{{ member.nickname }}</text><text class="ul-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text></view></view><view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions"><button class="ul-secondary" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</button><button class="ul-primary recruitment-action" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</button></view><text v-else-if="group.status === 'selected'" class="selected-note">成员均已确认，点击成员即可私聊沟通细节。</text></view></view><view v-else class="matching-empty"><text v-if="!activeIntents.length">发布意向后，系统会把同项目、时间重叠的同学和智能招募帖组成候选组。</text><template v-else><text class="matching-empty-title">暂时还没有同项目、时间重叠的同学</text><text>系统每分钟自动重新匹配，有人发布相近意向或智能招募帖时，候选组会出现在这里。</text><view v-if="relatedPosts.length" class="related-posts"><text class="related-title">同项目正在招募，可直接加入</text><view v-for="item in relatedPosts" :key="item.id" class="related-post" @click="open(item.id)"><view><text class="related-post-title">{{ item.title }}</text><text class="ul-help">{{ beijingTime(item.activityTime) }} · {{ item.locationText }}</text></view><text class="related-post-seat">{{ remainingLabel(item) }} ›</text></view></view></template></view></view>
+      <t-tabs :value="matchingOpen ? 'matching' : 'posts'" :swipeable="false" :space-evenly="true" @change="onModeChange">
+        <t-tab-panel value="posts" label="招募中" />
+        <t-tab-panel value="matching" label="智能成局" />
+      </t-tabs>
+
+      <template v-if="matchingOpen">
+        <t-cell-group theme="card" :title="`我的意向 · ${activeIntents.length} 条有效`" class="group">
+          <t-cell v-if="!activeIntents.length" title="还没有意向" description="发布你想做的事，系统会同时匹配其他意向和帖子。" />
+          <t-cell v-for="intent in activeIntents" :key="intent.id" :title="intent.activityProject" :description="`${beijingTime(intent.timeWindows[0].start)} · ${intent.minimumPeople}–${intent.maximumPeople} 人 · ${intent.keywords.join('、')}`">
+            <template #note><t-button size="extra-small" variant="text" theme="danger" @click="removeIntent(intent.id)">撤销</t-button></template>
+          </t-cell>
+        </t-cell-group>
+        <view class="td-actions">
+          <t-button variant="outline" icon="refresh" :loading="matchingLoading" @click="loadMatching">刷新候选</t-button>
+          <t-button theme="primary" icon="add" @click="openIntentForm">发布意向</t-button>
         </view>
-      </view>
-      <template v-if="!matchingOpen">
-        <view class="recruitment-filters">
-          <view class="recruitment-filter-row" aria-label="活动日期筛选">
-            <button v-for="scope in dateScopes" :key="scope.value" class="recruitment-filter" :aria-pressed="dateScope === scope.value" @click="dateScope = scope.value">{{ scope.label }}</button>
+
+        <text class="td-section-title">候选组 · 可同时进入多个候选组</text>
+        <view v-for="group in candidateGroups" :key="group.id" class="td-card candidate">
+          <view class="td-row">
+            <text class="td-subtitle">{{ group.activityProject }}</text>
+            <view class="td-spacer" />
+            <t-tag size="small" variant="light" :theme="group.status === 'selected' ? 'success' : group.myDecision === 'accepted' ? 'primary' : 'default'">{{ group.status === 'selected' ? '已成局' : group.myDecision === 'accepted' ? '已选择' : '待选择' }}</t-tag>
           </view>
-          <view class="recruitment-filter-row is-types" aria-label="活动类型筛选">
-            <button v-for="category in primaryCategories" :key="category.value" class="recruitment-filter" :aria-pressed="selectedCategory.value === category.value" @click="selectCategory(filters.indexOf(category))">
-              <RecruitmentIcon v-if="category.value" :name="activityIcon(category.value)" />{{ filterLabel(category.value, category.label) }}
-            </button>
+          <text class="td-muted">建议 {{ beijingTime(group.suggestedStart) }} · 匹配 {{ Math.round(group.score * 100) }}%</text>
+          <view class="candidate-members">
+            <view v-for="member in group.members" :key="`${member.entityType}-${member.entityId}`" class="candidate-member" @click="openCandidateChat(member.userId)">
+              <UserAvatar :user-id="member.userId" :nickname="member.nickname" :size="32" />
+              <view class="candidate-member-text">
+                <text>{{ member.nickname }}</text>
+                <text class="td-muted">{{ member.entityType === 'post' ? '帖子' : '意向' }} · {{ member.keywords.slice(0, 2).join('、') }}{{ member.accepted ? ' · 已选择' : '' }}</text>
+              </view>
+            </view>
+          </view>
+          <view v-if="group.status === 'active' && group.myDecision !== 'accepted'" class="candidate-actions">
+            <t-button size="small" variant="outline" :disabled="matchingLoading" @click="decideGroup(group, 'reject')">暂不合适</t-button>
+            <t-button size="small" theme="primary" :disabled="matchingLoading || group.selectedElsewhere" @click="decideGroup(group, 'accept')">选择这个组</t-button>
+          </view>
+          <text v-else-if="group.status === 'selected'" class="td-muted">成员均已确认，点击成员即可私聊沟通细节。</text>
+        </view>
+        <template v-if="!candidateGroups.length">
+          <t-empty icon="usergroup" :description="activeIntents.length ? '暂时还没有同项目、时间重叠的同学。系统每分钟自动重新匹配，有人发布相近意向或智能招募帖时，候选组会出现在这里。' : '发布意向后，系统会把同项目、时间重叠的同学和智能招募帖组成候选组。'" />
+          <t-cell-group v-if="relatedPosts.length" theme="card" title="同项目正在招募，可直接加入" class="group">
+            <t-cell v-for="item in relatedPosts" :key="item.id" :title="item.title" :description="`${beijingTime(item.activityTime)} · ${item.locationText}`" :note="remainingLabel(item)" arrow hover @click="open(item.id)" />
+          </t-cell-group>
+        </template>
+      </template>
+
+      <template v-else>
+        <view class="filters">
+          <view class="filter-row" aria-label="活动日期筛选">
+            <t-tag v-for="scope in dateScopes" :key="scope.value" :variant="dateScope === scope.value ? 'light' : 'outline'" :theme="dateScope === scope.value ? 'primary' : 'default'" @click="dateScope = scope.value">{{ scope.label }}</t-tag>
+          </view>
+          <view class="filter-row" aria-label="活动类型筛选">
+            <t-tag v-for="category in primaryCategories" :key="category.value" :variant="selectedCategory.value === category.value ? 'light' : 'outline'" :theme="selectedCategory.value === category.value ? 'primary' : 'default'" @click="selectCategory(filters.indexOf(category))">{{ filterLabel(category.value, category.label) }}</t-tag>
             <picker :range="filterNames" :value="categoryIndex" @change="selectCategory(Number($event.detail.value))">
-              <view class="recruitment-filter more-filter" :aria-pressed="moreSelected"><RecruitmentIcon name="filters" />{{ moreSelected ? selectedCategory.label : '更多' }}</view>
+              <t-tag :variant="moreSelected ? 'light' : 'outline'" :theme="moreSelected ? 'primary' : 'default'" icon="filter">{{ moreSelected ? selectedCategory.label : '更多' }}</t-tag>
             </picker>
           </view>
         </view>
-        <view v-if="loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">暂时无法加载同伴邀约</text>
-          <button class="ul-secondary" @click="load(false)">重试</button>
+
+        <view v-if="loadError" class="td-block">
+          <t-empty icon="error-circle" description="暂时无法加载同伴邀约" />
+          <view class="td-actions"><t-button variant="outline" @click="load(false)">重试</t-button></view>
         </view>
-        <view v-else class="recruitment-groups">
-          <view v-for="group in postGroups" :key="group.date" class="recruitment-group">
-            <view class="recruitment-group-label"><text>{{ dayLabel(group.date) }}</text><text class="recruitment-group-date">{{ eventMonthDay(group.date) }}</text><view class="recruitment-group-rule" aria-hidden="true" /></view>
-            <view class="recruitment-feed">
-              <button v-for="post in group.posts" :key="post.id" class="recruitment-card" @click="open(post.id)">
-                <view class="recruitment-mark" :class="{ 'is-neutral': post.category !== 'sport' }"><RecruitmentIcon :name="activityIcon(post.category)" /></view>
-                <view class="recruitment-card-body">
-                  <view class="recruitment-card-top">
-                    <text class="recruitment-card-title">{{ post.title }}</text>
-                    <text class="recruitment-cue" :class="{ 'is-open': remaining(post) > 1, 'is-full': !remaining(post) }">{{ remainingLabel(post) }}</text>
-                  </view>
-                  <view class="recruitment-card-meta">
-                    <view class="recruitment-meta-item"><RecruitmentIcon name="clock" /><text>{{ eventTime(post.activityTime) }}</text></view>
-                    <view class="recruitment-meta-item"><RecruitmentIcon name="place" /><text>{{ post.locationText }}</text></view>
-                  </view>
-                </view>
-                <view class="recruitment-card-foot">
-                  <view class="buddy-seats">
-                    <view v-if="post.capacity <= 6" class="buddy-seat-dots" aria-hidden="true">
-                      <view v-for="seat in post.capacity" :key="seat" class="buddy-seat" :class="{ 'is-filled': seat <= post.joinedCount }" />
-                    </view>
-                    <text>{{ post.joinedCount }}/{{ post.capacity }} 人</text>
-                  </view>
-                  <view class="recruitment-card-link">看详情 <RecruitmentIcon name="next" /></view>
-                </view>
-              </button>
-            </view>
-          </view>
+        <t-cell-group v-for="group in postGroups" v-else :key="group.date" theme="card" :title="`${dayLabel(group.date)} · ${eventMonthDay(group.date)}`" class="group">
+          <t-cell v-for="post in group.posts" :key="post.id" :title="post.title" :description="`${eventTime(post.activityTime)} · ${post.locationText} · ${post.joinedCount}/${post.capacity} 人`" arrow hover @click="open(post.id)">
+            <template #left-icon>
+              <view class="post-icon"><RecruitmentIcon :name="activityIcon(post.category)" /></view>
+            </template>
+            <template #note>
+              <t-tag size="small" variant="light" :theme="!remaining(post) ? 'default' : remaining(post) > 1 ? 'success' : 'warning'">{{ remainingLabel(post) }}</t-tag>
+            </template>
+          </t-cell>
+        </t-cell-group>
+        <view v-if="!postGroups.length && !loading && !loadError" class="td-block">
+          <t-empty icon="calendar" :description="posts.length < total ? '已加载的活动中暂无符合条件的同伴邀约' : '当前筛选下暂无同伴邀约'" />
+          <view v-if="dateScope !== 'all' || categoryIndex" class="td-actions"><t-button variant="outline" @click="resetFilters">查看全部</t-button></view>
         </view>
-        <view v-if="!postGroups.length && !loading && !loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">{{ posts.length < total ? '已加载的活动中暂无符合条件的同伴邀约' : '当前筛选下暂无同伴邀约' }}</text>
-          <button v-if="dateScope !== 'all' || categoryIndex" class="ul-secondary" @click="resetFilters">查看全部</button>
-        </view>
-        <button v-if="posts.length < total && !loadError" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多邀约</button>
-        <text v-if="loading" class="recruitment-note" role="status">正在加载同伴邀约…</text>
+        <view v-if="posts.length < total && !loadError" class="td-actions"><t-button variant="outline" :loading="loading" @click="load(true)">加载更多邀约</t-button></view>
+        <view v-if="loading" class="td-loading"><t-loading theme="dots" /></view>
       </template>
-      <CoreProductNav active="buddy" :student="true" recruitment />
+      <CoreProductNav active="buddy" :student="true" />
     </template>
-    <view v-else-if="entryError" class="ul-panel ul-state">
-      <text class="ul-state-title">暂时无法进入找同伴</text>
-      <button class="ul-secondary" @click="show">重试</button>
+    <view v-else-if="entryError" class="td-block">
+      <t-empty icon="error-circle" description="暂时无法进入找同伴" />
+      <view class="td-actions"><t-button theme="primary" @click="show">重试</t-button></view>
     </view>
   </view>
 </template>
@@ -248,6 +263,7 @@ function remainingLabel(post: BuddyPost) {
   const available = remaining(post)
   return available ? '剩 ' + available + ' 位' : '已满员'
 }
+function onModeChange(context: { value: string | number }) { selectMatching(context.value === 'matching') }
 function selectMatching(open: boolean) {
   if (matchingOpen.value === open) return
   matchingOpen.value = open
@@ -279,30 +295,15 @@ onHide(hide)
 onUnload(hide)
 </script>
 
-<style scoped src="./buddy-ui.css"></style>
-<style scoped src="../../components/recruitment-list.css"></style>
 <style scoped>
-.buddy-seats, .buddy-seat-dots { display: flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.buddy-seat-dots { gap: 2px; }
-.buddy-seat { width: 5px; height: 5px; border-radius: 50%; background: var(--recruit-line); }
-.buddy-seat.is-filled { background: var(--recruit-accent); }
-.matching-panel { padding: 27px 30px; }.matching-heading { align-items: flex-start; }.matching-heading .ul-section-title { display: block; margin-top: 5px; }.matching-heading .ul-help { display: block; margin-top: 6px; }.matching-actions { display: flex; gap: 9px; }.matching-actions button { min-height: 38px; font-size: 12px; }.matching-columns { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 24px; }.matching-column { min-width: 0; padding: 18px; border-radius: 15px; background: var(--recruit-inactive); }.column-title { color: var(--recruit-muted); font-size: 13px; font-weight: 700; }.intent-list, .candidate-list { display: flex; flex-direction: column; gap: 10px; margin-top: 13px; }.intent-row, .candidate-card { padding: 14px; border: 1px solid var(--recruit-line); border-radius: 12px; background: var(--recruit-surface); }.intent-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.intent-project { display: block; color: var(--recruit-ink); font-size: 13px; font-weight: 700; }.intent-row .ul-help, .candidate-card .ul-help { display: block; margin-top: 5px; }.mini-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.mini-tags .ul-tag { font-size: 9px; }.text-danger { margin: 0; padding: 2px 4px; background: transparent; color: #c47a7a; font-size: 11px; line-height: 1.5; }.text-danger::after { border: none; }.matching-empty { display: block; margin-top: 16px; color: var(--recruit-muted); font-size: 11px; line-height: 1.8; }.candidate-members { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 13px; }.candidate-members > view { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }.candidate-member { cursor: pointer; }.candidate-members .ul-muted { grid-column: 2; font-size: 9px; }.mini-avatar { grid-row: 1 / span 2; width: 27px; height: 27px; font-size: 10px; }.candidate-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }.candidate-actions button { min-height: 36px; font-size: 11px; }.selected-note { display: block; margin-top: 12px; color: var(--recruit-on-open); font-size: 10px; }
-.matching-panel { border-top: 3px solid var(--recruit-accent); }
-.matching-empty > text { display: block; }
-.matching-empty-title { margin-bottom: 4px; color: var(--recruit-ink); font-size: 12px; font-weight: 700; }
-.related-posts { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-.related-title { color: var(--recruit-muted); font-size: 11px; font-weight: 700; }
-.related-post { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border: 1px solid var(--recruit-line); border-radius: 12px; background: var(--recruit-surface); cursor: pointer; }
-.related-post-title { display: block; color: var(--recruit-ink); font-size: 12px; font-weight: 700; line-height: 1.5; }
-.related-post .ul-help { display: block; margin-top: 2px; }
-.related-post-seat { flex-shrink: 0; color: var(--recruit-on-open); font-size: 11px; font-weight: 700; }
-@media (max-width: 620px) {
-  .matching-panel { padding: 16px; }
-  .matching-columns { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
-  .matching-column { padding: 12px; }
-  .matching-heading { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .matching-actions { width: 100%; }
-  .matching-actions button { flex: 1; }
-  .candidate-actions button { flex: 1; padding: 0 9px; }
-}
+.buddy-page { padding-bottom: 0; }
+.group { display: block; margin-top: 12px; }
+.filters { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.post-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--td-brand-color-light); color: var(--td-brand-color); --recruit-icon-size: 20px; }
+.candidate { display: flex; flex-direction: column; gap: 8px; }
+.candidate-members { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.candidate-member { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.candidate-member-text { display: flex; flex-direction: column; min-width: 0; font: var(--td-font-body-medium); }
+.candidate-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 </style>

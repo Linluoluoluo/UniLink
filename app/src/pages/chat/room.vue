@@ -6,12 +6,12 @@
         <text class="name">{{ detail.peerNickname }}</text>
         <text class="ul-muted">{{ relation }}</text>
       </view>
-      <button class="rf-link rf-settings" :disabled="busy" @click="toggleBlock">{{ detail.blockedByMe ? '取消拉黑' : '拉黑' }}</button>
+      <t-button class="rf-settings" size="small" variant="text" :theme="detail.blockedByMe ? 'primary' : 'danger'" :disabled="busy" @click="toggleBlock">{{ detail.blockedByMe ? '取消拉黑' : '拉黑' }}</t-button>
     </view>
     <ConsultationCard v-if="detail" :key="`${detail.id}-${detail.sendLimit.state}`" :conversation-id="detail.id" :activity-id="activityId" :me-id="meId" @updated="refresh" />
     <scroll-view scroll-y class="thread" :scroll-into-view="anchor">
-      <button v-if="hasMore" class="ul-secondary older" :disabled="loading" @click="loadOlder">更早的消息</button>
-      <view v-if="!messages.length && !loading" class="empty">还没有消息，先打个招呼吧</view>
+      <view v-if="hasMore" class="older"><t-button size="small" variant="text" :loading="loading" @click="loadOlder">更早的消息</t-button></view>
+      <t-empty v-if="!messages.length && !loading" icon="chat" description="还没有消息，先打个招呼吧" />
       <view v-for="message in messages" :id="'msg-' + message.id" :key="message.id" class="bubble-row" :class="{ mine: message.senderId === meId }">
         <UserAvatar v-if="message.senderId !== meId && detail" :user-id="detail.peerUserId" :nickname="detail.peerNickname" :avatar="detail.peerAvatar" :size="32" />
         <view class="bubble" :class="{ mine: message.senderId === meId, 'is-image': message.imageUrl }">
@@ -24,9 +24,9 @@
     <view class="composer">
       <text v-if="hint" class="limit">{{ hint }}</text>
       <view class="composer-row">
-        <button class="ul-secondary image-btn" :disabled="!canSendImage || sending" aria-label="发送图片" @click="sendImage">图片</button>
+        <t-button class="image-btn" shape="circle" variant="outline" icon="image" aria-label="发送图片" :disabled="!canSendImage || sending" @click="sendImage" />
         <input v-model="draft" aria-label="消息内容" class="ul-input" :disabled="!canSend" :placeholder="canSend ? '说点什么' : '暂时不能发送'" confirm-type="send" @confirm="sendDraft">
-        <button class="ul-primary" :disabled="!canSend || sending || !draft.trim()" @click="sendDraft">发送</button>
+        <t-button theme="primary" size="small" :disabled="!canSend || sending || !draft.trim()" :loading="sending" @click="sendDraft">发送</t-button>
       </view>
     </view>
     <MessageBanner />
@@ -338,3 +338,13 @@ onUnload(teardown)
 </style>
 
 <style scoped src="../../components/refined-mobile.css"></style>
+<style scoped>
+/* TDesign：气泡与输入栏使用 TDesign 令牌，我方气泡为品牌色 */
+.refined-page.rf-chat .thread { background: var(--td-bg-color-page); border-radius: 0; }
+.refined-page.rf-chat .bubble { border: 0; border-radius: var(--td-radius-large); background: var(--td-bg-color-container); color: var(--td-text-color-primary); }
+.refined-page.rf-chat .bubble.mine { background: var(--td-brand-color); color: var(--td-text-color-anti); }
+.refined-page.rf-chat .bubble.mine .stamp { color: rgba(255, 255, 255, .7); }
+.refined-page.rf-chat .composer { background: var(--td-bg-color-container); border-top: 1px solid var(--td-component-stroke); }
+.refined-page.rf-chat .composer-row .ul-input { border-radius: var(--td-radius-round); }
+.older { display: flex; justify-content: center; }
+</style>

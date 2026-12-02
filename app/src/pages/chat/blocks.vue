@@ -1,19 +1,14 @@
 <template>
-  <view class="page refined-page rf-chat ul-page">
-    <view class="ul-page-header">
-      <view>
-        <text class="ul-title">黑名单</text>
-        <text class="ul-subtitle">被拉黑的同学不能再给你发私聊，你也不能给对方发。移出后可以重新私聊。</text>
-      </view>
-    </view>
-    <view v-if="!items.length && !loading" class="ul-panel ul-state">
-      <text class="ul-state-title">黑名单是空的</text>
-    </view>
-    <view v-for="item in items" :key="item.id" class="ul-panel row">
-      <view class="person"><text class="ul-avatar">{{ initial(item.nickname) }}</text><text class="name">{{ item.nickname }}</text></view>
-      <button class="ul-secondary" :disabled="busy" @click="remove(item)">移出黑名单</button>
-    </view>
-    <button v-if="items.length < total" class="ul-secondary" :disabled="loading" @click="load(true)">加载更多</button>
+  <view class="td-page">
+    <text class="td-section-title">被拉黑的同学不能再给你发私聊，你也不能给对方发。移出后可以重新私聊。</text>
+    <t-empty v-if="!items.length && !loading" icon="user-checked" description="黑名单是空的" />
+    <t-cell-group v-if="items.length" theme="card">
+      <t-cell v-for="item in items" :key="item.id" :title="item.nickname">
+        <template #left-icon><t-avatar size="40px" class="block-avatar">{{ initial(item.nickname) }}</t-avatar></template>
+        <template #note><t-button size="small" variant="outline" :disabled="busy" @click="remove(item)">移出黑名单</t-button></template>
+      </t-cell>
+    </t-cell-group>
+    <view v-if="items.length < total" class="td-actions"><t-button variant="outline" :loading="loading" @click="load(true)">加载更多</t-button></view>
   </view>
 </template>
 
@@ -73,12 +68,6 @@ onShow(async () => {
 })
 </script>
 
-<style scoped src="../buddy/buddy-ui.css"></style>
 <style scoped>
-.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.person { display: flex; align-items: center; gap: 10px; }
-.name { font-weight: 700; }
-.row .ul-secondary { min-height: 36px; padding: 0 12px; font-size: 12px; }
+.block-avatar { --td-avatar-bg-color: var(--td-brand-color-light); --td-avatar-content-color: var(--td-brand-color); font-weight: 600; }
 </style>
-
-<style scoped src="../../components/refined-mobile.css"></style>

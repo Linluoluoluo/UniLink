@@ -1,82 +1,57 @@
 <template>
-  <view class="page refined-page ul-page activity-page">
-    <view class="ul-page-header activity-header">
-      <text class="ul-section-title">事项与行程</text>
-      <button class="ul-secondary refresh-action" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '刷新' }}</button>
-    </view>
+  <view class="td-page activity-page">
     <template v-if="ready">
-      <view class="activity-tabs rf-tabs" aria-label="安排分类">
-        <button v-for="item in visibleTabs" :key="item.key" :aria-pressed="tab === item.key" @click="selectTab(item.key)">
-          {{ item.label }}<text v-if="item.key === 'pending' && pending.length">{{ pending.length }}</text>
-        </button>
+      <t-tabs :value="tab" :swipeable="false" :space-evenly="true" @change="onTabChange">
+        <t-tab-panel v-for="item in visibleTabs" :key="item.key" :value="item.key" :label="item.label" :badge-props="item.key === 'pending' && pending.length ? { count: pending.length } : {}" />
+      </t-tabs>
+      <view v-if="tab !== 'pending'" class="scope-row">
+        <t-segmented :value="scope" :options="scopeOptions" block @change="onScopeChange" />
       </view>
-      <view v-if="tab !== 'pending'" class="scope-row" aria-label="参与方式">
-        <button v-for="item in scopes" :key="item.key" :aria-pressed="scope === item.key" @click="scope = item.key">{{ item.label }}</button>
-      </view>
-      <view v-if="error" class="activity-error" role="status">部分安排未加载，请刷新重试。</view>
+      <view v-if="error" class="td-block"><t-notice-bar visible theme="warning" content="部分安排未加载，请下拉或点刷新重试。" /></view>
+
       <template v-if="tab === 'pending'">
-        <view v-if="loading && !pending.length" class="timeline-skeleton" role="status" aria-label="正在加载待办">
-          <view v-for="row in 3" :key="row" class="timeline-placeholder"><view /><view /></view>
-        </view>
-        <view v-if="pending.length" class="timeline-list">
-          <button v-for="notice in pending" :key="notice.id" class="timeline-item task-item" @click="openNotice(notice)">
-            <view class="timeline-marker" aria-hidden="true"><RecruitmentIcon :name="notice.kind === 'consultation' || notice.kind === 'leave_request' ? 'chat' : notice.kind === 'invitation' || notice.kind === 'application' ? 'team' : 'clock'" /></view>
-            <view class="timeline-content">
-              <text class="timeline-kicker">{{ noticeKind(notice.kind) }}</text>
-              <text class="timeline-title">{{ notice.title }}</text>
-              <text class="timeline-copy">{{ notice.message }}</text>
-            </view>
-            <RecruitmentIcon name="next" />
-          </button>
-        </view>
-        <view v-else-if="!loading && !error" class="ul-panel ul-state"><text class="ul-state-title">暂时没有待处理事项</text></view>
+        <view v-if="loading && !pending.length" class="td-loading"><t-loading theme="dots" text="正在加载待办" /></view>
+        <t-cell-group v-if="pending.length" theme="card" class="group">
+          <t-cell v-for="notice in pending" :key="notice.id" :title="notice.title" :description="notice.message" :left-icon="noticeIcon(notice.kind)" arrow hover align="top" @click="openNotice(notice)">
+            <template #note><t-tag size="small" variant="light" theme="warning">{{ noticeKind(notice.kind) }}</t-tag></template>
+          </t-cell>
+        </t-cell-group>
+        <t-empty v-else-if="!loading && !error" icon="check-circle" description="暂时没有待处理事项" />
       </template>
+
       <template v-else>
-        <view v-if="visibleActivities.length || visibleTeams.length" class="timeline-list">
-          <view v-for="group in activityGroups" :key="group.date" class="rf-date-group">
-            <text class="rf-date-caption">{{ displayDate(group.date) }}</text>
-            <button v-for="activity in group.entries" :key="activity.id" class="timeline-item" @click="openActivity(activity)">
-              <view class="timeline-date"><strong>{{ activity.startTime.slice(11, 16) }}</strong></view>
-              <view class="timeline-content">
-                <view class="timeline-top">
-                  <text class="timeline-kicker">同伴邀约 · {{ activity.organizer ? '我发起' : '我参加' }}</text>
-                  <text class="ul-tag" :class="isCurrent(activity) ? 'ul-tag--green' : 'ul-tag--gray'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</text>
-                </view>
-                <text class="timeline-title">{{ activity.title }}</text>
-                <view class="timeline-copy icon-line"><RecruitmentIcon name="place" />{{ activity.location }}</view>
-              </view>
-            </button>
-          </view>
-          <button v-for="team in visibleTeams" :key="team.id" class="timeline-item" @click="openTeam(team.id)">
-            <view class="timeline-marker team-marker" aria-hidden="true"><RecruitmentIcon name="team" /></view>
-            <view class="timeline-content">
-              <view class="timeline-top"><text class="timeline-kicker">{{ team.competitionName }}</text><text class="ul-tag ul-tag--gray">{{ team.status === 'cancelled' ? '已取消' : team.owner ? '队长' : '队员' }}</text></view>
-              <text class="timeline-title">{{ team.name }}</text>
-              <text v-if="team.status !== 'cancelled'" class="timeline-copy">{{ team.openSlots ? '还有 ' + team.openSlots + ' 个名额' : '岗位已补满' }}</text>
-            </view>
-          </button>
-        </view>
-        <view v-else-if="!loading && !error" class="ul-panel ul-state"><text class="ul-state-title">{{ emptyTitle }}</text></view>
-        <button v-if="student && tab === 'teams' && teams.length < teamTotal" class="ul-secondary" :disabled="teamLoading" @click="loadTeams(true)">{{ teamLoading ? '加载中…' : '加载更多队伍' }}</button>
-        <view v-if="tab === 'teams' && scope !== 'hosted'" class="ul-panel application-panel">
-          <text class="ul-section-title">组队申请记录</text>
-          <text v-if="!applications.length && !loading && !error" class="ul-muted">暂无申请</text>
-          <button v-for="application in applications" :key="application.id" class="application-row" @click="openTeam(application.teamId)">
-            <view><text>{{ applicationStatusLabel(application.status) }}</text><text class="ul-muted">{{ beijingTime(application.createdAt) }}<template v-if="application.skillTags.length"> · {{ application.skillTags.join(' / ') }}</template></text></view>
-            <text aria-hidden="true">›</text>
-          </button>
-        </view>
+        <template v-if="visibleActivities.length || visibleTeams.length">
+          <t-cell-group v-for="group in activityGroups" :key="group.date" theme="card" :title="displayDate(group.date)" class="group">
+            <t-cell v-for="activity in group.entries" :key="activity.id" :title="activity.title" :description="`${activity.startTime.slice(11, 16)} · ${activity.location} · 同伴邀约 · ${activity.organizer ? '我发起' : '我参加'}`" arrow hover @click="openActivity(activity)">
+              <template #note><t-tag size="small" variant="light" :theme="isCurrent(activity) ? 'success' : 'default'">{{ activity.participation === 'left' ? '已退出' : (phaseLabel[activity.phase] || activity.phase) }}</t-tag></template>
+            </t-cell>
+          </t-cell-group>
+          <t-cell-group v-if="visibleTeams.length" theme="card" title="我的队伍" class="group">
+            <t-cell v-for="team in visibleTeams" :key="team.id" :title="team.name" :description="`${team.competitionName}${team.status !== 'cancelled' ? ' · ' + (team.openSlots ? '还有 ' + team.openSlots + ' 个名额' : '岗位已补满') : ''}`" left-icon="usergroup" arrow hover @click="openTeam(team.id)">
+              <template #note><t-tag size="small" variant="light">{{ team.status === 'cancelled' ? '已取消' : team.owner ? '队长' : '队员' }}</t-tag></template>
+            </t-cell>
+          </t-cell-group>
+        </template>
+        <t-empty v-else-if="!loading && !error" icon="calendar" :description="emptyTitle" />
+        <view v-if="student && tab === 'teams' && teams.length < teamTotal" class="td-actions"><t-button variant="outline" :loading="teamLoading" @click="loadTeams(true)">加载更多队伍</t-button></view>
+        <t-cell-group v-if="tab === 'teams' && scope !== 'hosted'" theme="card" title="组队申请记录" class="group">
+          <t-cell v-if="!applications.length && !loading && !error" title="暂无申请" />
+          <t-cell v-for="application in applications" :key="application.id" :title="applicationStatusLabel(application.status)" :description="`${beijingTime(application.createdAt)}${application.skillTags.length ? ' · ' + application.skillTags.join('、') : ''}`" arrow hover @click="openTeam(application.teamId)" />
+        </t-cell-group>
       </template>
+      <view v-if="loading && tab !== 'pending'" class="td-loading"><t-loading theme="dots" /></view>
       <CoreProductNav active="activity" :student="student" :pending-count="pending.length" />
     </template>
-    <view v-else-if="error" class="ul-panel ul-state"><text class="ul-state-title">暂时无法打开安排</text><button class="ul-secondary" @click="load">重试</button></view>
+    <view v-else-if="error" class="td-block">
+      <t-empty icon="error-circle" description="暂时无法打开安排" />
+      <view class="td-actions"><t-button theme="primary" @click="load">重试</t-button></view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import CoreProductNav from '@/components/CoreProductNav.vue'
 import { listActivities, listNotices, type ActivityItem, type ActivityNotice } from '@/api/activity'
 import { applicationStatusLabel, beijingTime, listMyApplications, listTeams, type Team, type TeamApplication } from '@/api/team'
@@ -92,6 +67,7 @@ const scopes = [
 ] as const
 type Tab = typeof tabs[number]['key']
 type Scope = typeof scopes[number]['key']
+const scopeOptions = scopes.map(item => ({ value: item.key, label: item.label }))
 
 const activities = ref<ActivityItem[]>([])
 const notices = ref<ActivityNotice[]>([])
@@ -139,6 +115,19 @@ function isCurrent(activity: ActivityItem) {
   return activity.participation === 'joined' && ['recruiting', 'ongoing'].includes(activity.phase)
 }
 function inScope(owner: boolean) { return scope.value === 'all' || owner === (scope.value === 'hosted') }
+function onTabChange(context: { value: string | number }) {
+  const next = tabs.find(item => item.key === context.value)?.key
+  if (next) selectTab(next)
+}
+function onScopeChange(context: { value: string | number }) {
+  const next = scopes.find(item => item.key === context.value)?.key
+  if (next) scope.value = next
+}
+function noticeIcon(kind: string) {
+  if (kind === 'consultation' || kind === 'leave_request') return 'chat'
+  if (kind === 'invitation' || kind === 'application') return 'usergroup'
+  return 'time'
+}
 function selectTab(value: Tab) {
   if (tab.value === value) return
   tab.value = value
@@ -216,41 +205,8 @@ onLoad(options => {
 onShow(load)
 </script>
 
-<style scoped src="../buddy/buddy-ui.css"></style>
 <style scoped>
-.page.ul-page.activity-page { max-width: 780px; min-height: calc(100vh - var(--window-top, 44px)); gap: 14px; }
-.page .activity-header { min-height: 40px; padding: 0; border: 0; background: transparent; }
-.refresh-action { min-height: 40px; font-size: 12px; }
-.activity-tabs, .scope-row { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #e9eeea; }
-.activity-tabs button, .scope-row button { display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 42px; margin: 0; padding: 0 2px; border-radius: 9px; color: #4e6357; background: transparent; font-size: 12px; line-height: 1.3; }
-.activity-tabs button[aria-pressed="true"], .scope-row button[aria-pressed="true"] { color: #205e48; background: #fff; font-weight: 700; }
-.activity-tabs button text { display: inline-block; min-width: 15px; margin-left: 2px; padding: 1px 2px; border-radius: 6px; color: #fff; background: #a33b50; font-size: 9px; }
-.activity-tabs button::after, .scope-row button::after, .timeline-item::after, .application-row::after { border: 0; }
-.scope-row { align-self: flex-start; background: transparent; }
-.scope-row button { min-width: 61px; padding: 0 8px; }
-.scope-row button[aria-pressed="true"] { background: #ddefe3; }
-.timeline-list { display: grid; gap: 10px; }
-.timeline-skeleton { display: grid; gap: 8px; }
-.timeline-placeholder { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 9px; min-height: 63px; padding: 8px 11px; border: 1px solid var(--rf-line); border-radius: 12px; background: var(--rf-surface); }
-.timeline-placeholder > view { height: 32px; border-radius: 8px; background: var(--rf-paper); }
-.timeline-placeholder > view:last-child { height: 13px; width: 68%; }
-.page .timeline-item { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; min-height: 68px; padding: 10px; margin: 0; border: 1px solid var(--rf-line); border-radius: 12px; color: var(--rf-ink); background: var(--rf-surface); text-align: left; line-height: 1.4; }
-.page .task-item { grid-template-columns: 36px minmax(0, 1fr) auto; background: var(--rf-surface); color: var(--rf-accent); }
-.page .task-item .timeline-marker { min-height: 36px; border-radius: 9px; }
-.timeline-date, .timeline-marker { min-height: 55px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; background: #e5f1e8; color: #235d49; font-size: 12px; }
-.timeline-marker { color: #8a3850; background: #f9e6eb; font-size: 20px; }
-.team-marker { color: #735418; background: #faefd6; }
-.timeline-content { min-width: 0; }
-.timeline-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.timeline-kicker { color: #396c58; font-size: 11px; }
-.timeline-title, .timeline-copy { display: block; margin-top: 5px; overflow-wrap: anywhere; }
-.timeline-title { font-size: 15px; font-weight: 700; }
-.timeline-copy { color: #52695d; font-size: 12px; }
-.activity-error { border-radius: 8px; padding: 8px 10px; background: #fff3dd; color: #785016; font-size: 12px; }
-.application-panel { display: grid; gap: 6px; padding: 15px; }
-.application-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 46px; padding: 6px 0; margin: 0; border-radius: 0; border-bottom: 1px solid #e8eee7; background: transparent; text-align: left; font-size: 13px; line-height: 1.5; }
-.application-row:last-child { border: 0; }
-.application-row view text { display: block; }
+.activity-page { padding-bottom: 0; }
+.scope-row { padding: 12px 16px 0; }
+.group { display: block; margin-top: 12px; }
 </style>
-
-<style scoped src="../../components/refined-mobile.css"></style>

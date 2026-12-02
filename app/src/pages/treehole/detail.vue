@@ -1,57 +1,79 @@
 <template>
-  <view class="page refined-page ul-page hole-detail">
-    <view v-if="post" class="ul-panel detail-card">
-      <view class="treehole-head">
-        <AnonAvatar class="treehole-avatar" :seed="post.anonymousNickname" :size="42" />
-        <view style="flex: 1; min-width: 0"><text class="treehole-nickname">{{ post.anonymousNickname }}</text><text class="ul-muted">{{ timeAgo(post.createdAt) }} · 匿名发布</text></view>
-        <text class="ul-tag ul-tag--gray">{{ post.topic ? '#' + post.topic : '树洞' }}</text>
-      </view>
-      <text class="treehole-content">{{ post.content }}</text>
-      <view class="treehole-footer">
-        <view class="detail-actions">
-          <button class="hug-pill" :class="{ 'is-hugged': post.huggedByMe }" @click="toggleHug"><RecruitmentIcon name="heart" />抱抱 {{ post.hugCount }}</button>
-          <button class="rf-link" @click="chooseReason()">举报</button>
+  <view class="td-page hole-detail">
+    <view v-if="post" class="td-card hole-post">
+      <view class="hole-post-head">
+        <AnonAvatar :seed="post.anonymousNickname" :size="44" />
+        <view class="hole-post-who">
+          <text class="hole-post-name">{{ post.anonymousNickname }}</text>
+          <text class="td-muted">{{ timeAgo(post.createdAt) }} · 匿名发布</text>
         </view>
+        <t-tag size="small" variant="light" :theme="post.topic ? 'primary' : 'default'">{{ post.topic ? '#' + post.topic : '树洞' }}</t-tag>
+      </view>
+      <text class="hole-post-content">{{ post.content }}</text>
+      <view class="hole-post-actions">
+        <t-button size="small" :variant="post.huggedByMe ? 'base' : 'outline'" :theme="post.huggedByMe ? 'danger' : 'default'" :icon="post.huggedByMe ? 'heart-filled' : 'heart'" shape="round" @click="toggleHug">抱抱 {{ post.hugCount }}</t-button>
+        <view class="td-spacer" />
+        <t-button size="small" variant="text" icon="error-circle" @click="chooseReason()">举报</t-button>
       </view>
     </view>
 
-    <view v-if="post" class="ul-panel thread">
-      <view class="thread-head"><text class="ul-section-title">回复 {{ comments.length }}</text><text class="ul-muted">同一帖内称呼固定：洞主 / 同学A / 同学B…</text></view>
-      <view v-if="!comments.length" class="thread-empty">还没有回复。</view>
-      <view v-for="comment in comments" :key="comment.id" class="thread-item" @click="startReply(comment)">
-        <view class="thread-avatar" :class="{ 'is-host': comment.host }">{{ comment.host ? '洞' : comment.anonymousName.slice(-1) }}</view>
-        <view class="thread-body">
-          <view class="thread-meta">
-            <text class="thread-name" :class="{ 'is-host': comment.host }">{{ comment.anonymousName }}</text>
-            <text v-if="comment.mine" class="thread-mine">我</text>
-            <text class="thread-time">{{ timeAgo(comment.createdAt) }}</text>
-            <button v-if="!comment.mine" class="thread-report" @click.stop="chooseReason(comment)">举报</button>
-          </view>
-          <text class="thread-text"><text v-if="comment.replyToName" class="thread-reply-to">回复 {{ comment.replyToName }}：</text>{{ comment.content }}</text>
-        </view>
-      </view>
-    </view>
+    <template v-if="post">
+      <text class="td-section-title">回复 {{ comments.length }} · 同一帖内称呼固定：洞主 / 同学A / 同学B…</text>
+      <t-empty v-if="!comments.length" icon="chat-bubble" description="还没有回复" />
+      <t-cell-group v-else theme="card" class="thread">
+        <t-cell v-for="comment in comments" :key="comment.id" align="top" hover @click="startReply(comment)">
+          <template #left-icon>
+            <t-avatar size="36px" :class="['thread-avatar', { 'is-host': comment.host }]">{{ comment.host ? '洞' : comment.anonymousName.slice(-1) }}</t-avatar>
+          </template>
+          <template #title>
+            <view class="thread-meta">
+              <text class="thread-name" :class="{ 'is-host': comment.host }">{{ comment.anonymousName }}</text>
+              <t-tag v-if="comment.mine" size="small" variant="light" theme="primary">我</t-tag>
+            </view>
+          </template>
+          <template #description>
+            <text class="thread-text"><text v-if="comment.replyToName" class="thread-reply-to">回复 {{ comment.replyToName }}：</text>{{ comment.content }}</text>
+          </template>
+          <template #note>
+            <view class="thread-side" @click.stop>
+              <text class="td-muted">{{ timeAgo(comment.createdAt) }}</text>
+              <t-button v-if="!comment.mine" size="extra-small" variant="text" @click="chooseReason(comment)">举报</t-button>
+            </view>
+          </template>
+        </t-cell>
+      </t-cell-group>
+    </template>
 
-    <view v-if="!post" class="ul-panel ul-state"><view class="ul-state-symbol"><RecruitmentIcon :name="loading ? 'clock' : 'refresh'" /></view><text class="ul-state-title">{{ loading ? '正在加载' : '帖子不存在或已下架' }}</text><text class="ul-muted">{{ loading ? '' : '可能已被删除或下架。' }}</text><button v-if="!loading" class="ul-secondary" @click="load">重新加载</button></view>
+    <view v-if="!post" class="td-block">
+      <t-loading v-if="loading" theme="dots" text="正在加载" class="td-loading" />
+      <template v-else>
+        <t-empty icon="error-circle" description="帖子不存在或已下架" />
+        <view class="td-actions"><t-button variant="outline" @click="load">重新加载</t-button></view>
+      </template>
+    </view>
 
     <view v-if="post" class="composer-space" />
     <view v-if="post" class="composer">
-      <view v-if="replyTarget" class="composer-reply"><text>回复 {{ replyTarget.anonymousName }}</text><button class="composer-cancel" @click="replyTarget = null">取消</button></view>
+      <view v-if="replyTarget" class="composer-reply">
+        <text>回复 {{ replyTarget.anonymousName }}</text>
+        <t-button size="extra-small" variant="text" @click="replyTarget = null">取消</t-button>
+      </view>
       <view class="composer-row">
-        <input v-model="draft" class="composer-input" maxlength="500" confirm-type="send" aria-label="匿名回复" :placeholder="replyTarget ? `匿名回复 ${replyTarget.anonymousName}` : '匿名回复，友善发言'" @confirm="send">
-        <button class="composer-send" :disabled="sending || !draft.trim()" @click="send">发送</button>
+        <t-input v-model:value="draft" class="composer-input" :maxlength="500" confirm-type="send" borderless :placeholder="replyTarget ? `匿名回复 ${replyTarget.anonymousName}` : '匿名回复，友善发言'" @enter="send" />
+        <t-button theme="primary" size="small" :disabled="sending || !draft.trim()" :loading="sending" @click="send">发送</t-button>
       </view>
     </view>
+    <UserCardPopup />
   </view>
 </template>
 
 <script setup lang="ts">
-import RecruitmentIcon from '@/components/RecruitmentIcon.vue'
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { commentTreehole, getTreeholePost, hugTreehole, listTreeholeComments, reportReasons, reportTreehole, reportTreeholeComment, timeAgo, unhugTreehole, type TreeholeComment, type TreeholePost } from '@/api/treehole'
 import { ensureCampus } from '@/pages/buddy/guard'
 import AnonAvatar from '@/components/AnonAvatar.vue'
+import UserCardPopup from '@/components/UserCardPopup.vue'
 const post = ref<TreeholePost | null>(null)
 const comments = ref<TreeholeComment[]>([])
 const loading = ref(true)
@@ -127,34 +149,25 @@ function confirmReport(reason: string, comment?: TreeholeComment) {
 }
 </script>
 
-<style scoped src="./treehole-base.css"></style>
-<style scoped src="./treehole-ui.css"></style>
-
-<style scoped src="../../components/refined-mobile.css"></style>
 <style scoped>
-.thread { display: grid; gap: 12px; }
-.thread-head { display: grid; gap: 3px; }
-.thread-empty { padding: 14px 0; color: var(--rf-muted); font-size: 13px; text-align: center; }
-.thread-item { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding-top: 12px; border-top: 1px solid var(--rf-line); }
-.thread-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--rf-muted); background: var(--rf-soft); font-size: 13px; font-weight: 750; }
-.thread-avatar.is-host { color: #fff; background: var(--rf-accent); }
-.thread-body { display: grid; gap: 4px; min-width: 0; }
+.hole-detail { padding-bottom: 0; }
+.hole-post-head { display: flex; align-items: center; gap: 12px; }
+.hole-post-who { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.hole-post-name { color: var(--td-text-color-primary); font: var(--td-font-title-medium); }
+.hole-post-content { display: block; margin-top: 16px; color: var(--td-text-color-primary); font: var(--td-font-body-large); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hole-post-actions { display: flex; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--td-component-stroke); }
+.thread { display: block; }
+.thread-avatar { --td-avatar-bg-color: var(--td-bg-color-secondarycontainer); --td-avatar-content-color: var(--td-text-color-secondary); font-weight: 600; }
+.thread-avatar.is-host { --td-avatar-bg-color: var(--td-brand-color); --td-avatar-content-color: var(--td-text-color-anti); }
 .thread-meta { display: flex; align-items: center; gap: 6px; }
-.thread-name { color: var(--rf-ink); font-size: 13px; font-weight: 700; }
-.thread-name.is-host { color: var(--rf-accent); }
-.thread-report { margin: 0 0 0 8px; padding: 0 2px; min-height: 28px; border: 0; background: transparent; color: var(--rf-muted); font-size: 12px; line-height: 28px; }
-.thread-report::after { border: none; }
-.thread-mine { padding: 0 6px; border-radius: 5px; color: #2f6b52; background: #dcefe4; font-size: 10px; }
-.thread-time { margin-left: auto; color: var(--rf-muted); font-size: 11px; }
-.thread-text { color: #40394a; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
-.thread-reply-to { color: var(--rf-accent); font-weight: 650; }
-.composer-space { height: 76px; }
-.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; gap: 6px; padding: 9px max(14px, calc((100% - 760px) / 2)) calc(9px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #ebe3ee; background: var(--rf-surface); box-shadow: 0 -4px 14px var(--rf-ink)12; }
-.composer-reply { display: flex; align-items: center; justify-content: space-between; color: var(--rf-accent); font-size: 12px; }
-.composer-cancel { margin: 0; padding: 0 6px; color: var(--rf-muted); background: transparent; font-size: 12px; line-height: 24px; }
-.composer-cancel::after, .composer-send::after { border: 0; }
-.composer-row { display: flex; gap: 8px; }
-.composer-input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--rf-line); border-radius: 12px; background: #fff; font-size: 14px; }
-.composer-send { flex-shrink: 0; min-width: 64px; height: 40px; margin: 0; border-radius: 12px; color: #fff; background: var(--rf-accent); font-size: 14px; font-weight: 700; line-height: 40px; }
-.composer-send[disabled] { opacity: .5; }
+.thread-name { color: var(--td-text-color-primary); font: var(--td-font-title-small); }
+.thread-name.is-host { color: var(--td-brand-color); }
+.thread-text { color: var(--td-text-color-primary); font: var(--td-font-body-medium); overflow-wrap: anywhere; }
+.thread-reply-to { color: var(--td-brand-color); }
+.thread-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.composer-space { height: 72px; }
+.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--td-component-stroke); background: var(--td-bg-color-container); }
+.composer-reply { display: flex; align-items: center; justify-content: space-between; color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.composer-row { display: flex; align-items: center; gap: 8px; }
+.composer-input { flex: 1; border-radius: var(--td-radius-default); background: var(--td-bg-color-secondarycontainer); --td-input-vertical-padding: 8px; }
 </style>

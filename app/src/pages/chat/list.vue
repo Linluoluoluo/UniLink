@@ -1,46 +1,69 @@
 <template>
-  <view class="page refined-page ul-page messages-page">
-    <view class="ul-page-header messages-heading">
-      <text class="ul-title">消息</text>
-      <view v-if="ready && tab === 'direct'" class="message-actions">
-        <button class="ul-secondary" @click="open('/pages/chat/blocks')">黑名单</button>
-      </view>
-    </view>
+  <view class="td-page messages-page">
     <template v-if="ready">
-      <view class="message-tabs rf-tabs" aria-label="消息分类">
-        <button v-for="item in tabs" :key="item.key" :aria-pressed="tab === item.key" @click="selectTab(item.key)">
-          {{ item.label }}<text v-if="item.key === 'direct' && chat.unread" class="tab-dot">{{ chat.unread > 99 ? '99+' : chat.unread }}</text>
-        </button>
+      <t-tabs :value="tab" :swipeable="false" :space-evenly="true" @change="onTabChange">
+        <t-tab-panel value="direct" label="私聊" :badge-props="chat.unread ? { count: chat.unread, maxCount: 99 } : {}" />
+        <t-tab-panel value="treehole" label="树洞" />
+        <t-tab-panel value="notices" label="通知" />
+      </t-tabs>
+
+      <view v-if="loadError" class="td-block">
+        <t-empty icon="error-circle" description="消息暂时没有加载出来" />
+        <view class="td-actions"><t-button theme="primary" variant="outline" @click="load">重试</t-button></view>
       </view>
-      <view v-if="loadError" class="ul-panel ul-state"><text class="ul-state-title">消息暂时没有加载出来</text><button class="ul-secondary" @click="load">重试</button></view>
+
       <template v-if="tab === 'direct'">
-        <view v-if="!conversations.length && !loading && !loadError" class="ul-panel ul-state">
-          <text class="ul-state-title">还没有私聊</text>
-          <text class="ul-muted">在同伴邀约、队伍里点同学头像，就能查看名片并发起私聊。</text>
+        <t-empty v-if="!conversations.length && !loading && !loadError" icon="chat" description="还没有私聊。在同伴邀约、队伍里点同学头像，就能查看名片并发起私聊。" />
+        <t-cell-group v-if="conversations.length" theme="card" class="conversation-group">
+          <t-cell
+            v-for="item in conversations"
+            :key="item.id"
+            :title="item.peerNickname"
+            :description="item.lastContent || '还没有消息'"
+            hover
+            @click="open('/pages/chat/room?conversationId=' + item.id)"
+          >
+            <template #left-icon>
+              <t-badge :count="item.unreadCount" :max-count="99" :offset="[4, 4]">
+                <UserAvatar :user-id="item.peerUserId" :nickname="item.peerNickname" :avatar="item.peerAvatar" :size="44" />
+              </t-badge>
+            </template>
+            <template #note>
+              <view class="conversation-meta">
+                <text v-if="item.lastAt">{{ displayTime(item.lastAt) }}</text>
+                <text v-if="statusLabel(item)" :class="{ 'is-attention': item.awaitingMyReply }">{{ statusLabel(item) }}</text>
+              </view>
+            </template>
+          </t-cell>
+        </t-cell-group>
+        <view v-if="conversations.length < conversationTotal && !loadError" class="td-actions">
+          <t-button variant="outline" :loading="loading" @click="loadDirect(true)">加载更多私聊</t-button>
         </view>
-        <button v-for="item in conversations" :key="item.id" class="message-card" @click="open('/pages/chat/room?conversationId=' + item.id)">
-          <view class="avatar-wrap">
-            <UserAvatar :user-id="item.peerUserId" :nickname="item.peerNickname" :avatar="item.peerAvatar" :size="44" />
-            <text v-if="item.unreadCount" class="unread-badge">{{ item.unreadCount > 99 ? '99+' : item.unreadCount }}</text>
-          </view>
-          <view class="message-copy"><text class="message-name">{{ item.peerNickname }}</text><text class="message-preview" :class="{ 'is-unread': item.unreadCount }">{{ item.lastContent || '还没有消息' }}</text></view>
-          <view class="message-meta"><text v-if="item.lastAt">{{ displayTime(item.lastAt) }}</text><text :class="{ 'status-attention': item.awaitingMyReply }">{{ statusLabel(item) }}</text></view>
-        </button>
-        <button v-if="conversations.length < conversationTotal && !loadError" class="ul-secondary" :disabled="loading" @click="loadDirect(true)">加载更多私聊</button>
+        <t-cell-group theme="card" class="conversation-group">
+          <t-cell title="黑名单" left-icon="user-blocked" arrow hover @click="open('/pages/chat/blocks')" />
+        </t-cell-group>
       </template>
+
       <TreeholeFeed v-if="tab === 'treehole'" ref="treehole" />
+
       <template v-if="tab === 'notices'">
-        <view v-if="!notices.length && !loading && !loadError" class="ul-panel ul-state"><text class="ul-state-title">暂无通知</text></view>
-        <view v-for="notice in notices" :key="notice.id" class="message-card notice-card">
-          <text class="ul-avatar" aria-hidden="true">!</text>
-          <view class="message-copy"><text class="message-name">{{ notice.title }}</text><text class="message-preview">{{ notice.message }}</text></view>
-          <button v-if="notice.state === 'pending'" class="ul-secondary" :disabled="reading" @click="markRead(notice.id)">标为已读</button>
-        </view>
+        <t-empty v-if="!notices.length && !loading && !loadError" icon="notification" description="暂无通知" />
+        <t-cell-group v-if="notices.length" theme="card" class="conversation-group">
+          <t-cell v-for="notice in notices" :key="notice.id" :title="notice.title" :description="notice.message" left-icon="notification" align="top">
+            <template #note>
+              <t-button v-if="notice.state === 'pending'" size="extra-small" variant="outline" :disabled="reading" @click="markRead(notice.id)">标为已读</t-button>
+            </template>
+          </t-cell>
+        </t-cell-group>
       </template>
-      <text v-if="loading && tab !== 'treehole'" class="messages-loading" role="status">正在加载消息…</text>
+
+      <view v-if="loading && tab !== 'treehole'" class="td-loading"><t-loading theme="dots" text="正在加载" /></view>
       <CoreProductNav active="messages" :student="student" />
     </template>
-    <view v-else-if="loadError" class="ul-panel ul-state"><text class="ul-state-title">暂时无法打开消息</text><button class="ul-secondary" @click="show">重试</button></view>
+    <view v-else-if="loadError" class="td-block">
+      <t-empty icon="error-circle" description="暂时无法打开消息" />
+      <view class="td-actions"><t-button theme="primary" @click="show">重试</t-button></view>
+    </view>
   </view>
 </template>
 
@@ -116,6 +139,10 @@ function load() {
   if (tab.value === 'treehole') return treehole.value?.reload()
   return loadNoticeList()
 }
+function onTabChange(context: { value: string | number }) {
+  const next = tabs.find(item => item.key === context.value)?.key
+  if (next) selectTab(next)
+}
 function selectTab(value: Tab) {
   if (tab.value === value) return
   tab.value = value
@@ -152,31 +179,11 @@ onShow(show)
 onHide(() => { visible = false })
 </script>
 
-<style scoped src="../buddy/buddy-ui.css"></style>
 <style scoped>
-.page.ul-page.messages-page { max-width: 760px; min-height: calc(100vh - var(--window-top, 44px)); gap: 10px; }
-.messages-heading { align-items: center; }
-.message-actions { display: flex; gap: 6px; }
-.message-actions button { min-height: 40px; padding: 0 12px; font-size: 12px; }
-.message-tabs { display: flex; gap: 4px; margin: 4px 0; padding: 4px; border-radius: 13px; background: #e9eeea; }
-.message-tabs button { display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-height: 42px; margin: 0; padding: 0 2px; border-radius: 9px; color: #4e6357; background: transparent; font-size: 13px; line-height: 1.3; }
-.message-tabs button[aria-pressed="true"] { color: #205e48; background: #fff; font-weight: 700; }
-.message-tabs button::after { border: 0; }
-.message-card::after { display: none; }
-.tab-dot { min-width: 16px; padding: 0 4px; border-radius: 9px; color: #fff; background: #a62d48; font-size: 10px; line-height: 16px; text-align: center; }
-.message-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 66px; margin: 0; padding: 10px 13px; border: 1px solid #e2eae2; border-radius: 13px; background: #fff; color: #253c30; text-align: left; line-height: 1.45; }
-.avatar-wrap { position: relative; display: flex; }
-.unread-badge { position: absolute; z-index: 2; top: -4px; right: -6px; min-width: 16px; padding: 0 4px; border: 2px solid #fff; border-radius: 10px; color: #fff; background: #a62d48; font-size: 10px; line-height: 16px; text-align: center; }
-.message-copy { min-width: 0; }
-.message-name, .message-preview, .message-meta text { display: block; }
-.message-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
-.message-preview { overflow: hidden; margin-top: 3px; color: #587064; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.message-preview.is-unread { color: #253c30; font-weight: 600; }
-.notice-card .message-preview { white-space: normal; overflow-wrap: anywhere; }
-.notice-card button { min-height: 38px; padding: 0 7px; font-size: 11px; }
-.message-meta { color: #587064; font-size: 10px; text-align: right; }
-.status-attention { color: #a62d48; font-weight: 700; }
-.messages-loading { color: #587064; font-size: 12px; text-align: center; }
+.messages-page { padding-bottom: 0; }
+.conversation-group { display: block; margin-top: 12px; }
+.conversation-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--td-text-color-placeholder); font: var(--td-font-body-small); white-space: nowrap; }
+.conversation-group :deep(.t-cell__description) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-group :deep(.t-cell__title) { min-width: 0; }
+.conversation-meta .is-attention { color: var(--td-error-color-6); font-weight: 600; }
 </style>
-
-<style scoped src="../../components/refined-mobile.css"></style>
