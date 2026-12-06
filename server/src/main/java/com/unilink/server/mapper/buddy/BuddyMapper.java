@@ -25,7 +25,11 @@ public interface BuddyMapper extends BaseMapper<Post> {
         <if test="mode == 'participating'">AND EXISTS (SELECT 1 FROM post_member m WHERE m.school_id=#{schoolId} AND m.post_id=p.id AND m.user_id=#{userId} AND m.state='joined')</if>
         """;
 
-    @Select("<script>SELECT p.* " + FILTER + " ORDER BY p.activity_time DESC, p.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    /** 招募中按开始时间由近到远分页（客户端按日期升序分组，第一页必须是最近的活动）；其余列表仍按时间倒序。 */
+    @Select("<script>SELECT p.* " + FILTER + " ORDER BY <choose>"
+            + "<when test=\"mode == 'active'\">p.activity_time ASC, p.id ASC</when>"
+            + "<otherwise>p.activity_time DESC, p.id DESC</otherwise></choose>"
+            + " LIMIT #{limit} OFFSET #{offset}</script>")
     List<Post> posts(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
             @Param("mode") String mode, @Param("category") String category,
             @Param("now") LocalDateTime now, @Param("offset") int offset, @Param("limit") int limit);
