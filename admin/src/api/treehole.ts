@@ -15,12 +15,15 @@ export interface TreeholeReport {
   targetType: 'post' | 'comment'; commentId: string | null; commentContent: string | null
   commentAnonymousName: string | null; commentHidden: boolean; commentCreatedAt: string | null
   commentAuthorNickname: string | null; commentAuthorEmail: string | null
+  /** 被举报帖子的配图地址（/treehole/images/xx.jpg），落盘前已去除 EXIF。 */
+  postImages?: string[]
 }
 export interface TreeholeAdminPost {
   id: string; authorId: string; authorNickname: string; authorEmail: string
   anonymousNickname: string; content: string; hugCount: number
   hidden: boolean; moderationReason: string | null; createdAt: string
   topic: string | null; commentCount: number
+  images?: string[]
 }
 export interface TreeholeAdminComment {
   id: string; postId: string; authorId: string; authorNickname: string; authorEmail: string

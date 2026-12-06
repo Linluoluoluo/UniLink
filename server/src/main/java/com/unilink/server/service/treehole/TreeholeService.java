@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class TreeholeService {
@@ -28,6 +29,8 @@ public class TreeholeService {
     public static final List<String> TOPICS = List.of("日常", "学业", "情感", "求助", "吐槽", "失物招领");
     private static final Set<String> SORTS = Set.of("latest", "hot", "replied");
     private static final String HOST_NAME = "洞主";
+    static final String IMAGE_PATH = "/treehole/images/";
+    static final int MAX_IMAGES = 3;
 
     private final TreeholeMapper mapper;
     private final SchoolMapper schools;
@@ -36,6 +39,7 @@ public class TreeholeService {
     @Autowired private com.unilink.server.service.activity.ActivityService workflows;
     @Autowired private PostInteractionMapper interactions;
     @Autowired(required = false) private com.unilink.server.service.UserModerationService moderation;
+    @Autowired(required = false) private TreeholeImageStorage images;
 
     @Autowired
     public TreeholeService(TreeholeMapper mapper, SchoolMapper schools) {
@@ -81,14 +85,75 @@ public class TreeholeService {
         Long authorId = UserContext.requireUserId();
         if (moderation != null) { moderation.requireCanSpeak(authorId); }
         if(Boolean.TRUE.equals(mapper.banned(schoolId,authorId))) throw new BizException(ErrorCode.FORBIDDEN,"你的树洞发言权限已暂停，其他模块不受影响");
+        String content = req.content() == null ? "" : req.content().trim();
+        List<String> imageNames = imageNames(req.images());
+        if (content.isEmpty() && imageNames.isEmpty()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "写点什么或配一张图片吧");
+        }
         Post post = new Post();
         post.setSchoolId(schoolId); post.setAuthorId(authorId); post.setType("treehole");
-        post.setTitle(""); post.setContent(req.content());
+        post.setTitle(""); post.setContent(content);
+        post.setImages(imagesJson(imageNames));
         post.setTopic(topic(req.topic()));
         post.setStatus("visible"); post.setHidden(false); post.setHugCount(0); post.setCommentCount(0);
         post.setAnonymousNickname(nickname());
         mapper.insert(post);
         return toVO(post, false);
+    }
+
+    /** 树洞配图先上传拿到地址再随帖子提交；被暂停树洞发言的同学同样不能上传。 */
+    public ImageVO uploadImage(MultipartFile file) {
+        Long schoolId = school();
+        Long userId = UserContext.requireUserId();
+        if (moderation != null) { moderation.requireCanSpeak(userId); }
+        if (Boolean.TRUE.equals(mapper.banned(schoolId, userId))) {
+            throw new BizException(ErrorCode.FORBIDDEN, "你的树洞发言权限已暂停，其他模块不受影响");
+        }
+        return new ImageVO(IMAGE_PATH + requireImages().store(file));
+    }
+
+    public TreeholeImageStorage.StoredImage image(String name) {
+        return requireImages().load(name);
+    }
+
+    private TreeholeImageStorage requireImages() {
+        if (images == null) { throw new BizException(ErrorCode.BAD_REQUEST, "图片服务未启用"); }
+        return images;
+    }
+
+    /** 接受上传接口返回的地址或纯文件名，去重后校验文件确实存在，防止引用任意路径。 */
+    private List<String> imageNames(List<String> raw) {
+        if (raw == null || raw.isEmpty()) { return List.of(); }
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (String value : raw) {
+            if (value == null || value.isBlank()) { continue; }
+            String name = value.trim();
+            int slash = name.lastIndexOf('/');
+            if (slash >= 0) { name = name.substring(slash + 1); }
+            if (!requireImages().exists(name)) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "图片不存在，请重新上传");
+            }
+            names.add(name);
+        }
+        if (names.size() > MAX_IMAGES) { throw new BizException(ErrorCode.BAD_REQUEST, "最多上传 3 张图片"); }
+        return List.copyOf(names);
+    }
+
+    /** 文件名只含 [0-9a-f.] 与扩展名，直接拼成 JSON 数组无需转义。 */
+    static String imagesJson(List<String> names) {
+        if (names.isEmpty()) { return null; }
+        StringJoiner json = new StringJoiner("\",\"", "[\"", "\"]");
+        names.forEach(json::add);
+        return json.toString();
+    }
+
+    /** 从 images 列解析出合法文件名并转成可访问地址；只认严格的文件名格式，其他内容一律忽略。 */
+    static List<String> imageUrls(String json) {
+        if (json == null || json.isBlank()) { return List.of(); }
+        List<String> urls = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[0-9a-f]{32}\\.(?:jpg|png|gif|webp)").matcher(json);
+        while (m.find()) { urls.add(IMAGE_PATH + m.group()); }
+        return urls;
     }
 
     public PageVO<TreeholePostVO> list(int page, int size) { return list(page, size, null, "latest"); }
@@ -308,13 +373,13 @@ public class TreeholeService {
     private TreeholePostVO toVO(TreeholeRow row, Set<Long> hugged) {
         return new TreeholePostVO(row.getId().toString(), row.getAnonymousNickname(), row.getContent(),
                 row.getHugCount() == null ? 0 : row.getHugCount(), hugged.contains(row.getId()), row.getCreatedAt(),
-                row.getTopic(), row.getCommentCount() == null ? 0 : row.getCommentCount());
+                row.getTopic(), row.getCommentCount() == null ? 0 : row.getCommentCount(), imageUrls(row.getImages()));
     }
 
     private TreeholePostVO toVO(Post post, boolean huggedByMe) {
         return new TreeholePostVO(post.getId().toString(), post.getAnonymousNickname(), post.getContent(),
                 post.getHugCount() == null ? 0 : post.getHugCount(), huggedByMe, post.getCreatedAt(),
-                post.getTopic(), post.getCommentCount() == null ? 0 : post.getCommentCount());
+                post.getTopic(), post.getCommentCount() == null ? 0 : post.getCommentCount(), imageUrls(post.getImages()));
     }
 
     private TreeholeReportVO toReportVO(ReportRow row) {
@@ -329,7 +394,8 @@ public class TreeholeService {
                 row.getCommentId() == null ? "post" : "comment",
                 row.getCommentId() == null ? null : row.getCommentId().toString(),
                 row.getCommentContent(), row.getCommentAnonymousName(), Boolean.TRUE.equals(row.getCommentHidden()),
-                row.getCommentCreatedAt(), row.getCommentAuthorNickname(), row.getCommentAuthorEmail());
+                row.getCommentCreatedAt(), row.getCommentAuthorNickname(), row.getCommentAuthorEmail(),
+                imageUrls(row.getPostImages()));
     }
 
     private TreeholeAdminPostVO toAdminPostVO(AdminPostRow row) {
@@ -337,6 +403,6 @@ public class TreeholeService {
                 row.getAuthorNickname(), row.getAuthorEmail(), row.getAnonymousNickname(), row.getContent(),
                 row.getHugCount() == null ? 0 : row.getHugCount(), Boolean.TRUE.equals(row.getHidden()),
                 row.getModerationReason(), row.getCreatedAt(), row.getTopic(),
-                row.getCommentCount() == null ? 0 : row.getCommentCount());
+                row.getCommentCount() == null ? 0 : row.getCommentCount(), imageUrls(row.getImages()));
     }
 }

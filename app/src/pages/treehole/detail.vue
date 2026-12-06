@@ -9,7 +9,8 @@
         </view>
         <t-tag size="small" variant="light" :theme="post.topic ? 'primary' : 'default'">{{ post.topic ? '#' + post.topic : '树洞' }}</t-tag>
       </view>
-      <text class="hole-post-content">{{ post.content }}</text>
+      <text v-if="post.content" class="hole-post-content">{{ post.content }}</text>
+      <HoleImages :images="post.images" layout="detail" />
       <view class="hole-post-actions">
         <t-button size="small" :variant="post.huggedByMe ? 'base' : 'outline'" :theme="post.huggedByMe ? 'danger' : 'default'" :icon="post.huggedByMe ? 'heart-filled' : 'heart'" shape="round" @click="toggleHug">抱抱 {{ post.hugCount }}</t-button>
         <view class="td-spacer" />
@@ -73,6 +74,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app'
 import { commentTreehole, getTreeholePost, hugTreehole, listTreeholeComments, reportReasons, reportTreehole, reportTreeholeComment, timeAgo, unhugTreehole, type TreeholeComment, type TreeholePost } from '@/api/treehole'
 import { ensureCampus } from '@/pages/buddy/guard'
 import AnonAvatar from '@/components/AnonAvatar.vue'
+import HoleImages from '@/components/HoleImages.vue'
 import UserCardPopup from '@/components/UserCardPopup.vue'
 const post = ref<TreeholePost | null>(null)
 const comments = ref<TreeholeComment[]>([])

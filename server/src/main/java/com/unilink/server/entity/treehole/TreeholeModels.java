@@ -17,6 +17,7 @@ public final class TreeholeModels {
         private LocalDateTime createdAt;
         private String topic;
         private Integer commentCount;
+        private String images;
     }
 
     /** 管理后台查询行：可溯源真实发帖人 */
@@ -34,6 +35,7 @@ public final class TreeholeModels {
         private LocalDateTime createdAt;
         private String topic;
         private Integer commentCount;
+        private String images;
     }
 
     /** 举报查询行：前台不暴露，仅供管理后台 */
@@ -69,5 +71,6 @@ public final class TreeholeModels {
         private Long commentAuthorId;
         private String commentAuthorNickname;
         private String commentAuthorEmail;
+        private String postImages;
     }
 }

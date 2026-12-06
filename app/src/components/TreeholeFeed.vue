@@ -25,7 +25,8 @@
           </view>
           <t-tag v-if="post.topic" size="small" variant="light" theme="primary">#{{ post.topic }}</t-tag>
         </view>
-        <text class="hole-card-content">{{ post.content }}</text>
+        <text v-if="post.content" class="hole-card-content">{{ post.content }}</text>
+        <HoleImages :images="post.images" layout="feed" />
         <view class="hole-card-actions" @click.stop>
           <t-button size="small" variant="text" :theme="post.huggedByMe ? 'danger' : 'default'" :icon="post.huggedByMe ? 'heart-filled' : 'heart'" @click="toggleHug(post)">抱抱 {{ post.hugCount }}</t-button>
           <t-button size="small" variant="text" icon="chat" @click="open(post.id)">{{ post.commentCount ? `${post.commentCount} 条回复` : '回复' }}</t-button>
@@ -42,6 +43,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import AnonAvatar from '@/components/AnonAvatar.vue'
+import HoleImages from '@/components/HoleImages.vue'
 import { hugTreehole, listTreeholePosts, timeAgo, treeholeSorts, treeholeTopics, unhugTreehole, type TreeholePost, type TreeholeSort } from '@/api/treehole'
 
 const posts = ref<TreeholePost[]>([])

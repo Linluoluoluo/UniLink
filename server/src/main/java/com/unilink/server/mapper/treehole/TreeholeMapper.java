@@ -18,7 +18,7 @@ public interface TreeholeMapper extends BaseMapper<Post> {
     String FEED_FILTER = "FROM post p WHERE p.school_id=#{schoolId} AND p.type='treehole' AND p.hidden=FALSE"
             + "<if test=\"topic != null and topic != ''\"> AND p.topic=#{topic}</if>";
 
-    @Select("<script>SELECT p.id,p.anonymous_nickname,p.content,p.hug_count,p.hidden,p.created_at,p.topic,p.comment_count "
+    @Select("<script>SELECT p.id,p.anonymous_nickname,p.content,p.hug_count,p.hidden,p.created_at,p.topic,p.comment_count,p.images "
             + FEED_FILTER
             + "<choose><when test=\"sort == 'hot'\"> ORDER BY (p.hug_count + p.comment_count * 2) DESC,p.created_at DESC,p.id DESC</when>"
             + "<when test=\"sort == 'replied'\"> ORDER BY COALESCE(p.last_commented_at,p.created_at) DESC,p.id DESC</when>"
@@ -77,7 +77,7 @@ public interface TreeholeMapper extends BaseMapper<Post> {
             + "c.content comment_content,c.anonymous_name comment_anonymous_name,c.hidden comment_hidden,"
             + "c.created_at comment_created_at,c.author_id comment_author_id,cu.nickname comment_author_nickname,"
             + "cu.email comment_author_email,"
-            + "p.content post_content,p.topic post_topic,p.hidden post_hidden,p.moderation_reason post_moderation_reason,"
+            + "p.content post_content,p.images post_images,p.topic post_topic,p.hidden post_hidden,p.moderation_reason post_moderation_reason,"
             + "p.created_at post_created_at,p.author_id post_author_id,au.nickname post_author_nickname,"
             + "au.email post_author_email,"
             + "(SELECT COUNT(*) FROM post_report rr WHERE rr.school_id=r.school_id AND rr.post_id=r.post_id"
@@ -107,7 +107,7 @@ public interface TreeholeMapper extends BaseMapper<Post> {
             @Param("action") String action, @Param("note") String note, @Param("now") LocalDateTime now);
 
     @Select("SELECT p.id,p.author_id,u.nickname author_nickname,u.email author_email,p.anonymous_nickname,"
-            + "p.content,p.hug_count,p.hidden,p.moderation_reason,p.created_at,p.topic,p.comment_count FROM post p"
+            + "p.content,p.hug_count,p.hidden,p.moderation_reason,p.created_at,p.topic,p.comment_count,p.images FROM post p"
             + " JOIN unilink_user u ON u.id=p.author_id AND u.school_id=p.school_id"
             + " WHERE p.school_id=#{schoolId} AND p.type='treehole'"
             + " ORDER BY p.created_at DESC,p.id DESC LIMIT #{limit} OFFSET #{offset}")

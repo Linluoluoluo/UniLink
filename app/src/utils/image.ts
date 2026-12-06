@@ -118,6 +118,33 @@ export function chooseChatImage(): Promise<string> {
   })
 }
 
+/**
+ * 一次选多张图片（树洞配图等），H5 同样用 Compressor.js 压缩并重新编码（顺带去掉 EXIF），GIF 保持原样。
+ */
+export function chooseCompressedImages(count: number): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    uni.chooseImage({
+      count: Math.max(1, count),
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: (res) => {
+        const files: unknown = res.tempFiles
+        const list = Array.isArray(files) ? files : []
+        const paths = Array.isArray(res.tempFilePaths) ? res.tempFilePaths : [res.tempFilePaths]
+        const tasks = paths.slice(0, count).map((path: string, index: number) => {
+          const file: unknown = list[index]
+          if (typeof File !== 'undefined' && file instanceof File && file.type !== 'image/gif') {
+            return compressFile(file)
+          }
+          return Promise.resolve(path)
+        })
+        Promise.all(tasks).then(resolve).catch(reject)
+      },
+      fail: reject,
+    })
+  })
+}
+
 function compressFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     new Compressor(file, {

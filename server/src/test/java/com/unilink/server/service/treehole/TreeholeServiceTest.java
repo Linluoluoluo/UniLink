@@ -73,6 +73,36 @@ class TreeholeServiceTest {
         assertNoIdentityFields(TreeholePostVO.class);
     }
 
+    @Test void createKeepsUploadedImagesAndAllowsImageOnlyPost() {
+        TreeholeImageStorage storage = mock(TreeholeImageStorage.class);
+        String name = "0123456789abcdef0123456789abcdef.jpg";
+        when(storage.exists(name)).thenReturn(true);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "images", storage);
+
+        TreeholePostVO vo = service.create(new CreateReq("  ", "日常", List.of("/treehole/images/" + name, name)));
+
+        Post saved = createdPost();
+        assertEquals("", saved.getContent());
+        assertEquals("[\"" + name + "\"]", saved.getImages());
+        assertEquals(List.of("/treehole/images/" + name), vo.images());
+        assertNoIdentityFields(TreeholePostVO.class);
+    }
+
+    @Test void createRejectsEmptyPostAndUnknownImages() {
+        TreeholeImageStorage storage = mock(TreeholeImageStorage.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "images", storage);
+        assertThrows(BizException.class, () -> service.create(new CreateReq(" ", null, List.of())));
+        assertThrows(BizException.class,
+                () -> service.create(new CreateReq("看图", null, List.of("../../etc/passwd"))));
+        verify(mapper, never()).insert(any(Post.class));
+    }
+
+    @Test void imageUrlsIgnoreAnythingButStrictFileNames() {
+        assertEquals(List.of(), TreeholeService.imageUrls(null));
+        assertEquals(List.of("/treehole/images/0123456789abcdef0123456789abcdef.png"),
+                TreeholeService.imageUrls("[\"0123456789abcdef0123456789abcdef.png\",\"../x.exe\"]"));
+    }
+
     @Test void unverifiedUserCannotPost() {
         UserContext.set(2L, 1L, "user", "pending");
         assertEquals(40300, assertThrows(BizException.class, () -> service.create(new CreateReq("x"))).getCode());

@@ -8,7 +8,7 @@
           <div class="table-heading"><div class="report-filter"><h2>举报队列</h2><el-radio-group v-model="statusFilter" size="small" @change="reset"><el-radio-button value="">全部</el-radio-button><el-radio-button value="pending">待处理</el-radio-button><el-radio-button value="handled">已处理</el-radio-button></el-radio-group></div><span>仅展示所选学校 · 每页 20 条</span></div>
           <el-table v-loading="loading" :data="reports">
             <template #empty><el-empty :description="schoolId === null ? '选择学校后查看举报' : '暂无举报'" :image-size="85" /></template>
-            <el-table-column label="被举报内容" min-width="280"><template #default="{ row }"><div class="report-content"><div class="report-content-head"><el-tag size="small" :type="row.targetType === 'comment' ? 'warning' : 'primary'" effect="plain">{{ row.targetType === 'comment' ? '回复' : '帖子' }}</el-tag><span class="row-title">{{ row.targetType === 'comment' ? row.commentAnonymousName : row.anonymousNickname }}</span><el-tag v-if="row.targetType === 'comment' ? row.commentHidden : row.postHidden" type="info" size="small">已下架</el-tag><el-tag v-if="row.reportCount > 1" type="danger" size="small" effect="plain">被举报 {{ row.reportCount }} 次</el-tag></div><div class="post-preview">{{ row.targetType === 'comment' ? (row.commentContent ?? '回复已删除') : (row.postContent ?? '帖子已删除') }}</div><div v-if="row.targetType === 'comment'" class="row-note">所在帖子：{{ row.postContent ?? '帖子已删除' }}</div></div></template></el-table-column>
+            <el-table-column label="被举报内容" min-width="280"><template #default="{ row }"><div class="report-content"><div class="report-content-head"><el-tag size="small" :type="row.targetType === 'comment' ? 'warning' : 'primary'" effect="plain">{{ row.targetType === 'comment' ? '回复' : '帖子' }}</el-tag><span class="row-title">{{ row.targetType === 'comment' ? row.commentAnonymousName : row.anonymousNickname }}</span><el-tag v-if="row.targetType === 'comment' ? row.commentHidden : row.postHidden" type="info" size="small">已下架</el-tag><el-tag v-if="row.reportCount > 1" type="danger" size="small" effect="plain">被举报 {{ row.reportCount }} 次</el-tag></div><div class="post-preview">{{ row.targetType === 'comment' ? (row.commentContent ?? '回复已删除') : (row.postContent || (row.postImages?.length ? '（仅配图）' : '帖子已删除')) }}</div><div v-if="row.targetType !== 'comment' && row.postImages?.length" class="hole-thumbs"><el-image v-for="img in row.postImages" :key="img" class="hole-thumb" :src="imageSrc(img)" :preview-src-list="row.postImages.map(imageSrc)" fit="cover" preview-teleported /></div><div v-if="row.targetType === 'comment'" class="row-note">所在帖子：{{ row.postContent ?? '帖子已删除' }}</div></div></template></el-table-column>
             <el-table-column label="举报原因" min-width="110"><template #default="{ row }"><el-tag type="danger">{{ row.reason }}</el-tag></template></el-table-column>
             <el-table-column label="举报人" min-width="140"><template #default="{ row }"><div class="person"><span class="person-avatar">{{ Array.from(row.reporterNickname)[0] }}</span><span>{{ row.reporterNickname }}</span></div></template></el-table-column>
             <el-table-column label="状态" width="95"><template #default="{ row }"><el-tag :type="row.status === 'pending' ? 'warning' : 'success'">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
@@ -25,7 +25,7 @@
           <div class="table-heading"><h2>树洞帖子</h2><span>真实发帖人仅管理后台可见 · 每页 20 条</span></div>
           <el-table v-loading="loading" :data="posts">
             <template #empty><el-empty :description="schoolId === null ? '选择学校后查看帖子' : '这个学校还没有树洞帖子'" :image-size="85" /></template>
-            <el-table-column label="内容" min-width="240"><template #default="{ row }"><div class="post-preview">{{ row.content }}</div></template></el-table-column>
+            <el-table-column label="内容" min-width="240"><template #default="{ row }"><div class="post-preview">{{ row.content || (row.images?.length ? '（仅配图）' : '') }}</div><div v-if="row.images?.length" class="hole-thumbs"><el-image v-for="img in row.images" :key="img" class="hole-thumb" :src="imageSrc(img)" :preview-src-list="row.images.map(imageSrc)" fit="cover" preview-teleported /></div></template></el-table-column>
             <el-table-column label="匿名昵称" min-width="150"><template #default="{ row }"><div class="person"><span class="person-avatar">🎭</span><span class="row-title">{{ row.anonymousNickname }}</span></div></template></el-table-column>
             <el-table-column label="话题" width="90"><template #default="{ row }"><span class="row-note">{{ row.topic ? '#' + row.topic : '—' }}</span></template></el-table-column>
             <el-table-column label="互动" width="110"><template #default="{ row }"><span class="row-number">🤗 {{ row.hugCount }} · 💬 {{ row.commentCount }}</span></template></el-table-column>
@@ -66,7 +66,8 @@
       <div class="dialog-section">{{ resolveTarget?.targetType === 'comment' ? '所在帖子原文' : '被举报的帖子原文' }}</div>
       <div v-if="resolveTarget" class="reported-post">
         <div class="reported-post-head"><strong>{{ resolveTarget.anonymousNickname }}</strong><span v-if="resolveTarget.postTopic" class="row-note">#{{ resolveTarget.postTopic }}</span><el-tag :type="resolveTarget.postHidden ? 'info' : 'success'" size="small">{{ resolveTarget.postHidden ? '已下架' : '前台可见' }}</el-tag></div>
-        <p class="reported-post-body">{{ resolveTarget.postContent ?? '帖子已删除，无法查看原文' }}</p>
+        <p class="reported-post-body">{{ resolveTarget.postContent || (resolveTarget.postImages?.length ? '（该帖只有配图）' : '帖子已删除，无法查看原文') }}</p>
+        <div v-if="resolveTarget.postImages?.length" class="hole-thumbs is-large"><el-image v-for="img in resolveTarget.postImages" :key="img" class="hole-thumb" :src="imageSrc(img)" :preview-src-list="resolveTarget.postImages.map(imageSrc)" fit="cover" preview-teleported /></div>
         <dl class="review-detail-list"><div><dt>真实发帖人</dt><dd>{{ resolveTarget.postAuthorNickname ?? '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ resolveTarget.postAuthorEmail ?? '—' }}</dd></div><div><dt>发布时间</dt><dd>{{ formatTime(resolveTarget.postCreatedAt ?? '') }}</dd></div></dl>
         <p v-if="resolveTarget.postModerationReason" class="row-note">下架原因：{{ resolveTarget.postModerationReason }}</p>
         <h3 class="trace-title">评论 · {{ resolveComments.length }}</h3>
@@ -99,7 +100,10 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import SchoolScope from '@/components/SchoolScope.vue'
+import { API_BASE_URL } from '@/config'
 import { actionLabel, hideTreeholeComment, listTreeholeComments, listTreeholePosts, listTreeholeReports, resolveTreeholeReport, statusLabel, type TreeholeAdminComment, type TreeholeAdminPost, type TreeholeReport } from '@/api/treehole'
+
+function imageSrc(path: string): string { return /^https?:\/\//.test(path) ? path : `${API_BASE_URL}${path}` }
 const schoolId = ref<number | null>(null)
 const tab = ref('reports')
 const statusFilter = ref('')
@@ -175,6 +179,9 @@ async function submitResolve() {
 function formatTime(s: string): string { return s ? s.replace('T', ' ').slice(0, 19) : '-' }
 </script>
 <style scoped>
+.hole-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hole-thumb { width: 56px; height: 56px; border-radius: 6px; background: #f2f3f5; }
+.hole-thumbs.is-large .hole-thumb { width: 96px; height: 96px; }
 @import './buddy-ui.css';
 .report-filter { display: flex; align-items: center; gap: 18px; }.report-filter h2 { margin: 0; }
 .post-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #65758f; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
