@@ -14,8 +14,8 @@
       </t-tabs>
 
       <template v-if="matchingOpen">
-        <t-cell-group theme="card" :title="`我的意向 · ${myIntents.length} 条有效`" class="group">
-          <t-cell v-if="!myIntents.length" title="还没有意向" description="发布你想做的事，系统会同时匹配其他意向和帖子。" />
+        <t-cell-group theme="card" :title="`我的意向 · ${myIntents.length + myMatchingPosts.length} 条有效`" class="group">
+          <t-cell v-if="!myIntents.length && !myMatchingPosts.length" title="还没有意向" description="发布你想做的事，系统会同时匹配其他意向和帖子。" />
           <t-cell v-for="intent in myIntents" :key="intent.id" :title="intent.activityProject" :description="intentSummary(intent)">
             <template #note>
               <view class="intent-note">
@@ -23,6 +23,9 @@
                 <t-button v-if="!intentFormed(intent)" size="extra-small" variant="text" theme="danger" @click="removeIntent(intent)">撤销</t-button>
               </view>
             </template>
+          </t-cell>
+          <t-cell v-for="post in myMatchingPosts" :key="post.id" :title="post.title" :description="`${post.activityProject ?? '帖子'} · ${beijingTime(post.activityTime)} · 已有 ${post.joinedCount}/${post.capacity} 人`" arrow hover @click="open(post.id)">
+            <template #note><t-tag size="small" variant="light" theme="warning">智能招募帖</t-tag></template>
           </t-cell>
         </t-cell-group>
         <view class="td-actions">
@@ -53,7 +56,7 @@
           </view>
           <text v-else-if="group.status === 'selected'" class="td-muted">成员均已确认，点击成员即可私聊沟通细节。</text>
         </view>
-        <t-empty v-if="!candidateGroups.length" icon="usergroup" :description="activeIntents.length ? '暂时还没有同项目、时间重叠的同学。系统每分钟自动重新匹配，有人发布相近意向或智能招募帖时，候选组会出现在这里。' : '发布意向后，系统会把同项目、时间重叠的同学和智能招募帖组成候选组。'" />
+        <t-empty v-if="!candidateGroups.length" icon="usergroup" :description="activeIntents.length || myMatchingPosts.length ? '暂时还没有同项目、时间重叠的同学。系统每分钟自动重新匹配，有人发布相近意向或智能招募帖时，候选组会出现在这里。' : '发布意向后，系统会把同项目、时间重叠的同学和智能招募帖组成候选组。'" />
         <t-cell-group v-else-if="unmatchedIntents.length" theme="card" title="这些意向暂时还没有候选组" class="group">
           <t-cell v-for="intent in unmatchedIntents" :key="intent.id" :title="intent.activityProject" :description="`${beijingTime(intent.timeWindows[0].start)} · 还没有同项目、时间相近的同学，系统每分钟自动重新匹配`" />
         </t-cell-group>
@@ -149,12 +152,18 @@ const posts = ref<BuddyPost[]>([])
 const intents = ref<BuddyIntent[]>([])
 const candidateGroups = ref<CandidateGroup[]>([])
 const relatedPosts = ref<BuddyPost[]>([])
+const myPosts = ref<BuddyPost[]>([])
 const matchingLoading = ref(false)
 const matchingOpen = ref(false)
 const activeIntents = computed(() => intents.value.filter(intent => intent.status === 'active'))
 /** 已选组但还在等其他人确认的意向也算有效：要能看到它对应哪个候选组，并且成局前可以撤销。 */
 const myIntents = computed(() => intents.value.filter(intent => intent.status === 'active' || intent.status === 'committed'))
 /** 还没进任何候选组的有效意向：即使别的意向已有候选组，也要单独提示并给出同项目的招募帖。 */
+/** 自己发的、开了智能招募的帖子也参与成局：列进「我的意向」，否则候选组里的「帖子」看起来没有来源。已进候选组的帖子即使选组后关了智能招募也继续显示。 */
+const myMatchingPosts = computed(() => myPosts.value.filter(post =>
+  candidateGroups.value.some(group => group.members.some(member => member.entityType === 'post' && member.entityId === post.id))
+  || (post.smartRecruitment && post.status === 'recruiting' && !post.hidden && post.joinedCount < post.capacity
+    && new Date(`${post.matchingDeadline ?? post.activityTime}+08:00`).getTime() > clockNow.value)))
 const unmatchedIntents = computed(() => activeIntents.value.filter(intent => !candidateGroups.value.some(group =>
   group.members.some(member => member.entityType === 'intent' && member.entityId === intent.id))))
 const loading = ref(false)
@@ -202,7 +211,9 @@ async function loadMatching() {
   if (!student.value || matchingLoading.value) return
   matchingLoading.value = true
   try {
-    [intents.value, candidateGroups.value] = await Promise.all([listIntents(), listCandidateGroups()])
+    [intents.value, candidateGroups.value, myPosts.value] = await Promise.all([
+      listIntents(), listCandidateGroups(), listBuddies('mine', '', 1).then(result => result.items),
+    ])
     await loadRelatedPosts()
   }
   catch (error) { console.error(error) }
