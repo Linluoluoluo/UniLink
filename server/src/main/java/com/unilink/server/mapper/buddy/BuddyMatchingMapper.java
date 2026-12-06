@@ -43,8 +43,9 @@ public interface BuddyMatchingMapper extends BaseMapper<Intent> {
             + "version=version+1,updated_at=#{updatedAt} WHERE school_id=#{schoolId} AND id=#{id} AND owner_id=#{ownerId} AND status='active'")
     int updateIntent(Intent intent);
 
+    /** 有效意向与已选组（尚未成局）的意向都可撤销；是否已成局由 service 先锁组判断。 */
     @Update("UPDATE buddy_intent SET status='cancelled',version=version+1,updated_at=#{now} "
-            + "WHERE school_id=#{schoolId} AND id=#{id} AND owner_id=#{ownerId} AND status='active'")
+            + "WHERE school_id=#{schoolId} AND id=#{id} AND owner_id=#{ownerId} AND status IN ('active','committed')")
     int cancelIntent(@Param("schoolId") Long schoolId, @Param("id") Long id,
             @Param("ownerId") Long ownerId, @Param("now") LocalDateTime now);
 
@@ -139,21 +140,29 @@ public interface BuddyMatchingMapper extends BaseMapper<Intent> {
             @Param("userId") Long userId, @Param("groupId") Long groupId,
             @Param("now") LocalDateTime now);
 
-    @Select("SELECT group_id FROM buddy_match_commitment WHERE school_id=#{schoolId} AND user_id=#{userId}")
-    Long committedGroup(@Param("schoolId") Long schoolId, @Param("userId") Long userId);
+    @Delete("DELETE FROM buddy_match_commitment WHERE school_id=#{schoolId} AND user_id=#{userId} AND group_id=#{groupId} "
+            + "AND NOT EXISTS (SELECT 1 FROM buddy_candidate_entity e WHERE e.school_id=#{schoolId} AND e.group_id=#{groupId} AND e.owner_id=#{userId})")
+    int releaseCommitmentIfLeft(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
+            @Param("groupId") Long groupId);
 
-    @Update("UPDATE buddy_intent SET status='committed',committed_group_id=#{groupId},version=version+1,updated_at=#{now} "
-            + "WHERE school_id=#{schoolId} AND owner_id=#{userId} AND status='active'")
-    int commitIntents(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
+    /** 只锁定该用户放进这个候选组的意向；同一用户其他项目的意向保持有效、继续匹配。返回值用于判断是否被别的组抢先锁定。 */
+    @Update("UPDATE buddy_intent i JOIN buddy_candidate_entity e ON e.school_id=i.school_id AND e.entity_type='INTENT' AND e.entity_id=i.id "
+            + "SET i.status='committed',i.committed_group_id=#{groupId},i.version=i.version+1,i.updated_at=#{now} "
+            + "WHERE i.school_id=#{schoolId} AND i.owner_id=#{userId} AND i.status='active' AND e.group_id=#{groupId}")
+    int commitGroupIntents(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
             @Param("groupId") Long groupId, @Param("now") LocalDateTime now);
 
-    @Update("UPDATE post SET smart_recruitment=FALSE,updated_at=#{now} "
-            + "WHERE school_id=#{schoolId} AND author_id=#{userId} AND type='buddy' AND smart_recruitment=TRUE")
-    int stopPostRecruitment(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
-            @Param("now") LocalDateTime now);
+    @Update("UPDATE post p JOIN buddy_candidate_entity e ON e.school_id=p.school_id AND e.entity_type='POST' AND e.entity_id=p.id "
+            + "SET p.smart_recruitment=FALSE,p.updated_at=#{now} "
+            + "WHERE p.school_id=#{schoolId} AND p.author_id=#{userId} AND p.type='buddy' AND p.smart_recruitment=TRUE AND e.group_id=#{groupId}")
+    int stopGroupPostRecruitment(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
+            @Param("groupId") Long groupId, @Param("now") LocalDateTime now);
 
-    @Delete("DELETE FROM buddy_candidate_entity WHERE school_id=#{schoolId} AND owner_id=#{userId} AND group_id!=#{groupId}")
-    int removeUserFromOtherGroups(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
+    /** 把这个组里属于该用户的意向 / 帖子从其他候选组移除；该用户其他意向所在的候选组不受影响。 */
+    @Delete("DELETE o FROM buddy_candidate_entity o JOIN buddy_candidate_entity e "
+            + "ON e.school_id=o.school_id AND e.entity_type=o.entity_type AND e.entity_id=o.entity_id "
+            + "WHERE e.school_id=#{schoolId} AND e.group_id=#{groupId} AND e.owner_id=#{userId} AND o.group_id!=#{groupId}")
+    int removeGroupEntitiesFromOtherGroups(@Param("schoolId") Long schoolId, @Param("userId") Long userId,
             @Param("groupId") Long groupId);
 
     @Delete("DELETE FROM buddy_candidate_entity WHERE school_id=#{schoolId} AND entity_type=#{entityType} AND entity_id=#{entityId}")

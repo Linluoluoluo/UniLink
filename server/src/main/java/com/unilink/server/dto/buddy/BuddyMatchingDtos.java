@@ -45,7 +45,7 @@ public final class BuddyMatchingDtos {
             LocalDateTime suggestedStart, LocalDateTime suggestedEnd,
             int minimumPeople, int maximumPeople, double score, double timeScore,
             String status, int version, String policyName, LocalDateTime expiresAt,
-            String myDecision, boolean selectedElsewhere, List<CandidateMemberVO> members) { }
+            String myDecision, List<CandidateMemberVO> members) { }
 
     public record CandidateDecisionReq(
             @NotBlank @Pattern(regexp = "accept|reject") String decision,

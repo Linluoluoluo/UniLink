@@ -138,16 +138,31 @@ public class BuddyMatchingService {
         return toVO(existing);
     }
 
+    /** 有效意向直接撤销；已选组的意向在成局前也可撤销，撤销后退出该候选组并释放这次选择。 */
     @Transactional
     public void cancelIntent(Long id) {
         Long schoolId = school();
         Long ownerId = student(schoolId).getId();
-        if (mapper.cancelIntent(schoolId, id, ownerId, now()) == 0) {
+        Intent intent = mapper.lockIntent(schoolId, id);
+        if (intent == null || !ownerId.equals(intent.getOwnerId())
+                || !("active".equals(intent.getStatus()) || "committed".equals(intent.getStatus()))) {
+            throw new BizException(ErrorCode.NOT_FOUND, "有效意向不存在");
+        }
+        Long committedGroupId = "committed".equals(intent.getStatus()) ? intent.getCommittedGroupId() : null;
+        if (committedGroupId != null) {
+            CandidateGroup group = mapper.lockGroup(schoolId, committedGroupId);
+            if (group != null && "selected".equals(group.getStatus())) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "这个组已经成局，不能撤销意向，可点成员头像私聊沟通");
+            }
+        }
+        LocalDateTime current = now();
+        if (mapper.cancelIntent(schoolId, id, ownerId, current) == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "有效意向不存在");
         }
         mapper.removeEntityFromGroups(schoolId, "INTENT", id);
-        mapper.invalidateGroups(schoolId, now());
-        releaseInvalidated(schoolId, now());
+        if (committedGroupId != null) mapper.releaseCommitmentIfLeft(schoolId, ownerId, committedGroupId);
+        mapper.invalidateGroups(schoolId, current);
+        releaseInvalidated(schoolId, current);
     }
 
     private void validate(IntentReq request) {
@@ -186,7 +201,6 @@ public class BuddyMatchingService {
         student(schoolId);
         refreshSchool(schoolId);
         Long userId = UserContext.requireUserId();
-        Long committed = mapper.committedGroup(schoolId, userId);
         List<CandidateGroupVO> result = new ArrayList<>();
         for (CandidateGroup group : mapper.groupsForUser(schoolId, userId, now())) {
             if (mapper.groupBlockedPair(schoolId, group.getId()) > 0) {
@@ -197,8 +211,7 @@ public class BuddyMatchingService {
             String decision = mapper.decision(schoolId, group.getId(), userId);
             if ("rejected".equals(decision)) continue;
             mapper.markShown(IdWorker.getId(), schoolId, group.getId(), userId, now());
-            result.add(toVO(group, userId, decision == null ? "shown" : decision,
-                    committed != null && !committed.equals(group.getId())));
+            result.add(toVO(group, decision == null ? "shown" : decision));
         }
         return result;
     }
@@ -229,16 +242,18 @@ public class BuddyMatchingService {
             releaseInvalidated(schoolId, current);
             mapper.audit(IdWorker.getId(), schoolId, "REJECT_GROUP", id, group.getPolicyName(), null, current);
             group = mapper.group(schoolId, id);
-            return toVO(group, userId, "rejected", false);
+            return toVO(group, "rejected");
         }
-        if (mapper.commit(IdWorker.getId(), schoolId, userId, id, current) == 0) {
-            Long committed = mapper.committedGroup(schoolId, userId);
-            if (!id.equals(committed)) throw new BizException(ErrorCode.BAD_REQUEST, "你已经优先选择了另一个候选组");
+        if ("accepted".equals(mapper.decision(schoolId, id, userId))) return toVO(group, "accepted");
+        // 选择只锁定本组里的这条意向 / 帖子：同一个人其他项目的意向照常匹配、可以各自选组。
+        int claimed = mapper.commitGroupIntents(schoolId, userId, id, current)
+                + mapper.stopGroupPostRecruitment(schoolId, userId, id, current);
+        if (claimed < mapper.userInGroup(schoolId, id, userId)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "这条意向已经选择了另一个候选组，请刷新");
         }
+        mapper.commit(IdWorker.getId(), schoolId, userId, id, current);
         mapper.choose(IdWorker.getId(), schoolId, id, userId, "accepted", current, current);
-        mapper.commitIntents(schoolId, userId, id, current);
-        mapper.stopPostRecruitment(schoolId, userId, current);
-        mapper.removeUserFromOtherGroups(schoolId, userId, id);
+        mapper.removeGroupEntitiesFromOtherGroups(schoolId, userId, id);
         mapper.invalidateGroups(schoolId, current);
         releaseInvalidated(schoolId, current);
         int ownerCount = mapper.ownerCount(schoolId, id);
@@ -247,7 +262,7 @@ public class BuddyMatchingService {
         }
         mapper.audit(IdWorker.getId(), schoolId, "SELECT_GROUP", id, group.getPolicyName(), null, current);
         group = mapper.group(schoolId, id);
-        return toVO(group, userId, "accepted", false);
+        return toVO(group, "accepted");
     }
 
     @Transactional
@@ -395,13 +410,13 @@ public class BuddyMatchingService {
                 intent.getVersion(), intent.getCreatedAt());
     }
 
-    private CandidateGroupVO toVO(CandidateGroup group, Long userId, String decision, boolean selectedElsewhere) {
+    private CandidateGroupVO toVO(CandidateGroup group, String decision) {
         List<CandidateMemberVO> members = mapper.members(group.getSchoolId(), group.getId()).stream()
                 .map(this::toMemberVO).toList();
         return new CandidateGroupVO(group.getId().toString(), group.getActivityCategory(), group.getActivityProject(),
                 group.getSuggestedStart(), group.getSuggestedEnd(), group.getMinimumPeople(), group.getMaximumPeople(),
                 group.getScore().doubleValue(), group.getTimeScore().doubleValue(), group.getStatus(), group.getVersion(),
-                group.getPolicyName(), group.getExpiresAt(), decision, selectedElsewhere, members);
+                group.getPolicyName(), group.getExpiresAt(), decision, members);
     }
 
     private CandidateMemberVO toMemberVO(CandidateMember member) {

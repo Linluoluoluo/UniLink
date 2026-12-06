@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +15,7 @@ import com.unilink.server.common.TimeZones;
 import com.unilink.server.common.UserContext;
 import com.unilink.server.dto.buddy.BuddyMatchingDtos.CandidateDecisionReq;
 import com.unilink.server.entity.buddy.BuddyMatchingModels.CandidateGroup;
+import com.unilink.server.entity.buddy.BuddyMatchingModels.Intent;
 import com.unilink.server.entity.buddy.BuddyModels.Profile;
 import com.unilink.server.mapper.SchoolMapper;
 import com.unilink.server.mapper.buddy.BuddyMapper;
@@ -69,22 +72,65 @@ class BuddyMatchingServiceTest {
 
     @AfterEach void clear() { UserContext.clear(); }
 
-    @Test void firstFormalSelectionRemovesUserFromOtherCandidates() {
-        when(mapper.commit(anyLong(), anyLong(), anyLong(), anyLong(), any())).thenReturn(1);
+    @Test void selectingAGroupOnlyLocksTheEntitiesInThatGroup() {
+        when(mapper.commitGroupIntents(1L, 11L, 20L, now)).thenReturn(1);
         when(mapper.ownerCount(1L, 20L)).thenReturn(2);
         when(mapper.acceptedCount(1L, 20L)).thenReturn(1);
         var selected = service.decide(20L, new CandidateDecisionReq("accept", 1));
         assertEquals("accepted", selected.myDecision());
-        verify(mapper).commitIntents(1L, 11L, 20L, now);
-        verify(mapper).stopPostRecruitment(1L, 11L, now);
-        verify(mapper).removeUserFromOtherGroups(1L, 11L, 20L);
+        verify(mapper).commitGroupIntents(1L, 11L, 20L, now);
+        verify(mapper).stopGroupPostRecruitment(1L, 11L, 20L, now);
+        verify(mapper).commit(anyLong(), eq(1L), eq(11L), eq(20L), eq(now));
+        verify(mapper).removeGroupEntitiesFromOtherGroups(1L, 11L, 20L);
         verify(mapper).releaseInvalidatedCommitments(1L);
     }
 
-    @Test void aSecondDifferentSelectionIsRejected() {
-        when(mapper.commit(anyLong(), anyLong(), anyLong(), anyLong(), any())).thenReturn(0);
-        when(mapper.committedGroup(1L, 11L)).thenReturn(99L);
+    @Test void anIntentAlreadyLockedByAnotherGroupCannotBeSelectedAgain() {
+        when(mapper.commitGroupIntents(1L, 11L, 20L, now)).thenReturn(0);
         assertThrows(BizException.class, () -> service.decide(20L, new CandidateDecisionReq("accept", 1)));
+        verify(mapper, never()).commit(anyLong(), anyLong(), anyLong(), anyLong(), any());
+        verify(mapper, never()).choose(anyLong(), anyLong(), anyLong(), anyLong(), any(), any(), any());
+    }
+
+    @Test void selectingTheSameGroupTwiceIsANoOp() {
+        when(mapper.decision(1L, 20L, 11L)).thenReturn("accepted");
+        assertEquals("accepted", service.decide(20L, new CandidateDecisionReq("accept", 1)).myDecision());
+        verify(mapper, never()).commitGroupIntents(anyLong(), anyLong(), anyLong(), any());
+    }
+
+    @Test void aCommittedIntentCanBeWithdrawnBeforeTheGroupForms() {
+        when(mapper.lockIntent(1L, 40L)).thenReturn(intent(40L, "committed", 20L));
+        when(mapper.cancelIntent(1L, 40L, 11L, now)).thenReturn(1);
+        service.cancelIntent(40L);
+        verify(mapper).removeEntityFromGroups(1L, "INTENT", 40L);
+        verify(mapper).releaseCommitmentIfLeft(1L, 11L, 20L);
+        verify(mapper).invalidateGroups(1L, now);
+        verify(mapper).reactivateInvalidatedIntents(1L, now);
+    }
+
+    @Test void aCommittedIntentCannotBeWithdrawnAfterTheGroupForms() {
+        group.setStatus("selected");
+        when(mapper.lockIntent(1L, 40L)).thenReturn(intent(40L, "committed", 20L));
+        assertThrows(BizException.class, () -> service.cancelIntent(40L));
+        verify(mapper, never()).cancelIntent(anyLong(), anyLong(), anyLong(), any());
+    }
+
+    @Test void someoneElsesIntentCannotBeWithdrawn() {
+        Intent other = intent(40L, "active", null);
+        other.setOwnerId(12L);
+        when(mapper.lockIntent(1L, 40L)).thenReturn(other);
+        assertThrows(BizException.class, () -> service.cancelIntent(40L));
+        verify(mapper, never()).cancelIntent(anyLong(), anyLong(), anyLong(), any());
+    }
+
+    private Intent intent(Long id, String status, Long committedGroupId) {
+        Intent intent = new Intent();
+        intent.setId(id);
+        intent.setSchoolId(1L);
+        intent.setOwnerId(11L);
+        intent.setStatus(status);
+        intent.setCommittedGroupId(committedGroupId);
+        return intent;
     }
 
     @Test void oldPairPlusNewcomerIsStillCreatedButAnExactRepeatIsNot() {

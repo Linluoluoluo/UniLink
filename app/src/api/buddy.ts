@@ -65,7 +65,7 @@ export interface CandidateGroup {
   id: string; activityCategory: string; activityProject: string
   suggestedStart: string; suggestedEnd: string; minimumPeople: number; maximumPeople: number
   score: number; timeScore: number; status: string; version: number; policyName: string
-  expiresAt: string; myDecision: string; selectedElsewhere: boolean; members: CandidateMember[]
+  expiresAt: string; myDecision: string; members: CandidateMember[]
 }
 export function listIntents() { return request<BuddyIntent[]>({ url: '/buddy/matching/intents' }) }
 export function createIntent(data: BuddyIntentInput) { return request<BuddyIntent>({ url: '/buddy/matching/intents', method: 'POST', data: { ...data } }) }
