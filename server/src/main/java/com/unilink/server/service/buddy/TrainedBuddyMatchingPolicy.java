@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Service;
 public class TrainedBuddyMatchingPolicy implements BuddyMatchingPolicy {
     private static final Logger LOG = LoggerFactory.getLogger(TrainedBuddyMatchingPolicy.class);
     private static final int MAXIMUM_CACHE_ENTRIES = 128;
+    static final int RULE_GROUPS_PER_UNCOVERED_ENTITY = 3;
 
     private final HeuristicBuddyMatchingPolicy fallback;
     private final boolean enabled;
@@ -90,7 +92,7 @@ public class TrainedBuddyMatchingPolicy implements BuddyMatchingPolicy {
         if (cached != null) return cached;
         try {
             long seed = ByteBuffer.wrap(HexFormat.of().parseHex(fingerprint), 0, Long.BYTES).getLong();
-            List<CandidateProposal> proposals = coverMissingActivities(
+            List<CandidateProposal> proposals = coverUncoveredEntities(
                     planner.plan(schoolId, entities, limit, now, seed),
                     fallback.propose(schoolId, entities, limit), limit);
             putCache(fingerprint, proposals);
@@ -107,28 +109,33 @@ public class TrainedBuddyMatchingPolicy implements BuddyMatchingPolicy {
     }
 
     /**
-     * 模型本轮完全没有给出候选组的活动，用规则策略补上，避免互相匹配的意向一直收不到推荐。
-     * 模型已覆盖的活动保持模型结果；补位的候选组保留规则策略名，后台审计可区分来源。
+     * 模型本轮没分进任何候选组的意向或智能招募帖，用规则策略补位：一个规则候选组只要能让其中某条这样的条目
+     * 多一个候选组（每条至多补到 {@value #RULE_GROUPS_PER_UNCOVERED_ENTITY} 个），就加入结果；同一人本就可以同时进入多个候选组。
+     * 按条目而不是按活动判断：模型只在同活动的其他人之间成组时，新发布的意向也能收到推荐。
+     * 模型给出的候选组原样保留；补位的候选组保留规则策略名，后台审计可区分来源。
      */
-    static List<CandidateProposal> coverMissingActivities(
+    static List<CandidateProposal> coverUncoveredEntities(
             List<CandidateProposal> modelProposals, List<CandidateProposal> ruleProposals, int limit) {
         List<CandidateProposal> result = new ArrayList<>(modelProposals);
-        Set<String> modelActivities = new HashSet<>();
-        Set<String> usedEntities = new HashSet<>();
+        Set<String> modelEntities = new HashSet<>();
         for (CandidateProposal proposal : modelProposals) {
-            for (MatchingEntity member : proposal.members()) {
-                modelActivities.add(member.activityProject());
-                usedEntities.add(member.entityType() + ":" + member.entityId());
-            }
+            for (MatchingEntity member : proposal.members()) modelEntities.add(key(member));
         }
+        Map<String, Integer> ruleGroups = new HashMap<>();
         for (CandidateProposal proposal : ruleProposals) {
             if (result.size() >= limit) break;
-            if (proposal.members().stream().anyMatch(member -> modelActivities.contains(member.activityProject())
-                    || usedEntities.contains(member.entityType() + ":" + member.entityId()))) continue;
+            boolean fillsGap = proposal.members().stream().map(TrainedBuddyMatchingPolicy::key)
+                    .anyMatch(entity -> !modelEntities.contains(entity)
+                            && ruleGroups.getOrDefault(entity, 0) < RULE_GROUPS_PER_UNCOVERED_ENTITY);
+            if (!fillsGap) continue;
             result.add(proposal);
-            proposal.members().forEach(member -> usedEntities.add(member.entityType() + ":" + member.entityId()));
+            proposal.members().forEach(member -> ruleGroups.merge(key(member), 1, Integer::sum));
         }
         return List.copyOf(result);
+    }
+
+    private static String key(MatchingEntity entity) {
+        return entity.entityType() + ":" + entity.entityId();
     }
 
     @Override

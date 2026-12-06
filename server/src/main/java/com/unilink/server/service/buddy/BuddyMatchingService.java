@@ -47,6 +47,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BuddyMatchingService {
     private static final int MAX_ACTIVE_MATCHING_ENTITIES = 128;
+    private static final Comparator<MatchingEntity> NEWEST_FIRST = Comparator
+            .comparing(MatchingEntity::createdAt, Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+            .thenComparing(MatchingEntity::entityType)
+            .thenComparing(MatchingEntity::entityId);
     private final BuddyMatchingMapper mapper;
     private final BuddyMapper buddyMapper;
     private final SchoolMapper schools;
@@ -279,8 +283,10 @@ public class BuddyMatchingService {
         }
         int created = 0;
         for (CandidateProposal proposal : policy.propose(schoolId, entities, 40)) {
-            MatchingEntity first = proposal.members().get(0);
-            MatchingEntity second = proposal.members().get(1);
+            // 用最新加入的两条判重：老组合再加进一条新发布的意向是新推荐，不能因为老成员以前组过就整组丢弃。
+            List<MatchingEntity> newestFirst = proposal.members().stream().sorted(NEWEST_FIRST).toList();
+            MatchingEntity first = newestFirst.get(0);
+            MatchingEntity second = newestFirst.get(1);
             if (mapper.activePair(schoolId, first.entityType(), first.entityId(),
                     second.entityType(), second.entityId()) > 0) continue;
             if (containsBlockedPair(schoolId, proposal.members())) continue;

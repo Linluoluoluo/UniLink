@@ -72,7 +72,7 @@ class TrainedBuddyMatchingPolicyTest {
         policy.close();
     }
 
-    @Test void ruleProposalsOnlyFillActivitiesTheModelLeftUncovered() {
+    @Test void ruleProposalsFillEntitiesTheModelLeftOutEvenInCoveredActivities() {
         LocalDateTime start = LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3);
         MatchingEntity badmintonA = activity("INTENT", 1L, 11L, "sport", "羽毛球", start);
         MatchingEntity badmintonB = activity("INTENT", 2L, 12L, "sport", "羽毛球", start);
@@ -82,16 +82,38 @@ class TrainedBuddyMatchingPolicyTest {
         MatchingEntity studyC = activity("INTENT", 6L, 16L, "study", "期末复习", start);
         var model = List.of(proposal("hgt-ppo-onnx-u39", start, badmintonA, badmintonB));
         var rules = List.of(
+                proposal("heuristic-v1", start, badmintonA, badmintonB),
                 proposal("heuristic-v1", start, badmintonB, badmintonC),
                 proposal("heuristic-v1", start, studyA, studyB),
                 proposal("heuristic-v1", start, studyB, studyC));
 
-        var merged = TrainedBuddyMatchingPolicy.coverMissingActivities(model, rules, 10);
+        var merged = TrainedBuddyMatchingPolicy.coverUncoveredEntities(model, rules, 10);
 
-        assertEquals(2, merged.size());
+        assertEquals(4, merged.size());
         assertEquals("hgt-ppo-onnx-u39", merged.get(0).policyName());
-        assertEquals(List.of(studyA, studyB), merged.get(1).members());
-        assertEquals("heuristic-v1", merged.get(1).policyName());
+        assertEquals(List.of(badmintonB, badmintonC), merged.get(1).members(),
+                "羽毛球已被模型覆盖，但模型没分组的 C 仍应由规则补上");
+        assertEquals(List.of(studyA, studyB), merged.get(2).members());
+        assertEquals(List.of(studyB, studyC), merged.get(3).members(), "同一人可同时进入多个候选组");
+        assertEquals("heuristic-v1", merged.get(3).policyName());
+    }
+
+    @Test void ruleFillStopsAddingGroupsForAnEntityAfterThree() {
+        LocalDateTime start = LocalDateTime.now(TimeZones.SHANGHAI).plusHours(3);
+        MatchingEntity newcomer = activity("INTENT", 1L, 11L, "sport", "羽毛球", start);
+        List<MatchingEntity> partners = new ArrayList<>();
+        for (long index = 2; index <= 5; index++) {
+            partners.add(activity("INTENT", index, 10L + index, "sport", "羽毛球", start));
+        }
+        var model = List.of(
+                proposal("hgt-ppo-onnx-u39", start, partners.get(0), partners.get(1)),
+                proposal("hgt-ppo-onnx-u39", start, partners.get(2), partners.get(3)));
+        var rules = partners.stream().map(partner -> proposal("heuristic-v1", start, newcomer, partner)).toList();
+
+        var merged = TrainedBuddyMatchingPolicy.coverUncoveredEntities(model, rules, 10);
+
+        assertEquals(2 + TrainedBuddyMatchingPolicy.RULE_GROUPS_PER_UNCOVERED_ENTITY, merged.size());
+        assertEquals(List.of(newcomer, partners.get(2)), merged.get(4).members());
     }
 
     @Test void disabledModelUsesExplicitHeuristicFallback() {

@@ -17,6 +17,9 @@ import com.unilink.server.entity.buddy.BuddyModels.Profile;
 import com.unilink.server.mapper.SchoolMapper;
 import com.unilink.server.mapper.buddy.BuddyMapper;
 import com.unilink.server.mapper.buddy.BuddyMatchingMapper;
+import com.unilink.server.service.buddy.BuddyMatchingPolicy.CandidateProposal;
+import com.unilink.server.service.buddy.BuddyMatchingPolicy.MatchingEntity;
+import com.unilink.server.service.buddy.BuddyMatchingPolicy.TimeWindow;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -82,6 +85,37 @@ class BuddyMatchingServiceTest {
         when(mapper.commit(anyLong(), anyLong(), anyLong(), anyLong(), any())).thenReturn(0);
         when(mapper.committedGroup(1L, 11L)).thenReturn(99L);
         assertThrows(BizException.class, () -> service.decide(20L, new CandidateDecisionReq("accept", 1)));
+    }
+
+    @Test void oldPairPlusNewcomerIsStillCreatedButAnExactRepeatIsNot() {
+        LocalDateTime start = now.plusHours(3);
+        MatchingEntity oldA = entity(1L, 31L, now.minusHours(3));
+        MatchingEntity oldB = entity(2L, 32L, now.minusHours(2));
+        MatchingEntity newcomer = entity(3L, 33L, now.minusMinutes(1));
+        BuddyMatchingPolicy policy = new BuddyMatchingPolicy() {
+            @Override public String name() { return "stub"; }
+            @Override public List<CandidateProposal> propose(Long schoolId, List<MatchingEntity> entities, int limit) {
+                return List.of(
+                        new CandidateProposal(List.of(oldA, oldB, newcomer), start, start.plusHours(2), 0.8, 0.9,
+                                start.minusHours(1), "stub"),
+                        new CandidateProposal(List.of(oldA, oldB), start, start.plusHours(2), 0.8, 0.9,
+                                start.minusHours(1), "stub"));
+            }
+        };
+        service = new BuddyMatchingService(mapper, mock(BuddyMapper.class), mock(SchoolMapper.class), policy,
+                Clock.fixed(now.atZone(TimeZones.SHANGHAI).toInstant(), TimeZones.SHANGHAI));
+        when(mapper.activePair(1L, "INTENT", 1L, "INTENT", 2L)).thenReturn(1);
+        when(mapper.activePair(1L, "INTENT", 2L, "INTENT", 1L)).thenReturn(1);
+        when(mapper.insertGroup(any())).thenReturn(1);
+
+        assertEquals(1, service.refreshSchool(1L), "只有带新意向的组合会新建，老两位的重复组合仍被跳过");
+        verify(mapper).activePair(1L, "INTENT", 3L, "INTENT", 2L);
+    }
+
+    private MatchingEntity entity(Long id, Long owner, LocalDateTime createdAt) {
+        LocalDateTime start = now.plusHours(3);
+        return new MatchingEntity("INTENT", id, owner, "sport", "羽毛球", List.of(new TimeWindow(start, start.plusHours(2))),
+                2, 4, start.minusHours(1), true, List.of("新手"), createdAt);
     }
 
     @Test void rejectionInvalidatesGroupAndReleasesEarlierSelections() {
