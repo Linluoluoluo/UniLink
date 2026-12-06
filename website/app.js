@@ -34,15 +34,15 @@ const BUDDY_ITEMS = [
   },
   {
     id: 'b3',
-    cat: '约饭',
-    title: '周五晚东门砂锅烤鱼拼桌',
+    cat: '拼车',
+    title: '周五下午拼车去美兰机场',
     badge: '已满员 4 / 4',
     badgeClass: 'muted',
-    time: '周五 18:15–19:45',
-    place: '东门学生美食街',
+    time: '周五 14:30–15:30',
+    place: '南门公交站',
     members: '4 / 4 人（发起人：陈屿）',
-    tags: ['AA 制', '微辣友好', '轻松聊天'],
-    detailNote: '周末前一起吃顿热乎晚饭，费用平摊，欢迎同校同学认识交流。',
+    tags: ['人均约 20 元', '行李一件以内', '准时出发'],
+    detailNote: '放假前统一从南门出发，打车费用平摊，同校同学结伴出行更放心。',
   },
 ];
 
@@ -154,7 +154,7 @@ function openDetailModal(title, rows) {
 }
 
 function renderBuddy() {
-  const cats = ['全部', '运动', '自习', '约饭'];
+  const cats = ['全部', '运动', '自习', '拼车'];
   const list = state.buddyFilter === '全部'
     ? BUDDY_ITEMS
     : BUDDY_ITEMS.filter((item) => item.cat === state.buddyFilter);
