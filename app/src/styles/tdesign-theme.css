@@ -97,4 +97,5 @@ button:not(.t-button)::after { border: none; }
 :root .t-button { margin-left: 0 !important; margin-right: 0 !important; }
 :root .t-button--block { width: 100%; }
 :root .t-tab-bar { left: 0 !important; right: 0 !important; max-width: 720px; margin: 0 auto; }
-:root .t-fab { right: max(16px, calc(50% - 344px)) !important; }
+/* 悬浮按钮压在底栏之上（TDesign 底栏 z-index 为 1，悬浮按钮默认没有层级）；位置要用 custom-style 传，TDesign 不读 style 属性 */
+:root .t-fab { z-index: 10; right: max(16px, calc(50% - 344px)) !important; }

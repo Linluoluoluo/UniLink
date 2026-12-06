@@ -36,7 +36,7 @@
     <t-empty v-if="!posts.length && !loading && !loadError" icon="chat-bubble" :description="topic ? `#${topic} 下还没有帖子` : '树洞里还没有帖子'" />
     <view v-if="posts.length < total && !loadError" class="td-actions"><t-button variant="outline" :loading="loading" @click="load(true)">加载更多</t-button></view>
     <view v-if="loading" class="td-loading"><t-loading theme="dots" /></view>
-    <t-fab icon="edit" text="说出心事" style="right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px));" @click="publish" />
+    <t-fab icon="edit" text="说出心事" custom-style="right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px));" @click="publish" />
   </view>
 </template>
 
